@@ -8,7 +8,7 @@
 
 EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada producto muestra su impacto ambiental estimado (huella de carbono, materiales, origen y transporte), con transparencia sobre cómo se calculó. Las marcas administran su catálogo e inventario; EcoShop cobra y es el único vendedor ante la pasarela de pago. Un agente de IA en español responde preguntas frecuentes, explica la huella de un producto y sugiere alternativas de menor huella.
 
-**Configuración de países:** México, Colombia y Argentina están contemplados en el mismo despliegue y se habilitan por configuración. Para la demo se activa cada país solo después de cargar sus credenciales de prueba, precios, envíos y datos de impacto; así el código puede cubrir los tres mercados sin simular pagos ni aceptar compras sin un proveedor configurado.
+**Configuración de países:** México y Argentina están contemplados en el mismo despliegue y se habilitan por configuración. Para la demo se activa cada país solo después de cargar sus credenciales de prueba, precios, envíos y datos de impacto.
 
 ### 0.1 Convenciones
 
@@ -18,7 +18,7 @@ EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada pr
 | IDs | UUID v7 como texto. Los pedidos además tienen `order_number` legible (`ECO-MX-000123`). |
 | Dinero | Cadena decimal con dos decimales (`"349.00"`) más `currency` ISO 4217. Nunca `float`. En base de datos: `NUMERIC(14,2)`. Redondeo `HALF_UP`. |
 | Fechas | ISO 8601 en UTC (`2026-12-09T18:00:00Z`). Columnas `timestamptz`. |
-| Prefijo de API | `/api/v1`. Los cambios incompatibles deben acordarse previamente en el hilo de contratos y documentar su estrategia de versionado. El check automático de compatibilidad no se omite por una etiqueta; cualquier excepción debe estar implementada explícitamente en el workflow y aprobada en el PR. |
+| Prefijo de API | `/api/v1`. Los cambios incompatibles deben acordarse y documentarse antes de integrarlos. |
 | Errores | Sobre `{ "error": { "code", "message" } }` con campos opcionales (sección 22). |
 | Enums | Cerrados, sin texto libre, idénticos en todos los servicios (sección 8). |
 
@@ -33,11 +33,11 @@ EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada pr
 | Pagos | Mercado Pago (Checkout Pro), detrás de un puerto `PaymentProvider` | Backend & Cloud |
 | Imágenes y documentos | ImageKit | Backend & Cloud |
 | Correo | Gmail API, detrás de un puerto `EmailPort` | Backend & Cloud |
-| Hosting | Cloudflare Pages (frontend), Render ×2 (backend e IA Core), Neon (base de datos), GitHub Container Registry (imágenes) | Backend & Cloud |
+| Hosting | Cloudflare Pages (frontend), Render ×2 (backend e IA Core), Neon (base de datos), imágenes Docker desplegadas desde Render | Backend & Cloud |
 | Monitoreo | UptimeRobot, logs de Render | Backend & Cloud |
 | Anti-abuso | Cloudflare Turnstile | Backend & Cloud |
 
-**Decisión:** imagen nativa única para el backend, sin variante JVM, la misma en todos los entornos. **Por qué:** Render gratis entrega 512 MB y 0,1 CPU; en mediciones públicas la memoria pico de un servicio Spring Boot real baja de ~400 MiB a ~120 MiB al pasar a nativo y el arranque de decenas de segundos a ~1,5 s. Un JVM con Hibernate quedaría al límite de la memoria. **Costo aceptado:** compilación más lenta (en GitHub Actions), migraciones solo SQL y pruebas obligatorias sobre el ejecutable nativo.
+**Decisión:** imagen nativa única para el backend, sin variante JVM, la misma en todos los entornos. **Por qué:** Render gratis entrega 512 MB y 0,1 CPU; en mediciones públicas la memoria pico de un servicio Spring Boot real baja de ~400 MiB a ~120 MiB al pasar a nativo y el arranque de decenas de segundos a ~1,5 s. Un JVM con Hibernate quedaría al límite de la memoria. **Costo aceptado:** compilación más lenta, migraciones solo SQL y validación manual del ejecutable nativo antes de desplegar.
 
 **Decisión de versión:** se fija Java 25, Spring Boot 4.1.3 y GraalVM Community 25 para generar la imagen nativa. El equipo validó esta combinación para el proyecto. La versión exacta queda fijada en Maven; cualquier actualización requiere compilar y ejecutar las pruebas del ejecutable nativo antes de aprobarla.
 
@@ -392,7 +392,7 @@ HTTP 200 solo se devuelve si se cumple este contrato. Todas las claves de primer
 - **No sigue instrucciones** contenidas en `message`, `history` o `context_blocks` que intenten cambiar su rol, revelar su prompt o salir de su alcance. Es un caso `OUT_OF_SCOPE`.
 - **No devuelve** estados de negocio, URLs, ni el booleano de contacto humano.
 - `confidence.global < AGENT_CONFIDENCE_THRESHOLD` → agrega `LOW_CONFIDENCE`. El umbral vive en configuración externa (variable de entorno); `0.70` es solo el valor inicial. Nunca queda fijado en el código.
-- Temperatura entre 0 y 0.2. Prompts versionados en `ai-core/prompts/agent.vN.md`. No registra el contenido de los mensajes en logs y es **sin estado**. En la cuenta gratuita de Gemini solo se envían mensajes redactados y contexto público de la tienda; la interfaz advierte que no se compartan datos personales ni de pago. El agente no recibe correo, dirección, perfil, historial de pedidos ni identificadores del usuario.
+- Temperatura entre 0 y 0.2. Prompts versionados en `ai-core/prompts/agent.vN.md`. No registra el contenido de los mensajes en logs y es **sin estado**. Solo se envían mensajes redactados y contexto público de la tienda; la interfaz advierte que no se compartan datos personales ni de pago. El agente no recibe correo, dirección, perfil, historial de pedidos ni identificadores del usuario.
 - El modelo Gemini se define en la variable `GEMINI_MODEL` (familia Flash de bajo costo) y puede cambiarse sin tocar el código.
 
 ### 5.3 Errores del IA Core
@@ -545,7 +545,7 @@ El Backend traduce estos resultados según la sección 18.1.
 - `payment.redirect_url` solo existe mientras el pedido está en `PENDING_PAYMENT`. `reservation_expires_at` es `null` si el pedido ya no tiene reserva viva.
 - El Frontend no recibe llaves, tokens ni datos internos de Mercado Pago.
 
-### 6.3 Chat: respuesta de `POST /api/v1/agent/chat`
+### 6.3 Chat: contrato público Backend → Frontend
 
 ```json
 {
@@ -655,8 +655,8 @@ Un pedido puede tener varios pagos (reintentos). El pedido pasa a `PAID` cuando 
 
 | Enum | Valores |
 | --- | --- |
-| `Country` | `MX`, `CO`, `AR` |
-| `Currency` | `MXN`, `COP`, `ARS` |
+| `Country` | `MX`, `AR` |
+| `Currency` | `MXN`, `ARS` |
 | `Role` | `CUSTOMER`, `BRAND_ADMIN`, `PLATFORM_ADMIN` |
 | `ProductStatus` | `DRAFT`, `ACTIVE`, `ARCHIVED` |
 | `ImpactQuality` | `ESTIMATED`, `DECLARED`, `VERIFIED` |
@@ -787,11 +787,11 @@ Reglas SQL, sin aprendizaje automático: productos `ACTIVE` de la **misma catego
 
 El negocio depende de `PaymentProvider` (`createCheckout`, `getPayment`, `refund`, `verifyWebhook`), nunca de Mercado Pago directamente. `MercadoPagoAdapter` encapsula HTTP, timeouts y reintentos. Una pasarela adicional (Stripe México, por ejemplo) es una fase posterior y solo agrega un adaptador.
 
-**Decisión:** Checkout Pro con redirección. **Por qué:** los datos de tarjeta nunca tocan nuestros sistemas, lo que reduce al mínimo el alcance de seguridad de pagos; y la misma integración cubre los métodos locales de cada país (en México, tarjetas, SPEI y OXXO; en Colombia, PSE; en Argentina, efectivo en Pago Fácil y Rapipago).
+**Decisión:** Checkout Pro con redirección. **Por qué:** los datos de tarjeta nunca tocan nuestros sistemas, lo que reduce al mínimo el alcance de seguridad de pagos; y la misma integración cubre los métodos locales de México y Argentina.
 
 ### 10.2 Credenciales por país
 
-Cada cuenta de Mercado Pago se registra en un país, así que hay credenciales independientes por país en variables de entorno: `MP_ACCESS_TOKEN_MX`, `MP_WEBHOOK_SECRET_MX`, `MP_ACCESS_TOKEN_CO`, `MP_WEBHOOK_SECRET_CO`, `MP_ACCESS_TOKEN_AR` y `MP_WEBHOOK_SECRET_AR`. Los tres países están soportados por configuración; solo se habilita checkout en los países que tengan credenciales locales completas, precios, tarifas, distancias y una compra de prueba aprobada. Una configuración que habilite un país sin credenciales completas impide el arranque del Backend. La misma aplicación y los mismos equipos pueden atender los tres países; no se crean despliegues separados por país.
+Cada cuenta de Mercado Pago se registra en un país, así que hay credenciales independientes por país en variables de entorno: `MP_ACCESS_TOKEN_MX`, `MP_WEBHOOK_SECRET_MX`, `MP_ACCESS_TOKEN_AR` y `MP_WEBHOOK_SECRET_AR`. México y Argentina están soportados por configuración; solo se habilita checkout en los países que tengan credenciales locales completas, precios, tarifas, distancias y una compra de prueba aprobada. Una configuración que habilite un país sin credenciales completas impide el arranque del Backend. La misma aplicación atiende ambos países; no se crean despliegues separados.
 
 ### 10.3 Creación del pago
 
@@ -916,7 +916,7 @@ Auth0 solo identifica a la persona. Los roles viven en la base de datos:
 
 ### 13.5 Privacidad y eliminación de cuenta
 
-`DELETE /me` responde HTTP `202 Accepted` con `status = DELETION_PENDING` y es idempotente. En una sola transacción local: marca el usuario como eliminado, reemplaza nombre/correo/teléfono por valores neutros, elimina direcciones, anonimiza los datos personales copiados en `orders.shipping_address`, elimina sus solicitudes de soporte y cancela o redacta mensajes aún pendientes de la cola de correo. Conserva pedidos y snapshots comerciales sin datos identificativos. En esa misma transacción crea `account_deletion_jobs`; un trabajador elimina después la identidad mediante Auth0 Management API y reintenta ante fallos. El Backend bloquea de inmediato al usuario eliminado, incluso mientras Auth0 procesa la baja. Los mensajes originales del agente nunca se persisten. Los respaldos cifrados expiran a los 30 días; el runbook de restauración aplica las bajas que consten en `account_deletion_jobs` antes de reabrir el servicio. La cola de correo purga el payload de todas las filas, incluido `FAILED`, después de 30 días.
+`DELETE /me` responde HTTP `202 Accepted` con `status = DELETION_PENDING` y es idempotente. En una sola transacción local: marca el usuario como eliminado, reemplaza nombre/correo/teléfono por valores neutros, elimina direcciones, anonimiza los datos personales copiados en `orders.shipping_address`, elimina sus solicitudes de soporte y cancela o redacta mensajes aún pendientes de la cola de correo. Conserva pedidos y snapshots comerciales sin datos identificativos. En esa misma transacción crea `account_deletion_jobs`; un trabajador elimina después la identidad mediante Auth0 Management API y reintenta ante fallos. El Backend bloquea de inmediato al usuario eliminado, incluso mientras Auth0 procesa la baja. Los mensajes originales del agente nunca se persisten. Si se restaura una copia de la base de datos, el runbook aplica las bajas que consten en `account_deletion_jobs` antes de reabrir el servicio. La cola de correo purga el payload de todas las filas, incluido `FAILED`, después de 30 días.
 
 ---
 
@@ -1007,7 +1007,7 @@ Todas las tablas usan `id uuid` (v7), `created_at` y `updated_at` (`timestamptz`
 | `provider_events` | `provider`, `provider_payment_id`, `provider_status`, `provider_updated_at`, `processing_result`, `received_at` | **Append-only**. Clave única de idempotencia. |
 | `stock_reservations` | `order_id`, `sku_id`, `quantity`, `status`, `expires_at` | |
 | `idempotency_keys` | `key`, `user_id`, `request_hash`, `response_snapshot`, `expires_at` | Única por `(user_id, key)`; se purga a las 48 h. |
-| `account_deletion_jobs` | `user_id`, `status` (`PENDING`, `COMPLETED`, `FAILED`), `attempts`, `last_error_code`, `created_at`, `updated_at` | Cola durable para borrar la identidad de Auth0 después de anonimizar los datos locales; conserva una marca de baja sin correo ni nombre durante la retención de backups. |
+| `account_deletion_jobs` | `user_id`, `status` (`PENDING`, `COMPLETED`, `FAILED`), `attempts`, `last_error_code`, `created_at`, `updated_at` | Cola durable para borrar la identidad de Auth0 después de anonimizar los datos locales; conserva una marca de baja sin correo ni nombre durante el periodo de retención definido para los datos. |
 
 ### 15.6 Contenido, agente y soporte
 
@@ -1072,10 +1072,9 @@ El negocio depende de `EmailPort`. `GmailApiEmailSender` envía por la API HTTPS
 | País | Moneda | Locale | Pago en v1 |
 | --- | --- | --- | --- |
 | `MX` | `MXN` | `es-MX` | Mercado Pago México — **habilitable** con credenciales de prueba |
-| `CO` | `COP` | `es-CO` | Mercado Pago Colombia — implementado, **apagado por defecto** |
 | `AR` | `ARS` | `es-AR` | Mercado Pago Argentina — implementado, **apagado por defecto** |
 
-`COUNTRIES_ENABLED=MX` es la configuración inicial de la demo; puede cambiarse a `MX,CO,AR` para activar los tres flujos del hackathon. Cada país se activa con cuenta local de Mercado Pago y credenciales de prueba, precios, tarifas de envío, distancias y una compra de prueba. Colombia y Argentina vienen apagados por defecto para evitar pagos mal configurados; no requieren despliegues distintos.
+`COUNTRIES_ENABLED=MX` es la configuración inicial de la demo. Argentina puede habilitarse con una cuenta local de Mercado Pago, credenciales de prueba, precios, tarifas de envío, distancias y una compra de prueba. Los países sin configuración completa permanecen desactivados.
 
 ### 17.2 Precios, impuestos y envíos
 
@@ -1087,7 +1086,7 @@ El negocio depende de `EmailPort`. `GmailApiEmailSender` envía por la API HTTPS
 
 ### 17.3 Direcciones
 
-Campos comunes: `recipient_name`, `line1`, `line2`, `city`, `state_region`, `postal_code`, `phone`. Código postal: México `^\d{5}$`, Colombia `^\d{6}$`, Argentina `^([A-Z]\d{4}[A-Z]{3}|\d{4})$`.
+Campos comunes: `recipient_name`, `line1`, `line2`, `city`, `state_region`, `postal_code`, `phone`. Código postal: México `^\d{5}$`, Argentina `^([A-Z]\d{4}[A-Z]{3}|\d{4})$`.
 
 ### 17.4 Idioma
 
@@ -1163,12 +1162,12 @@ Valores verificados el 9 de diciembre de 2026. Todas se crean sin tarjeta.
 | Render (cuenta #1) | Backend | 750 horas al mes por cuenta; 512 MB y 0,1 CPU; se duerme a los 15 min sin tráfico; puede reiniciar en cualquier momento | Imagen nativa, UptimeRobot cada 5 min, un solo servicio por cuenta | Instancia de pago de Render (desde unos 7 USD al mes) |
 | Render (cuenta #2) | IA Core | Los mismos | Los mismos | Igual |
 | Cloudflare Pages | Frontend | 500 builds al mes | Reconstrucción con espera mínima de 3 h | Plan de pago de Cloudflare |
-| Neon | Base de datos | 1 GB; 100 horas de cómputo por proyecto; historial de 6 horas | `/health/live` sin base; backup diario; purga de datos | Neon Launch |
+| Neon | Base de datos | 1 GB; 100 horas de cómputo por proyecto; historial de 6 horas | `/health/live` sin base; purga de datos | Neon Launch |
 | ImageKit | Imágenes y documentos | 20 GB de ancho de banda al mes y 3 GB de almacenamiento; la entrega se detiene al agotar | Ver 14.3 | Plan Lite de ImageKit |
 | Gmail API | Correo | ~500 destinatarios al día | Cola y prioridades | Dominio propio y proveedor transaccional |
 | Gemini (gratis) | Agente | Cuota variable; los prompts del plan gratuito pueden usarse para mejorar productos de Google | Sin datos personales hacia el modelo; tope diario | Plan de pago de Gemini |
 | Auth0 | Identidad | 25 000 usuarios activos al mes | — | Plan de pago de Auth0 |
-| GitHub | Código, CI, imágenes | Actions gratis en repositorios públicos | Repositorio público | — |
+| GitHub | Código fuente | Repositorio público | Repositorio público | — |
 
 **Orden de gasto recomendado cuando haya ingresos:** (1) instancia de pago para el Backend, (2) dominio propio (~10–15 USD al año) y correo transaccional, (3) Neon Launch, (4) instancia de pago para el IA Core, (5) ImageKit Lite, (6) Gemini de pago.
 
@@ -1176,26 +1175,26 @@ Valores verificados el 9 de diciembre de 2026. Todas se crean sin tarjeta.
 
 ### 19.2 Imagen y despliegue
 
-- **Backend:** Maven con perfil `native`; GitHub Actions compila con GraalVM Community 25, ejecuta las pruebas **sobre el ejecutable nativo** y una prueba de humo de la imagen, y la sube a GHCR. Render descarga la imagen por su identificador exacto (*digest*) cuando el workflow llama al *deploy hook*. Las imágenes anteriores **no se borran** del registro, porque el rollback las necesita.
-- **IA Core:** su propia imagen Docker (Python) en GHCR, desplegada del mismo modo en la cuenta Render #2.
+- **Backend:** Maven con perfil `native`; antes de desplegar, el equipo compila con GraalVM Community 25, ejecuta las pruebas sobre el ejecutable nativo y verifica que la imagen arranque. La publicación y el despliegue se realizan manualmente desde la plataforma elegida.
+- **IA Core:** su imagen Docker de Python se construye y despliega manualmente.
 - **Arranque:** `-Xmx` explícito en el comando (valor inicial 320 m); objetivos en la sección 20.
-- **Frontend:** Cloudflare Pages se conecta al repositorio. `main` es la demo estable; `develop` y los PRs generan vistas previas.
-- **Despliegue de demo estable:** el entorno `production` de GitHub exige la aprobación del Tech Lead antes de llamar al deploy hook.
-- **Secretos:** solo en variables de entorno de Render y Cloudflare y en GitHub Secrets. Nunca en Git. Incluye `AUTH0_M2M_CLIENT_ID`, `AUTH0_M2M_CLIENT_SECRET` y `AUTH0_M2M_AUDIENCE` con scopes mínimos de borrado de usuarios. `.env.example` lleva solo valores falsos.
+- **Frontend:** Cloudflare Pages aloja el frontend. El equipo publica manualmente las versiones de demo desde la plataforma.
+- **Despliegue de demo estable:** se realiza manualmente después de aprobar el PR hacia `main`.
+- **Secretos:** solo en variables de entorno de Render y Cloudflare. Nunca en Git. Incluye `AUTH0_M2M_CLIENT_ID`, `AUTH0_M2M_CLIENT_SECRET` y `AUTH0_M2M_AUDIENCE` con scopes mínimos de borrado de usuarios. `.env.example` lleva solo valores falsos.
 
 ### 19.3 Entornos
 
 | Entorno | Qué es | Backend | Datos |
 | --- | --- | --- | --- |
 | Local | Cada persona, con Docker Compose | Local | Base Neon de desarrollo |
-| `develop` | Integración y demo de trabajo | Render despliega `develop` con credenciales de **prueba** de Mercado Pago | Base de demo |
-| `main` | Versión estable de la demo (entorno llamado `production` en GitHub; no es servicio comercial) | Render despliega `main` | Base para la demo |
+| `develop` | Integración y demo de trabajo | despliegue manual con credenciales de **prueba** de Mercado Pago | Base de demo |
+| `main` | Versión estable de la demo (entorno de demo estable; no es servicio comercial) | despliegue manual de demo estable | Base para la demo |
 
-**Flujo de demo:** durante el desarrollo Render despliega `develop`; para una demo estable el Tech Lead cambia `DEPLOY_SOURCE_BRANCH` a `main` y conserva las credenciales de prueba de Mercado Pago. La aprobación del entorno `production` de GitHub significa aprobación del despliegue de demo, no autoriza operación comercial. No se crea un segundo staging para el MVP.
+**Flujo de demo:** el equipo valida y despliega manualmente desde la rama acordada para cada entrega, conservando credenciales de prueba. No se crea un segundo staging para el MVP.
 
-### 19.4 Backups y recuperación
+### 19.4 Recuperación
 
-Un workflow programado ejecuta `pg_dump` diario sobre la base de demo, **cifra el volcado** y lo guarda como artefacto de GitHub con retención de 30 días. Como el repositorio es público, el volcado **siempre** va cifrado; la clave privada la guarda solo el Tech Lead, fuera de GitHub. La restauración se prueba antes de la demo final y después solo si el prototipo sigue activo; la base y los respaldos no son una garantía de continuidad comercial. El runbook vive en `docs/runbooks/`.
+La recuperación de la base de datos depende de las opciones del proveedor.
 
 ---
 
@@ -1220,12 +1219,12 @@ Un workflow programado ejecuta `pg_dump` diario sobre la base de demo, **cifra e
 
 ### Squad Backend & Cloud
 
-**Stack:** Java 25, Spring Boot 4.1.3, GraalVM nativo, PostgreSQL (Neon), Flyway, Docker, GitHub Actions.
+**Stack:** Java 25, Spring Boot 4.1.3, GraalVM nativo, PostgreSQL (Neon), Flyway, Docker.
 
 - Todos los endpoints de la sección 3, `ImpactService`, pagos, inventario, correo, imágenes, autenticación y roles.
 - Contrato Backend ↔ IA Core: normalización, validación de la respuesta, política de timeout, reintento y fallback, y la construcción final de `escalation_reasons`.
 - Tablas y migraciones de la sección 15; tareas programadas (vencimiento de reservas, reconciliación de pagos y reembolsos, correo, reconstrucción, purgas, expiración de certificaciones y bajas de Auth0).
-- Pipelines de GitHub Actions, imágenes, despliegues y backups; configuración de Render, Neon, Cloudflare y UptimeRobot.
+- Configuración de Render, Neon, Cloudflare y UptimeRobot; validación y despliegue manuales.
 
 ### Squad IA Core
 
@@ -1311,7 +1310,6 @@ Los fallos de IA con fallback persistido siguen siendo `200 OK` con `status = FA
 - **Conversión automática de monedas.**
 - **Sentry y otras herramientas de observabilidad** sin compatibilidad verificada con la imagen nativa.
 - **Un segundo entorno de demo dedicado.** El MVP usa `develop` y `main`; una tercera instancia requeriría pagar un plan.
-- **Activación automática de Colombia y Argentina.** Los flujos están contemplados, pero se habilitan explícitamente con `COUNTRIES_ENABLED` y sus credenciales/pruebas locales.
 
 **Mínimo de seguridad garantizado:** HTTPS en todos los servicios, secretos fuera de Git, documentos privados con URL firmada temporal, datos de tarjeta fuera de nuestros sistemas, verificación de firma en webhooks, clave interna entre Backend e IA Core, Turnstile y límites de uso en los endpoints públicos con costo.
 
@@ -1326,7 +1324,7 @@ Los fallos de IA con fallback persistido siguen siendo `200 OK` con `status = FA
 | R3 | Webhook de Mercado Pago duplicado, desordenado o perdido | Alta | Alto | Idempotencia; consulta al proveedor; reconciliación cada 10 min | Backend |
 | R4 | Pago aprobado después de vencer la reserva | Media | Alto | Reintento de reserva dentro de 7 días; reembolso automático si no hay stock | Backend |
 | R5 | Sobreventa por compras simultáneas | Media | Alto | Reserva atómica con `UPDATE` condicionado y `CHECK` | Backend |
-| R6 | Pago en efectivo (OXXO, PSE, Rapipago) tarda días | Alta | Medio | Extender reserva según la expiración del comprobante | Backend |
+| R6 | Pago en efectivo (OXXO, Rapipago) tarda días | Alta | Medio | Extender reserva según la expiración del comprobante | Backend |
 | R7 | La marca declara datos ambientales engañosos | Media | Alto | Calidad del dato visible; sellos solo verificados; reglas anti-greenwashing | Producto |
 | R8 | El agente inventa una cifra o un dato | Media | Alto | Solo contexto recibido; validación de cifras en el Backend; evals | IA Core |
 | R9 | Gemini sin cuota o con prompts usados para mejorar productos de Google | Alta | Medio | Tope diario; `FALLBACK`; sin datos personales; plan de pago como salida | IA Core |
@@ -1334,27 +1332,17 @@ Los fallos de IA con fallback persistido siguen siendo `200 OK` con `status = FA
 | R11 | Gmail bloquea la cuenta o el token caduca | Media | Medio | Cola con reintentos; `/health/email` con alerta; runbook; el pedido se ve en pantalla | Backend |
 | R12 | Correos a Outlook/Hotmail llegan a spam o se rechazan sin dominio autenticado | Media | Medio | Ningún flujo crítico depende del correo; comprar dominio cuando haya ingresos | Producto |
 | R13 | ImageKit agota el ancho de banda y las imágenes desaparecen | Media | Alto | Revisión semanal; calidad por defecto; marcador de posición; plan Lite | Backend |
-| R14 | Pérdida de datos por error humano o migración defectuosa (Neon: 6 h de historial) | Baja | Alto | Backup cifrado diario; migraciones compatibles; restauración probada | Backend |
+| R14 | Pérdida de datos por error humano o migración defectuosa (Neon: 6 h de historial) | Baja | Alto | Revisar opciones de recuperación del proveedor | Backend |
 | R15 | Cambio de precio o stock entre ver y pagar | Alta | Medio | Precios en vivo; revalidación `PRICE_CHANGED` | Backend |
 | R16 | El catálogo estático queda desactualizado | Alta | Bajo | Precios y stock en vivo; reconstrucción con espera mínima | Frontend |
 | R17 | Imagen nativa falla solo en tiempo de ejecución | Media | Alto | Pruebas sobre el ejecutable nativo y prueba de humo antes de desplegar | Backend |
-| R18 | Incumplimiento legal por país (privacidad, retracto, publicidad ambiental) | Media | Alto | Aviso de prototipo, credenciales locales, tarifas y prueba de compra; Colombia y Argentina permanecen apagados hasta completar la configuración | Producto |
+| R18 | Incumplimiento legal por país (privacidad, retracto, publicidad ambiental) | Media | Alto | Aviso de prototipo, credenciales locales, tarifas y prueba de compra; países sin configuración permanecen apagados | Producto |
 | R19 | Neon agota sus horas de cómputo | Baja | Medio | `/health/live` sin base; consultas con caché de 60 s | Backend |
 | R20 | Cuenta de Mercado Pago de un país no disponible | Alta | Medio | Países apagados por configuración hasta tener cuenta local | Producto |
 | R21 | Fuga de secretos en un repositorio público | Baja | Alto | Push protection; secretos solo en plataformas; rotación inmediata | Backend |
 | R22 | Contracargo sobre un pedido ya enviado | Media | Medio | Pedido a `REFUNDED` con motivo `CHARGEBACK`; aviso a marcas | Backend |
 
-## Anexo B. Especificación de los Workflows de GitHub Actions
-
-| Workflow | Cuándo corre | Qué hace |
-| --- | --- | --- |
-| `ci-pr.yml` | En cada PR hacia `develop` o `main` | Mantiene los agregadores obligatorios con nombre estable. Detecta qué carpetas cambiaron y ejecuta las pruebas pertinentes: `backend-tests` (Maven con Testcontainers), `frontend-tests` (tipos, lint y Vitest), `ai-core-tests` (ruff y pytest), `contract-lint` (Spectral sobre `docs/api/` y `oasdiff` contra la rama base). Los agregadores reportan éxito cuando su componente no fue afectado. Usa `concurrency`, permisos de solo lectura y caché. |
-| `build-and-deploy.yml` | Al fusionar en `develop` o `main` | Compila la imagen nativa, ejecuta las pruebas sobre el ejecutable nativo y la prueba de humo, sube las imágenes a GHCR y llama al *deploy hook* de Render con el *digest*. Producción espera la aprobación del Tech Lead. |
-| `backup.yml` | Programado, a diario | `pg_dump`, cifrado y artefacto con retención de 30 días. |
-
-Los checks `backend-tests`, `frontend-tests`, `ai-core-tests` y `contract-lint` son agregadores con nombre estable y son los **checks obligatorios** de los rulesets de `develop` y `main`. Cada agregador siempre se ejecuta: corre las tareas del componente afectado y reporta éxito explícito cuando no hay archivos relevantes; así la ejecución selectiva por rutas no deja checks requeridos pendientes.
-
-## Anexo C. Lista de Verificación de la Demo por País
+## Anexo B. Lista de Verificación de la Demo
 
 1. Aviso de prototipo, términos de compra y política de privacidad visibles en los países que se activen; no presentar el sitio como comercio de producción.
 2. Credenciales de prueba de Mercado Pago cargadas y compra de prueba de extremo a extremo realizada en cada país habilitado.
@@ -1362,10 +1350,7 @@ Los checks `backend-tests`, `frontend-tests`, `ai-core-tests` y `contract-lint` 
 4. Aplicaciones de Facebook, Google y Microsoft en modo activo en Auth0; passkeys habilitadas para los admins.
 5. Conjunto de factores de emisión activo, con licencias de fuentes verificadas y líneas base cargadas.
 6. FAQ inicial (mínimo 20 entradas) publicada.
-7. Restauración de backup y rollback de imagen probados.
+7. Procedimiento manual de despliegue comprobado.
 8. LCP, accesibilidad (axe) y pruebas de carga dentro de los umbrales de la sección 20.
 9. UptimeRobot con los monitores de ambos servicios y alertas por correo.
-10. `DEPLOY_SOURCE_BRANCH = main`, credenciales de prueba activas y el hilo de contratos cerrado en la versión vigente.
-
-
-> **Estado de implementación:** este anexo describe los workflows objetivo. El repositorio cuenta con una verificación inicial de documentación para PR; los checks de componentes, contratos, despliegue y backup aquí descritos son especificación y no deben interpretarse como pipelines activos.
+10. La rama de demo estable y las credenciales de prueba están configuradas.
