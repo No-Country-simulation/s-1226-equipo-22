@@ -1,6 +1,6 @@
 # EcoShop — Arquitectura Base y Contratos de Integración
 
-**Versión 1.2** · 10 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
+**Versión 1.3** · 11 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
 
 > **Fuente de verdad.** Este documento manda cuando hay dudas. Los contratos OpenAPI (`docs/api/openapi.yaml` y `docs/api/ai-core.openapi.yaml`) son artefactos de implementación que se derivan de él; se crean al inicializar el repositorio y se actualizan en el mismo PR que este documento cuando estén presentes. Las cuotas gratuitas pueden variar: el Tech Lead las confirma al crear las cuentas y antes de la demo. Esta arquitectura define un prototipo funcional de hackathon, no una autorización para operar una tienda comercial.
 
@@ -41,6 +41,23 @@ EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada pr
 
 **Decisión de versión:** se fija Java 25, Spring Boot 4.1.3 y GraalVM Community 25 para generar la imagen nativa. El equipo validó esta combinación para el proyecto. La versión exacta queda fijada en Maven; cualquier actualización requiere compilar y ejecutar las pruebas del ejecutable nativo antes de aprobarla.
 
+### 0.3 Perfil de entrega de demo en cuatro semanas
+
+Este perfil prioriza una demo vertical y verificable para un equipo pequeño. No sustituye la arquitectura objetivo ni convierte todas sus capacidades en requisitos de esta entrega.
+
+**Incluido en la demo:**
+
+- Un solo país habilitado, el que tenga credenciales de prueba, precios, tarifa de envío y datos ambientales preparados. El otro permanece deshabilitado.
+- Un catálogo pequeño de productos y una marca cargados como datos de demo; no se requiere completar las pantallas de administración para poblarlos.
+- Consulta de catálogo y precio/stock en vivo, explicación transparente del impacto con factores y fuentes documentados.
+- Inicio de sesión CUSTOMER, cotización previa, checkout idempotente, reserva de stock y confirmación del pago consultada a Mercado Pago mediante webhook o sincronización bajo demanda.
+- Agente en español con contexto limitado a datos disponibles y respuesta de fallback. Si ofrece derivación humana, muestra el canal de contacto configurado; en este perfil no persiste conversaciones ni solicitudes.
+- Prueba de extremo a extremo con credenciales de prueba y datos sintéticos. Nunca se marca un pedido como pagado por el retorno del navegador.
+
+**Diferido después de la demo:** el segundo país; CRUD y paneles completos de marca y administración; revisión de certificaciones; artículos y páginas de contenido; gestión de contactos y correo transaccional; fulfillment editable por marca; reembolsos; reconciliación automática programada de pagos; métricas y dashboards; reconstrucción automática del frontend; eco-wallet y comparación independiente de productos. Las alternativas de menor huella sí forman parte de la experiencia de catálogo.
+
+Los productos de demo no combinarán una certificación CARBON_NEUTRAL vigente con ausencia de línea base. La interpretación de ese caso sigue pendiente de decisión de Producto; esta versión no adopta la propuesta A-02 ni modifica las reglas de las secciones 6.1 y 9.4.
+
 ---
 
 ## 1. Arquitectura General y Flujo de Datos
@@ -69,16 +86,17 @@ IA Core (FastAPI, Render cuenta #2) ───► Gemini API
 
 **B. Compra.** El carrito vive en el navegador. Para pagar hay que iniciar sesión.
 
-1. El Frontend envía `POST /api/v1/checkout` con un `Idempotency-Key`.
-2. El Backend valida país, SKUs, precios y stock; crea el pedido en `PENDING_PAYMENT`, reserva stock y congela (snapshot) precios e impacto.
-3. El Backend crea la preferencia en Mercado Pago y devuelve `redirect_url`.
-4. La persona paga en Mercado Pago y vuelve a `/checkout/result?order=<id>`.
-5. Mercado Pago notifica al webhook; el Backend verifica la firma, **consulta el pago a Mercado Pago** (no confía en el cuerpo recibido) y mueve el pedido a `PAID`.
-6. El Frontend consulta `GET /api/v1/orders/{id}` hasta ver `PAID` o agotar el tiempo, y puede forzar una verificación con `POST /api/v1/orders/{id}/sync`.
+1. El Frontend envía país, SKUs, cantidades y, si está disponible, una dirección propia a `POST /api/v1/checkout/quote`. La cotización no crea pedido ni reserva stock.
+2. El Backend devuelve moneda, precios, envío, total e impacto que puede calcular. Sin dirección, identifica que envío y total final siguen pendientes.
+3. El Frontend presenta esos valores y solicita confirmación. El Backend no delega al navegador el cálculo de importes.
+4. Tras confirmar, el Frontend envía `POST /api/v1/checkout` con `Idempotency-Key` y el total cotizado. El Backend vuelve a validar precio, dirección y stock; si el total cambió, responde `409 PRICE_CHANGED` y no crea el pago.
+5. Con valores vigentes, el Backend crea el pedido `PENDING_PAYMENT`, reserva stock, guarda snapshots de precio e impacto y crea la preferencia de Mercado Pago.
+6. La persona paga y vuelve a `/checkout/result?order=<id>`. Mercado Pago notifica el webhook; el Backend verifica la firma y consulta el pago al proveedor antes de mover el pedido a `PAID`.
+7. El Frontend consulta `GET /api/v1/orders/{id}` y puede forzar verificación con `POST /api/v1/orders/{id}/sync`.
 
 **C. Agente de IA.** Frontend → Backend → IA Core → Gemini. El navegador **nunca** llama al IA Core. El Backend valida Turnstile y límites de uso, redacta datos personales, busca el contexto (FAQ, datos públicos de producto, alternativas) y se lo entrega completo al IA Core. El IA Core responde texto, intención, confianza y motivos semánticos de escalamiento; el Backend valida el contrato, decide el estado y añade motivos técnicos (sección 5 y 18).
 
-**D. Reconstrucción del sitio.** Cuando cambia el catálogo, el Backend marca `catalog_state.dirty_at`. Una tarea programada comprueba cada 15 minutos si hay cambios y han pasado al menos 3 horas (configurable, `REBUILD_MIN_INTERVAL_HOURS=3`) desde la última reconstrucción; si es así, llama al *deploy hook* de Cloudflare Pages. Si la reconstrucción falla, queda publicada la versión anterior.
+**D. Reconstrucción del sitio.** En la arquitectura objetivo, los cambios de contenido público pre-generado marcan `catalog_state.dirty_at`. Una tarea programada comprueba cada 15 minutos si hay cambios y han pasado al menos 3 horas (configurable, `REBUILD_MIN_INTERVAL_HOURS=3`) desde la última reconstrucción; si es así, llama al *deploy hook* de Cloudflare Pages. Si la reconstrucción falla, queda publicada la versión anterior. Los cambios de precio y stock no marcan el catálogo como sucio: ambos se consultan en vivo. Durante el perfil de demo de cuatro semanas, la reconstrucción se realiza manualmente.
 
 **E. Disponibilidad.** UptimeRobot consulta `/health/live` de cada servicio Render cada 5 minutos. `/health/live` **no toca la base de datos**, para que Neon pueda dormirse y no consuma sus horas de cómputo. El monitoreo ayuda a detectar interrupciones y puede reducir el *spin-down*; no evita reinicios ni garantiza disponibilidad en las capas gratuitas.
 
@@ -131,6 +149,7 @@ Todas las rutas usan `/api/v1`. Los roles son: público, `CUSTOMER`, `BRAND_ADMI
 | `GET /catalog/products/{slug}` | Ficha completa (respuesta canónica, sección 6.1). |
 | `GET /catalog/products/{slug}/alternatives` | Hasta 3 alternativas activas, de la misma categoría, con menor huella y stock en el país indicado. |
 | `GET /catalog/prices?country=MX&ids=...` | Precio y stock en vivo de hasta 50 SKUs. |
+| `POST /checkout/quote` | Cotiza precios, envío e impacto sin crear pedido ni reservar stock; dirección opcional para CUSTOMER autenticado (sección 3.6). |
 | `GET /catalog/filters` | Facetas disponibles (categorías, materiales, orígenes, marcas, niveles de impacto). |
 | `GET /catalog/export` | Exportación completa de contenido público para el build. Requiere `X-Build-Key`, disponible solo como secreto de build y nunca expuesto al JavaScript del navegador ni al HTML publicado. |
 | `GET /brands/{slug}` | Perfil público de una marca. |
@@ -248,6 +267,18 @@ Respuesta `200`:
   "message": "Revisión de certificación registrada correctamente"
 }
 ```
+
+### 3.6 Cotización previa: `POST /api/v1/checkout/quote`
+
+Operación de lectura mediante POST; admite consulta sin sesión si no se envía dirección. Para usar `shipping_address_id` se exige sesión CUSTOMER y pertenencia de la dirección al usuario. No requiere `Idempotency-Key` porque no crea pedidos, reservas ni pagos. Aplica límites de abuso del Backend.
+
+**Solicitud:** país, lista de `sku_id` y `quantity` (1–20 por línea, máximo 30 líneas) y `shipping_address_id` opcional o `null`.
+
+**Respuesta 200:** `country`, `currency`, artículos con `sku_id`, `quantity`, `unit_price`, `line_total` y `available_quantity`; `totals` con `items`, `shipping` y `total`; `impact_summary`; y `shipping_pending`. Importes según la sección 0.1. Sin dirección, `shipping_pending` es `true` y envío/total son `null`; con dirección válida del país seleccionado, devuelve los importes completos. Los valores de impacto faltantes se conservan como nulos.
+
+**Validaciones:** país habilitado, productos activos, precios y tarifas configurados, cantidades, stock y dirección. Errores: `400 INVALID_REQUEST` para entrada inválida, `401 UNAUTHENTICATED` sin sesión al enviar dirección, `403 FORBIDDEN` para dirección ajena, `404 ADDRESS_NOT_FOUND` si no existe, `409 INSUFFICIENT_STOCK` y `422 COUNTRY_NOT_ENABLED` o `422 ADDRESS_COUNTRY_MISMATCH`.
+
+La cotización no garantiza disponibilidad ni precio futuros. `POST /checkout` vuelve a validar todo y compara el total esperado antes de reservar stock o llamar a Mercado Pago. Backend comparte las reglas de cálculo entre ambos endpoints. Actualizar OpenAPI en el mismo cambio.
 
 ---
 
@@ -773,7 +804,7 @@ E_total(c)   = E_materiales + E_empaque + E_transporte(c)
 
 - **Usuario:** `GET /me/impact` agrega los snapshots de pedidos `PAID` (no reembolsados): `total_footprint_kg_co2e`, `total_avoided_vs_baseline_kg_co2e` (solo de líneas con línea base), número de pedidos y serie mensual.
 - **Marca:** `GET /brand/metrics` entrega ventas, unidades, huella media ponderada y distribución por `ImpactLevel`.
-- **Checkout:** el pedido muestra `impact_summary` antes de pagar (cálculo estimado por pedido).
+- **Checkout:** `POST /api/v1/checkout/quote` devuelve impacto estimado e importes antes de crear el pedido. Al confirmar, Backend revalida y conserva `impact_summary` como snapshot del pedido.
 
 ### 9.8 Recomendaciones y alternativas (v1)
 
@@ -1240,8 +1271,8 @@ La recuperación de la base de datos depende de las opciones del proveedor.
 
 **Stack:** Next.js (exportación estática), React, TypeScript, Material UI, pnpm.
 
-- Catálogo, fichas, comparación visual de impacto, filtros, carrito, checkout, "Mi cuenta", panel de la marca y panel de administración.
-- Widget del agente con estados `ANSWERED`, `NEEDS_HUMAN` y `FALLBACK` y formulario de contacto.
+- Para la demo: catálogo, fichas, alternativas de menor huella, filtros, carrito, checkout y autenticación CUSTOMER. Los paneles de marca y administración se difieren según la sección 0.3.
+- Widget del agente con estados `ANSWERED`, `NEEDS_HUMAN` y `FALLBACK`. En la demo, el contacto humano usa un canal configurado y no persiste solicitudes.
 - Reglas anti-greenwashing de la sección 9.6, modo oscuro, WCAG 2.2 AA, estados de vacío, cargando y error en toda pantalla.
 - *Loader* de imágenes de ImageKit, SDK de Auth0, consumo del cliente tipado generado desde OpenAPI.
 
@@ -1282,10 +1313,10 @@ Los fallos de IA con fallback persistido siguen siendo `200 OK` con `status = FA
 | 400 | `INVALID_REQUEST`, `INVALID_FILE_TYPE`, `REVIEW_VALIDATION_FAILED`, `PRODUCT_VALIDATION_FAILED` |
 | 401 | `UNAUTHENTICATED` |
 | 403 | `FORBIDDEN`, `CAPTCHA_FAILED`, `INVITATION_EMAIL_MISMATCH` |
-| 404 | `PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`, `BRAND_NOT_FOUND`, `CERTIFICATION_NOT_FOUND` |
+| 404 | `PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`, `BRAND_NOT_FOUND`, `CERTIFICATION_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
 | 409 | `INSUFFICIENT_STOCK`, `PRICE_CHANGED`, `INVALID_ORDER_STATE`, `INVALID_REVIEW_STATE`, `INVALID_FULFILLMENT_TRANSITION`, `STOCK_BELOW_RESERVED`, `SLUG_ALREADY_EXISTS`, `IDEMPOTENCY_KEY_REUSED` |
 | 413 | `FILE_TOO_LARGE` |
-| 422 | `COUNTRY_NOT_ENABLED` |
+| 422 | `COUNTRY_NOT_ENABLED`, `ADDRESS_COUNTRY_MISMATCH` |
 | 429 | `RATE_LIMITED` (con `Retry-After`) |
 | 500 | `STORAGE_ERROR` (ImageKit), `PERSISTENCE_ERROR` (PostgreSQL) |
 | 502 | `PAYMENT_PROVIDER_ERROR` |
@@ -1301,7 +1332,7 @@ Los fallos de IA con fallback persistido siguen siendo `200 OK` con `status = FA
 - **PayPal y Stripe.** El puerto `PaymentProvider` los permite como fase posterior.
 - **Integración con paqueterías.** Tarifa fija configurable por marca y país.
 - **Compra como invitado.** Para comprar se exige iniciar sesión.
-- **Eco-wallet y modo comparativo.** Son bonus opcionales del reto; se planifican para una versión posterior. La v1 sí incluye alternativas de menor huella (9.8).
+- **Eco-wallet y comparación independiente de varios productos.** Se planifican para una versión posterior. La experiencia v1 sí incluye hasta tres alternativas de menor huella con sus indicadores (9.8).
 - **Recomendaciones con aprendizaje automático.** La v1 usa reglas SQL.
 - **Agente:** consulta de estado de pedidos, historial persistente de conversaciones, acciones sobre pedidos y otros idiomas distintos del español.
 - **Sistema de tickets de soporte, reseñas, cupones, suscripciones, notificaciones push, SMS o WhatsApp, y aplicación móvil.**
