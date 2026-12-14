@@ -6,6 +6,5 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY target/backend /app/backend
-ENV JAVA_TOOL_OPTIONS="-Xmx320m"
 EXPOSE 8080
-ENTRYPOINT ["/app/backend"]
+ENTRYPOINT ["/app/backend", "-Xmx320m"]

@@ -47,4 +47,4 @@ Flyway aplica `src/main/resources/db/migration/*.sql`. No hay generación ORM ni
 ./mvnw -Pnative native:compile
 ```
 
-La misma imagen se usa en todos los entornos. El `Dockerfile` espera el binario en `target/backend`.
+La misma imagen se usa en todos los entornos. El `Dockerfile` espera el binario Linux en `target/backend` y pasa `-Xmx320m` en el comando de arranque.

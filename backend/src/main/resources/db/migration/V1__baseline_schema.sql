@@ -137,7 +137,7 @@ CREATE TABLE product_prices (
     sku_id uuid NOT NULL REFERENCES product_skus (id),
     country text NOT NULL,
     currency text NOT NULL,
-    amount numeric(14, 2) NOT NULL,
+    amount numeric(14, 2) NOT NULL CHECK (amount >= 0),
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (sku_id, country)
@@ -160,8 +160,8 @@ CREATE TABLE shipping_rates (
     id uuid PRIMARY KEY,
     brand_id uuid NOT NULL REFERENCES brands (id),
     country text NOT NULL,
-    amount numeric(14, 2) NOT NULL,
-    free_over numeric(14, 2),
+    amount numeric(14, 2) NOT NULL CHECK (amount >= 0),
+    free_over numeric(14, 2) CHECK (free_over IS NULL OR free_over >= 0),
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (brand_id, country)
@@ -188,7 +188,7 @@ CREATE TABLE emission_factors (
     code text NOT NULL,
     kind text NOT NULL CHECK (kind IN ('MATERIAL', 'TRANSPORT')),
     unit text NOT NULL,
-    value numeric(18, 6) NOT NULL,
+    value numeric(18, 6) NOT NULL CHECK (value >= 0),
     source_name text NOT NULL,
     source_year integer NOT NULL,
     notes text,
@@ -220,7 +220,7 @@ CREATE TABLE category_baselines (
     id uuid PRIMARY KEY,
     category_id uuid NOT NULL REFERENCES categories (id),
     factor_set_version text NOT NULL REFERENCES emission_factor_sets (version),
-    kg_co2e_per_unit numeric(14, 3) NOT NULL,
+    kg_co2e_per_unit numeric(14, 3) NOT NULL CHECK (kg_co2e_per_unit > 0),
     source_name text NOT NULL,
     source_year integer NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -525,3 +525,14 @@ CREATE TRIGGER trg_faq_entries_updated_at BEFORE UPDATE ON faq_entries FOR EACH 
 CREATE TRIGGER trg_articles_updated_at BEFORE UPDATE ON articles FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_support_requests_updated_at BEFORE UPDATE ON support_requests FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER trg_email_outbox_updated_at BEFORE UPDATE ON email_outbox FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE INDEX idx_addresses_user_id ON addresses (user_id);
+CREATE INDEX idx_products_brand_id ON products (brand_id);
+CREATE INDEX idx_products_category_id ON products (category_id);
+CREATE INDEX idx_products_status ON products (status);
+CREATE INDEX idx_product_skus_product_id ON product_skus (product_id);
+CREATE INDEX idx_orders_user_id ON orders (user_id);
+CREATE INDEX idx_orders_status_reservation_expires_at ON orders (status, reservation_expires_at);
+CREATE INDEX idx_stock_reservations_order_id ON stock_reservations (order_id);
+CREATE INDEX idx_payments_order_id ON payments (order_id);
+CREATE INDEX idx_payments_provider_payment_id ON payments (provider, provider_payment_id);
