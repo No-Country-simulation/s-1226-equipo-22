@@ -1,0 +1,13 @@
+package app.ecoshop.backend.error;
+
+public enum ErrorCode {
+    INVALID_REQUEST,
+    UNAUTHENTICATED,
+    FORBIDDEN,
+    RESOURCE_NOT_FOUND,
+    ADDRESS_NOT_FOUND,
+    COUNTRY_NOT_ENABLED,
+    SERVICE_UNAVAILABLE,
+    PERSISTENCE_ERROR,
+    INTERNAL_ERROR
+}

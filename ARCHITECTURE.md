@@ -1,21 +1,21 @@
 # EcoShop — Arquitectura Base y Contratos de Integración
 
-**Versión 1.3** · 11 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
+**Versión 1.4** · 14 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
 
-> **Fuente de verdad.** Este documento manda cuando hay dudas. Los contratos OpenAPI (`docs/api/openapi.yaml` y `docs/api/ai-core.openapi.yaml`) son artefactos de implementación que se derivan de él; se crean al inicializar el repositorio y se actualizan en el mismo PR que este documento cuando estén presentes. Las cuotas gratuitas pueden variar: el Tech Lead las confirma al crear las cuentas y antes de la demo. Esta arquitectura define un prototipo funcional de hackathon, no una autorización para operar una tienda comercial.
+> **Alcance.** Esta versión describe la entrega de demo de cuatro semanas. Las decisiones de producto y los cambios de alcance se registran en los issues del backlog; no se dejan como decisiones pendientes en este documento. Los contratos OpenAPI se mantienen junto a la implementación y se actualizan con los issues que los cambian. Esta arquitectura define un prototipo funcional de hackathon, no una autorización para operar una tienda comercial.
 
 ## 0. Resumen, convenciones y stack
 
-EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada producto muestra su impacto ambiental estimado (huella de carbono, materiales, origen y transporte), con transparencia sobre cómo se calculó. Las marcas administran su catálogo e inventario; EcoShop cobra y es el único vendedor ante la pasarela de pago. Un agente de IA en español responde preguntas frecuentes, explica la huella de un producto y sugiere alternativas de menor huella.
+EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada producto muestra su impacto ambiental estimado (huella de carbono, materiales, origen y transporte), con transparencia sobre cómo se calculó. EcoShop cobra y mantiene el catálogo de demo; un agente de IA en español responde preguntas frecuentes, explica la huella y sugiere alternativas de menor impacto.
 
-**Configuración de países:** México y Argentina están contemplados en el mismo despliegue y se habilitan por configuración. Para la demo se activa cada país solo después de cargar sus credenciales de prueba, precios, envíos y datos de impacto.
+**País de demo:** se habilita un solo país, elegido por la disponibilidad de credenciales de prueba y datos reproducibles. Esta entrega no define reglas fiscales, legales ni validaciones locales específicas; las direcciones usan un formato común y el dato ambiental se muestra con fuente y calidad.
 
 ### 0.1 Convenciones
 
 | Tema | Regla |
 | --- | --- |
 | Idioma | Documentación, issues y PRs en español. Código, endpoints, enums y campos JSON en inglés (`snake_case` en JSON). |
-| IDs | UUID v7 como texto. Los pedidos además tienen `order_number` legible (`ECO-MX-000123`). |
+| IDs | UUID v7 como texto. Los pedidos además tienen `order_number` legible (`ECO-000123`). |
 | Dinero | Cadena decimal con dos decimales (`"349.00"`) más `currency` ISO 4217. Nunca `float`. En base de datos: `NUMERIC(14,2)`. Redondeo `HALF_UP`. |
 | Fechas | ISO 8601 en UTC (`2026-12-09T18:00:00Z`). Columnas `timestamptz`. |
 | Prefijo de API | `/api/v1`. Los cambios incompatibles deben acordarse y documentarse antes de integrarlos. |
@@ -32,7 +32,7 @@ EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada pr
 | Identidad | Auth0 (OIDC/OAuth2) | Backend & Cloud |
 | Pagos | Mercado Pago (Checkout Pro), detrás de un puerto `PaymentProvider` | Backend & Cloud |
 | Imágenes y documentos | ImageKit | Backend & Cloud |
-| Correo | Gmail API, detrás de un puerto `EmailPort` | Backend & Cloud |
+| Correo (posterior a demo) | Gmail API, detrás de un puerto `EmailPort` | Backend & Cloud |
 | Hosting | Cloudflare Pages (frontend), Render ×2 (backend e IA Core), Neon (base de datos), imágenes Docker desplegadas desde Render | Backend & Cloud |
 | Monitoreo | UptimeRobot, logs de Render | Backend & Cloud |
 | Anti-abuso | Cloudflare Turnstile | Backend & Cloud |
@@ -41,28 +41,27 @@ EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada pr
 
 **Decisión de versión:** se fija Java 25, Spring Boot 4.1.3 y GraalVM Community 25 para generar la imagen nativa. El equipo validó esta combinación para el proyecto. La versión exacta queda fijada en Maven; cualquier actualización requiere compilar y ejecutar las pruebas del ejecutable nativo antes de aprobarla.
 
-### 0.3 Perfil de entrega de demo en cuatro semanas
+### 0.3 Entrega de demo en las cuatro semanas restantes
 
-Este perfil prioriza una demo vertical y verificable para un equipo pequeño. No sustituye la arquitectura objetivo ni convierte todas sus capacidades en requisitos de esta entrega.
+Este perfil define el trabajo ejecutable desde el lunes 14 de diciembre de 2026 hasta el domingo 10 de enero de 2027. La matriz de aceptación y los requisitos verificables están en el issue [#30](https://github.com/No-Country-simulation/s-1226-equipo-22/issues/30).
 
 **Incluido en la demo:**
 
-- Un solo país habilitado, el que tenga credenciales de prueba, precios, tarifa de envío y datos ambientales preparados. El otro permanece deshabilitado.
+- Un solo país habilitado, el que tenga credenciales de prueba, precios, tarifa de envío y datos ambientales preparados. La demo no implementa requisitos locales específicos.
 - Un catálogo pequeño de productos y una marca cargados como datos de demo; no se requiere completar las pantallas de administración para poblarlos.
-- Consulta de catálogo y precio/stock en vivo, explicación transparente del impacto con factores y fuentes documentados.
+- Catálogo, fichas, alternativas de menor huella y precios/stock en vivo; el impacto usa factores con fuente y unidad documentadas.
 - Inicio de sesión CUSTOMER, cotización previa, checkout idempotente, reserva de stock y confirmación del pago consultada a Mercado Pago mediante webhook o sincronización bajo demanda.
 - Agente en español con contexto limitado a datos disponibles y respuesta de fallback. Si ofrece derivación humana, muestra el canal de contacto configurado; en este perfil no persiste conversaciones ni solicitudes.
+- Contenido informativo y FAQ suficientes para el recorrido de demo; acceso al canal externo de contacto cuando corresponda.
 - Prueba de extremo a extremo con credenciales de prueba y datos sintéticos. Nunca se marca un pedido como pagado por el retorno del navegador.
 
-**Diferido después de la demo:** el segundo país; CRUD y paneles completos de marca y administración; revisión de certificaciones; artículos y páginas de contenido; gestión de contactos y correo transaccional; fulfillment editable por marca; reembolsos; reconciliación automática programada de pagos; métricas y dashboards; reconstrucción automática del frontend; eco-wallet y comparación independiente de productos. Las alternativas de menor huella sí forman parte de la experiencia de catálogo.
-
-Los productos de demo no combinarán una certificación CARBON_NEUTRAL vigente con ausencia de línea base. La interpretación de ese caso sigue pendiente de decisión de Producto; esta versión no adopta la propuesta A-02 ni modifica las reglas de las secciones 6.1 y 9.4.
+**Fuera de esta entrega:** revisión de certificaciones (#14); soporte persistido y correo (#21); paneles de marca y operación (#25 y #26); segundo país y preparación de datos correspondiente (#5 y #30); reembolsos administrativos y reconciliación programada (#19); y eco-wallet o comparación independiente (#9 y #22). La reconstrucción de contenido se hace manualmente según #29. La protección de pago tardío sin stock descrita en §10.4 sí forma parte de la demo. El backlog conserva el resto del alcance sin convertirlo en decisiones abiertas de esta arquitectura. Los datos de demo no usan certificaciones ni comparaciones ambientales sin fuente verificable.
 
 ---
 
 ## 1. Arquitectura General y Flujo de Datos
 
-Las solicitudes iniciadas por una persona (catálogo, checkout y chat) se procesan de forma **síncrona**. Los webhooks, el envío de correo, las reconciliaciones y las tareas de mantenimiento se procesan en segundo plano dentro del Backend. No se agrega un broker de mensajes al MVP; las tareas persistentes usan PostgreSQL y deben ser idempotentes.
+Las solicitudes del catálogo, checkout y chat se procesan de forma **síncrona**. Los webhooks y el vencimiento de reservas se procesan dentro del Backend. No se agrega un broker al MVP; las tareas durables usan PostgreSQL y son idempotentes.
 
 ```text
 Navegador (Next.js estático, Cloudflare Pages)
@@ -70,11 +69,10 @@ Navegador (Next.js estático, Cloudflare Pages)
    ▼
 Backend (Spring Boot nativo, Render cuenta #1) ───► Neon PostgreSQL
    │        │          │            │
-   │        │          │            └─► ImageKit (firma de subidas, verificación, URLs firmadas)
+   │        │          │            └─► ImageKit (entrega de imágenes de catálogo)
    │        │          └─► Mercado Pago (crear preferencia, consultar pago, reembolsar)
    │        │                 ▲
    │        │                 └── webhook entrante /api/v1/webhooks/mercadopago
-   │        └─► Gmail API (cola email_outbox)
    │  X-Internal-Key
    ▼
 IA Core (FastAPI, Render cuenta #2) ───► Gemini API
@@ -89,14 +87,14 @@ IA Core (FastAPI, Render cuenta #2) ───► Gemini API
 1. El Frontend envía país, SKUs, cantidades y, si está disponible, una dirección propia a `POST /api/v1/checkout/quote`. La cotización no crea pedido ni reserva stock.
 2. El Backend devuelve moneda, precios, envío, total e impacto que puede calcular. Sin dirección, identifica que envío y total final siguen pendientes.
 3. El Frontend presenta esos valores y solicita confirmación. El Backend no delega al navegador el cálculo de importes.
-4. Tras confirmar, el Frontend envía `POST /api/v1/checkout` con `Idempotency-Key` y el total cotizado. El Backend vuelve a validar precio, dirección y stock; si el total cambió, responde `409 PRICE_CHANGED` y no crea el pago.
-5. Con valores vigentes, el Backend crea el pedido `PENDING_PAYMENT`, reserva stock, guarda snapshots de precio e impacto y crea la preferencia de Mercado Pago.
+4. Tras confirmar, el Frontend envía `POST /api/v1/checkout` con `Idempotency-Key` y los importes por SKU, envío y total que la persona confirmó. El Backend vuelve a validar SKU, precios, dirección, envío y stock; cualquier cambio en un componente responde `409 PRICE_CHANGED` con el desglose vigente y no crea pedido, reserva ni pago.
+5. Con valores vigentes y confirmados, el Backend crea el pedido `PENDING_PAYMENT`, reserva stock, guarda snapshots de precio e impacto y crea la preferencia de Mercado Pago.
 6. La persona paga y vuelve a `/checkout/result?order=<id>`. Mercado Pago notifica el webhook; el Backend verifica la firma y consulta el pago al proveedor antes de mover el pedido a `PAID`.
 7. El Frontend consulta `GET /api/v1/orders/{id}` y puede forzar verificación con `POST /api/v1/orders/{id}/sync`.
 
 **C. Agente de IA.** Frontend → Backend → IA Core → Gemini. El navegador **nunca** llama al IA Core. El Backend valida Turnstile y límites de uso, redacta datos personales, busca el contexto (FAQ, datos públicos de producto, alternativas) y se lo entrega completo al IA Core. El IA Core responde texto, intención, confianza y motivos semánticos de escalamiento; el Backend valida el contrato, decide el estado y añade motivos técnicos (sección 5 y 18).
 
-**D. Reconstrucción del sitio.** En la arquitectura objetivo, los cambios de contenido público pre-generado marcan `catalog_state.dirty_at`. Una tarea programada comprueba cada 15 minutos si hay cambios y han pasado al menos 3 horas (configurable, `REBUILD_MIN_INTERVAL_HOURS=3`) desde la última reconstrucción; si es así, llama al *deploy hook* de Cloudflare Pages. Si la reconstrucción falla, queda publicada la versión anterior. Los cambios de precio y stock no marcan el catálogo como sucio: ambos se consultan en vivo. Durante el perfil de demo de cuatro semanas, la reconstrucción se realiza manualmente.
+**D. Actualización del catálogo.** Durante la demo, el contenido pre-generado se actualiza mediante el despliegue manual descrito en #29; precios y stock se consultan en vivo. La reconstrucción automática no forma parte de las cuatro semanas.
 
 **E. Disponibilidad.** UptimeRobot consulta `/health/live` de cada servicio Render cada 5 minutos. `/health/live` **no toca la base de datos**, para que Neon pueda dormirse y no consuma sus horas de cómputo. El monitoreo ayuda a detectar interrupciones y puede reducir el *spin-down*; no evita reinicios ni garantiza disponibilidad en las capas gratuitas.
 
@@ -111,17 +109,17 @@ IA Core (FastAPI, Render cuenta #2) ───► Gemini API
 | Catálogo, precios por país, inventario y reservas | Backend |
 | Cálculo, versionado y publicación del impacto ambiental | Backend (`ImpactService`, único que escribe `product_impact`) |
 | Pedidos, pagos, estados, reembolsos | Backend |
-| Roles, pertenencia a marcas, invitaciones | Backend |
+| Identidad y autorización CUSTOMER | Backend; invitaciones y roles de marca/plataforma se difieren a #7, #14, #25 y #26 |
 | Búsqueda de contexto para el agente (FAQ, producto, alternativas) | Backend |
 | Validación de Turnstile, límites de uso y redacción de datos personales | Backend |
 | Validación del contrato de respuesta de IA y motivos técnicos | Backend |
 | Estado final del chat (`ANSWERED`, `NEEDS_HUMAN`, `FALLBACK`) | Backend |
-| Firma de subidas, verificación de archivos y URLs firmadas | Backend |
-| Envío de correo (cola, reintentos) | Backend |
-| Reconstrucción del sitio | Backend |
+| Firma de subidas, verificación de archivos y URLs firmadas | Backend (posterior a demo, #25) |
+| Envío de correo (cola, reintentos) | Backend (posterior a demo, #21) |
+| Reconstrucción automática del sitio | Backend (posterior a demo, #29) |
 | Interpretación del mensaje, redacción en español, intención, confianza y motivos semánticos de escalamiento | IA Core |
-| Verificación de certificaciones (decisión humana) | PLATFORM_ADMIN, con persistencia del Backend |
-| Datos de producto, inventario y avance de envíos de su marca | BRAND_ADMIN, con persistencia del Backend |
+| Verificación de certificaciones (decisión humana) | PLATFORM_ADMIN, con persistencia del Backend (posterior a demo, #14) |
+| Datos de producto, inventario y avance de envíos de su marca | BRAND_ADMIN, con persistencia del Backend (posterior a demo, #25 y #26) |
 | Procesamiento del pago | Mercado Pago |
 | Autenticación de identidad | Auth0 |
 | Almacenamiento y entrega de imágenes y documentos | ImageKit |
@@ -141,6 +139,8 @@ IA Core (FastAPI, Render cuenta #2) ───► Gemini API
 
 Todas las rutas usan `/api/v1`. Los roles son: público, `CUSTOMER`, `BRAND_ADMIN` y `PLATFORM_ADMIN` (sección 13).
 
+Las tablas describen los contratos del sistema. La demo implementa las rutas necesarias para el alcance de §0.3; las operaciones de certificación, soporte/correo, marca y administración se trabajan en #14, #21, #25 y #26 después de la demo.
+
 ### 3.1 Públicos
 
 | Método y ruta | Descripción |
@@ -148,24 +148,24 @@ Todas las rutas usan `/api/v1`. Los roles son: público, `CUSTOMER`, `BRAND_ADMI
 | `GET /catalog/products` | Lista con filtros: `country`, `category`, `material`, `origin`, `brand`, `impact_level`, `q`, `sort`, `page`, `page_size` (máx. 48). |
 | `GET /catalog/products/{slug}` | Ficha completa (respuesta canónica, sección 6.1). |
 | `GET /catalog/products/{slug}/alternatives` | Hasta 3 alternativas activas, de la misma categoría, con menor huella y stock en el país indicado. |
-| `GET /catalog/prices?country=MX&ids=...` | Precio y stock en vivo de hasta 50 SKUs. |
+| `GET /catalog/prices?country=<demo>&ids=...` | Precio y stock en vivo de hasta 50 SKUs. |
 | `POST /checkout/quote` | Cotiza precios, envío e impacto sin crear pedido ni reservar stock; dirección opcional para CUSTOMER autenticado (sección 3.6). |
 | `GET /catalog/filters` | Facetas disponibles (categorías, materiales, orígenes, marcas, niveles de impacto). |
 | `GET /catalog/export` | Exportación completa de contenido público para el build. Requiere `X-Build-Key`, disponible solo como secreto de build y nunca expuesto al JavaScript del navegador ni al HTML publicado. |
 | `GET /brands/{slug}` | Perfil público de una marca. |
-| `GET /articles`, `GET /articles/{slug}` | Contenido educativo. |
+| `GET /articles`, `GET /articles/{slug}` | Contenido educativo (posterior a demo, #9 y #23). |
 | `GET /faq` | Preguntas frecuentes publicadas. |
 | `POST /agent/chat` | Chat con el agente (Turnstile en el primer mensaje, sesión firmada después). |
-| `POST /support/requests` | Contacto humano (Turnstile). |
-| `POST /webhooks/mercadopago?country=MX` | Notificaciones de Mercado Pago (verificación de firma). |
-| `GET /health/live`, `GET /health/ready`, `GET /health/email` | Salud (sección 16 y 19). Fuera de `/api/v1`. |
+| `POST /support/requests` | Contacto persistido (posterior a demo, #21). |
+| `POST /webhooks/mercadopago?country=<demo>` | Notificaciones de Mercado Pago (verificación de firma). |
+| `GET /health/live`, `GET /health/ready` | Salud de los servicios de demo. Fuera de `/api/v1`. |
 
 ### 3.2 CUSTOMER
 
 | Método y ruta | Descripción |
 | --- | --- |
 | `POST /me` | Crea o actualiza el perfil local a partir de la identidad (idempotente). |
-| `GET /me`, `PATCH /me`, `DELETE /me` | Perfil y eliminación de cuenta (sección 13.5). |
+| `GET /me`, `PATCH /me`, `DELETE /me` | Perfil; eliminación durable posterior a demo (#7). |
 | `GET /me/addresses`, `POST /me/addresses`, `DELETE /me/addresses/{id}` | Direcciones de envío. |
 | `POST /checkout` | Crea pedido y preferencia de pago. Exige `Idempotency-Key`. |
 | `GET /orders`, `GET /orders/{id}` | Historial y detalle (solo los propios). |
@@ -208,23 +208,29 @@ Todas las rutas usan `/api/v1`. Los roles son: público, `CUSTOMER`, `BRAND_ADMI
 
 ### 3.5 Ejemplos
 
+Los códigos de país, moneda, direcciones e importes de los ejemplos son ilustrativos; se sustituyen por la configuración del único país seleccionado para la demo. No definen requisitos locales.
+
 **`POST /api/v1/checkout`**
 
 Cabeceras: `Authorization: Bearer <jwt>`, `Idempotency-Key: 0192f3a0-7c11-7d2e-9a4b-3f6c1d2e8a10`.
 
 ```json
 {
-  "country": "MX",
+  "country": "DEMO_COUNTRY",
   "items": [
     { "sku_id": "0192f3a1-1111-7000-8000-000000000001", "quantity": 2 }
   ],
   "shipping_address_id": "0192f3a1-2222-7000-8000-000000000002",
   "payment_provider": "MERCADO_PAGO",
-  "expected_total": { "amount": "778.00", "currency": "MXN" }
+  "expected_items": [
+    { "sku_id": "0192f3a1-1111-7000-8000-000000000001", "quantity": 2, "unit_price": "349.00", "line_total": "698.00" }
+  ],
+  "expected_shipping": "80.00",
+  "expected_total": { "amount": "778.00", "currency": "DEMO_CURRENCY" }
 }
 ```
 
-Respuesta `201 Created`: el pedido canónico (sección 6.2) con `status = PENDING_PAYMENT`, `payment.redirect_url` y `reservation_expires_at`. Si el total cambió, `409 PRICE_CHANGED` con el nuevo total en `details`.
+Respuesta `201 Created`: el pedido canónico (sección 6.2) con `status = PENDING_PAYMENT`, `payment.redirect_url` y `reservation_expires_at`. Si cambió cualquier precio de línea o el envío, `409 PRICE_CHANGED` devuelve el desglose vigente en `details`; el cliente debe presentarlo, obtener confirmación y generar una nueva `Idempotency-Key` antes de reintentar. La solicitud y su huella de idempotencia incluyen el desglose confirmado.
 
 **`POST /api/v1/uploads/auth`**
 
@@ -276,9 +282,9 @@ Operación de lectura mediante POST; admite consulta sin sesión si no se envía
 
 **Respuesta 200:** `country`, `currency`, artículos con `sku_id`, `quantity`, `unit_price`, `line_total` y `available_quantity`; `totals` con `items`, `shipping` y `total`; `impact_summary`; y `shipping_pending`. Importes según la sección 0.1. Sin dirección, `shipping_pending` es `true` y envío/total son `null`; con dirección válida del país seleccionado, devuelve los importes completos. Los valores de impacto faltantes se conservan como nulos.
 
-**Validaciones:** país habilitado, productos activos, precios y tarifas configurados, cantidades, stock y dirección. Errores: `400 INVALID_REQUEST` para entrada inválida, `401 UNAUTHENTICATED` sin sesión al enviar dirección, `403 FORBIDDEN` para dirección ajena, `404 ADDRESS_NOT_FOUND` si no existe, `409 INSUFFICIENT_STOCK` y `422 COUNTRY_NOT_ENABLED` o `422 ADDRESS_COUNTRY_MISMATCH`.
+**Validaciones:** país habilitado, producto y SKU activos, precios y tarifa configurados, cantidades, stock y dirección. Errores: `400 INVALID_REQUEST` para entrada inválida o SKU inactivo, `401 UNAUTHENTICATED` sin sesión al enviar dirección, `403 FORBIDDEN` para dirección ajena, `404 ADDRESS_NOT_FOUND` si no existe, `409 INSUFFICIENT_STOCK` y `422 COUNTRY_NOT_ENABLED` o `422 ADDRESS_COUNTRY_MISMATCH`.
 
-La cotización no garantiza disponibilidad ni precio futuros. `POST /checkout` vuelve a validar todo y compara el total esperado antes de reservar stock o llamar a Mercado Pago. Backend comparte las reglas de cálculo entre ambos endpoints. Actualizar OpenAPI en el mismo cambio.
+La cotización no garantiza disponibilidad ni precio futuros. `POST /checkout` vuelve a validar todo y compara los importes confirmados de cada línea, el envío y el total antes de reservar stock o llamar a Mercado Pago. Backend comparte las reglas de cálculo entre ambos endpoints. Actualizar OpenAPI junto con los issues #18, #24 y #31.
 
 ---
 
@@ -288,13 +294,13 @@ Cada frontera de integración se normaliza a un DTO interno único para mantener
 
 ### 4.1 `CheckoutCommand` (interno, nunca expuesto)
 
-El Backend traduce la petición del Frontend a este DTO, con datos **autoritativos del servidor** (el cliente solo aporta `sku_id`, cantidad y el total esperado):
+El Backend traduce la petición del Frontend a este DTO. Los precios del cliente son solo una referencia de lo confirmado; el Backend los recalcula y nunca los usa para cobrar. El cliente aporta `sku_id`, cantidad, precio unitario e importe de línea confirmados, envío confirmado y total confirmado:
 
 ```json
 {
   "user_id": "0192f3a1-5555-7000-8000-000000000005",
-  "country": "MX",
-  "currency": "MXN",
+  "country": "DEMO_COUNTRY",
+  "currency": "DEMO_CURRENCY",
   "idempotency_key": "0192f3a0-7c11-7d2e-9a4b-3f6c1d2e8a10",
   "shipping_address_id": "0192f3a1-2222-7000-8000-000000000002",
   "lines": [
@@ -309,6 +315,10 @@ El Backend traduce la petición del Frontend a este DTO, con datos **autoritativ
       "category_baseline_kg_co2e": "3.10"
     }
   ],
+  "expected_items": [
+    { "sku_id": "0192f3a1-1111-7000-8000-000000000001", "quantity": 2, "unit_price": "349.00", "line_total": "698.00" }
+  ],
+  "expected_shipping": "80.00",
   "expected_total": "778.00"
 }
 ```
@@ -316,9 +326,9 @@ El Backend traduce la petición del Frontend a este DTO, con datos **autoritativ
 **Reglas de validación**
 
 - `country` debe estar habilitado (sección 17) o se devuelve `422 COUNTRY_NOT_ENABLED`.
-- Cada SKU debe pertenecer a un producto `ACTIVE` con precio y envío definidos para `country`.
+- Cada SKU y su producto deben estar activos y tener precio y envío definidos para el país habilitado.
 - `quantity` entre 1 y 20 por línea; máximo 30 líneas.
-- El total calculado por el servidor debe coincidir con `expected_total`; si no, `409 PRICE_CHANGED`.
+- Cada precio de línea, el envío y el total calculados por el servidor deben coincidir con los importes confirmados; si cualquiera cambió, `409 PRICE_CHANGED` con el desglose vigente.
 - `Idempotency-Key` es obligatorio. Misma clave y mismo cuerpo devuelven la misma respuesta; misma clave con cuerpo distinto devuelve `409 IDEMPOTENCY_KEY_REUSED`.
 
 ### 4.2 `ChatRequest` (Frontend → Backend)
@@ -327,7 +337,7 @@ El Backend traduce la petición del Frontend a este DTO, con datos **autoritativ
 {
   "session_token": null,
   "turnstile_token": "0.abcdef...",
-  "country": "MX",
+  "country": "DEMO_COUNTRY",
   "message": "¿Cómo calculan la huella de carbono de un producto?",
   "history": [
     { "role": "user", "text": "Hola" },
@@ -361,7 +371,7 @@ El agente de IA es una capacidad central de la v1 y tiene un squad y servicio pr
 {
   "request_id": "0192f3a2-0001-7000-8000-000000000010",
   "locale": "es",
-  "country": "MX",
+  "country": "DEMO_COUNTRY",
   "message": "¿Cómo calculan la huella de carbono de un producto?",
   "history": [
     { "role": "user", "text": "Hola" },
@@ -379,7 +389,7 @@ El agente de IA es una capacidad central de la v1 y tiene un squad y servicio pr
       "id": "prd_ab12",
       "type": "PRODUCT_IMPACT",
       "title": "Botella de acero reciclado 750 ml",
-      "text": "Huella estimada de 1.84 kg CO2e por unidad en México.",
+      "text": "Huella estimada de 1.84 kg CO2e por unidad en el país de demo.",
       "data": {
         "footprint_kg_co2e": "1.84",
         "quality": "ESTIMATED",
@@ -443,7 +453,7 @@ El Backend traduce estos resultados según la sección 18.1.
 
 ## 6. Respuestas Canónicas Backend → Frontend
 
-### 6.1 Ficha de producto: `GET /api/v1/catalog/products/{slug}?country=MX`
+### 6.1 Ficha de producto: `GET /api/v1/catalog/products/{slug}?country=<demo>`
 
 ```json
 {
@@ -472,7 +482,7 @@ El Backend traduce estos resultados según la sección 18.1.
       "id": "0192f3a1-1111-7000-8000-000000000001",
       "sku_code": "BOT-750-AZ",
       "attributes": { "color": "Azul" },
-      "price": { "amount": "349.00", "currency": "MXN", "tax_included": true },
+      "price": { "amount": "349.00", "currency": "DEMO_CURRENCY" },
       "in_stock": true,
       "available_quantity": 12
     }
@@ -480,9 +490,9 @@ El Backend traduce estos resultados según la sección 18.1.
   "materials": [
     { "code": "STAINLESS_STEEL_RECYCLED", "name": "Acero inoxidable reciclado", "mass_kg": "0.280" }
   ],
-  "origin_country": "MX",
+  "origin_country": "DEMO_COUNTRY",
   "impact": {
-    "country": "MX",
+    "country": "DEMO_COUNTRY",
     "footprint_kg_co2e": "1.84",
     "breakdown": { "materials": "1.20", "packaging": "0.18", "transport": "0.46" },
     "quality": "ESTIMATED",
@@ -512,10 +522,10 @@ El Backend traduce estos resultados según la sección 18.1.
 ```json
 {
   "id": "0192f3a3-0001-7000-8000-000000000020",
-  "order_number": "ECO-MX-000123",
+  "order_number": "ECO-000123",
   "status": "PAID",
-  "country": "MX",
-  "currency": "MXN",
+  "country": "DEMO_COUNTRY",
+  "currency": "DEMO_CURRENCY",
   "items": [
     {
       "sku_id": "0192f3a1-1111-7000-8000-000000000001",
@@ -560,7 +570,7 @@ El Backend traduce estos resultados según la sección 18.1.
     "line2": null,
     "city": "Puebla",
     "state_region": "Puebla",
-    "postal_code": "72000",
+    "postal_code": "DEMO_CODE",
     "phone": "2220000000"
   },
   "reservation_expires_at": null,
@@ -686,8 +696,8 @@ Un pedido puede tener varios pagos (reintentos). El pedido pasa a `PAID` cuando 
 
 | Enum | Valores |
 | --- | --- |
-| `Country` | `MX`, `AR` |
-| `Currency` | `MXN`, `ARS` |
+| `Country` | Código del único país configurado para la demo |
+| `Currency` | Moneda configurada para la demo |
 | `Role` | `CUSTOMER`, `BRAND_ADMIN`, `PLATFORM_ADMIN` |
 | `ProductStatus` | `DRAFT`, `ACTIVE`, `ARCHIVED` |
 | `ImpactQuality` | `ESTIMATED`, `DECLARED`, `VERIFIED` |
@@ -816,13 +826,13 @@ Reglas SQL, sin aprendizaje automático: productos `ACTIVE` de la **misma catego
 
 ### 10.1 Puerto y adaptador
 
-El negocio depende de `PaymentProvider` (`createCheckout`, `getPayment`, `refund`, `verifyWebhook`), nunca de Mercado Pago directamente. `MercadoPagoAdapter` encapsula HTTP, timeouts y reintentos. Una pasarela adicional (Stripe México, por ejemplo) es una fase posterior y solo agrega un adaptador.
+El negocio depende de `PaymentProvider` (`createCheckout`, `getPayment`, `refund`, `verifyWebhook`), nunca de Mercado Pago directamente. `MercadoPagoAdapter` encapsula HTTP, timeouts y reintentos. Una pasarela adicional es una fase posterior y solo agrega un adaptador.
 
-**Decisión:** Checkout Pro con redirección. **Por qué:** los datos de tarjeta nunca tocan nuestros sistemas, lo que reduce al mínimo el alcance de seguridad de pagos; y la misma integración cubre los métodos locales de México y Argentina.
+**Decisión:** Checkout Pro con redirección. **Por qué:** los datos de tarjeta nunca tocan nuestros sistemas, lo que reduce el alcance de seguridad de pagos y permite probar la compra sin integrar ni almacenar datos de pago.
 
-### 10.2 Credenciales por país
+### 10.2 Credenciales del país de demo
 
-Cada cuenta de Mercado Pago se registra en un país, así que hay credenciales independientes por país en variables de entorno: `MP_ACCESS_TOKEN_MX`, `MP_WEBHOOK_SECRET_MX`, `MP_ACCESS_TOKEN_AR` y `MP_WEBHOOK_SECRET_AR`. México y Argentina están soportados por configuración; solo se habilita checkout en los países que tengan credenciales locales completas, precios, tarifas, distancias y una compra de prueba aprobada. Una configuración que habilite un país sin credenciales completas impide el arranque del Backend. La misma aplicación atiende ambos países; no se crean despliegues separados.
+Para la demo se configuran `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` para el único país elegido. El checkout se habilita solo cuando existen credenciales de prueba, precios, tarifa de envío y datos ambientales; el Backend no expone compras en una configuración incompleta.
 
 ### 10.3 Creación del pago
 
@@ -835,18 +845,18 @@ La preferencia incluye: `external_reference = order.id`; los ítems con precio e
 3. Localizar el pedido por `external_reference`. Si no existe: responder `200`, registrar `IGNORED_UNKNOWN_ORDER` y no reintentar.
 4. **Idempotencia:** insertar en `provider_events` con clave única `(provider, provider_payment_id, provider_status, provider_updated_at)`. Si ya existía, responder `200` sin hacer nada.
 5. Bloquear la fila del pedido (`SELECT ... FOR UPDATE`) y aplicar la transición solo si es **hacia adelante** según la sección 7. Un evento viejo que llega tarde no retrocede un estado.
-6. En la misma transacción: actualizar el pago, el pedido, consumir el stock reservado, crear los envíos por marca y encolar los correos.
+6. En la misma transacción: actualizar el pago, el pedido, consumir el stock reservado y crear los renglones de entrega asociados a la compra.
 7. Responder `200`. Si falla la consulta a Mercado Pago o la base de datos: `500`, para que Mercado Pago reintente.
 
-**Pago tardío sobre un pedido `EXPIRED`:** dentro de la ventana de 7 días, intentar reservar de nuevo el stock. Si alcanza, el pedido pasa a `PAID`. Si no, se reembolsa automáticamente el pago (`LATE_PAYMENT_NO_STOCK`), el pedido permanece `EXPIRED` y se notifica a la persona.
+**Pago tardío sobre un pedido `EXPIRED`:** dentro de la ventana definida en configuración, intentar reservar de nuevo el stock. Si alcanza, el pedido pasa a `PAID`. Si no, el Backend solicita un reembolso idempotente (`LATE_PAYMENT_NO_STOCK`), conserva el pedido como `EXPIRED` y muestra el resultado al cliente. Este flujo de seguridad pertenece a la demo; los reembolsos solicitados por administradores y la conciliación programada quedan para sus tickets posteriores.
 
 ### 10.5 Reconciliación
 
-Una tarea cada 10 minutos consulta a Mercado Pago (búsqueda por `external_reference`) los pedidos en `PENDING_PAYMENT` con más de 10 minutos y los procesa con **el mismo manejador** del webhook. Cubre webhooks perdidos y reinicios del Backend. El endpoint `POST /orders/{id}/sync` hace lo mismo bajo demanda.
+En la demo, el endpoint `POST /orders/{id}/sync` permite a la persona volver a consultar el estado con Mercado Pago y usa **el mismo manejador idempotente** del webhook. La tarea periódica de conciliación se registra en el issue posterior #19; el recorrido de demo funciona con webhook y sincronización bajo demanda.
 
-### 10.6 Reembolsos
+### 10.6 Reembolsos administrativos — posterior a la demo (#19)
 
-`POST /admin/orders/{id}/refund` (solo PLATFORM_ADMIN, reembolso total en v1) primero crea una operación durable de reembolso en PostgreSQL con una clave de idempotencia única por pedido y operación. Después llama a `PaymentProvider.refund`. Solo tras confirmación del proveedor mueve pago y pedido a `REFUNDED`, cancela los envíos pendientes y encola el correo. Si hay timeout o falla la escritura posterior, la operación permanece pendiente y una tarea de reconciliación consulta al proveedor y reintenta con la misma clave; nunca se repite un reembolso con una clave nueva para la misma operación. Si el proveedor confirma un fallo definitivo, la operación queda `FAILED` y el pedido conserva su estado previo. La reposición de stock es una decisión explícita (`restock = true|false`) del admin y se aplica una sola vez al confirmar. Los reembolsos parciales quedan fuera de v1.
+La demo solo implementa el reembolso idempotente por pago tardío sin stock descrito en §10.4. Reembolsos iniciados por administradores, reposición de stock y devoluciones se definen en #19 antes de implementarse.
 
 ---
 
@@ -875,44 +885,21 @@ Si alguna actualización no afecta una fila, se revierte toda la transacción y 
 - Cuando Mercado Pago informa un pago `PENDING` con comprobante en efectivo y fecha de expiración, la reserva se **extiende** hasta esa fecha más una hora.
 - Una tarea cada 5 minutos libera reservas vencidas. **Antes de expirar un pedido, consulta a Mercado Pago**: si hay un pago pendiente vigente, extiende en lugar de expirar. Es idempotente y también corre al arrancar.
 
-### 11.4 Edición por la marca
+### 11.4 Edición por la marca — posterior a la demo (#25)
 
-`PATCH /brand/skus/{id}/stock` con `{ "op": "SET", "quantity": 40 }`. Si `quantity < stock_reserved`, se responde `409 STOCK_BELOW_RESERVED`. Cambios de stock marcan el catálogo como modificado solo si el SKU pasa de agotado a disponible o viceversa.
+La demo carga el stock inicial como dato reproducible. El ajuste de inventario por BRAND_ADMIN se define y se prueba en #25.
 
 ---
 
 ## 12. Human-in-the-Loop
 
-### 12.1 Verificación de certificaciones
+### 12.1 Verificación de certificaciones — posterior a la demo (#14)
 
-La marca sube un documento privado (PDF, JPG o PNG, hasta 5 MB) y los datos de la certificación; queda en `PENDING_REVIEW`. La decisión de un admin es manual; el agente de IA nunca valida certificaciones ni modifica su estado. Un PLATFORM_ADMIN consulta `GET /admin/certifications?status=PENDING_REVIEW`, abre el documento con una URL firmada de 5 minutos y decide con `PATCH /admin/certifications/{id}/review`.
-
-**Request**
-
-```json
-{
-  "decision": "APPROVE",
-  "issuer": "Fairtrade International",
-  "certificate_number": "FT-123456",
-  "valid_until": "2027-05-31"
-}
-```
-
-Valores de `decision`: `APPROVE` o `REJECT`. `REJECT` exige `reject_reason` (`RejectReason`) y admite `note`. `decision` es obligatorio. El admin puede **corregir** `issuer`, `certificate_number` y `valid_until` en la misma petición; el Backend aplica la corrección y luego valida. Se rechazan campos fuera de este contrato: el admin no modifica `status` directamente.
-
-**Invariantes de `APPROVE`:** `issuer` y `certificate_number` no vacíos; `valid_until` posterior a hoy (UTC); documento adjunto, privado y con tipo permitido (verificado contra ImageKit). Si falla una condición: `400 REVIEW_VALIDATION_FAILED` sin guardar nada.
-
-**Control atómico de estado:** la revisión solo es válida desde `PENDING_REVIEW`. En una transacción PostgreSQL el Backend bloquea la fila (`SELECT ... FOR UPDATE`), comprueba el estado y mantiene el bloqueo hasta confirmar o revertir. Cualquier otro estado devuelve `409 INVALID_REVIEW_STATE`. Una solicitud repetida o atrasada no duplica efectos ni historial.
-
-**Efectos de `VERIFIED`:** se recalcula el impacto de los productos vinculados (`NEUTRAL` si es `CARBON_NEUTRAL`; `VERIFIED` en calidad si es `LCA_REPORT`), se marca el catálogo como modificado y se encola el correo a la marca. El resultado y su historial se confirman juntos en `certification_review_history` (append-only).
-
-**Qué ve el público:** solo certificaciones `VERIFIED` y no vencidas. Una tarea diaria mueve a `EXPIRED` las vencidas y recalcula los productos afectados.
+La demo muestra una certificación solo si la fuente ya fue verificada y está vigente; no ofrece carga ni panel de revisión. La revisión humana, documentos privados y su trazabilidad se implementan desde #14.
 
 ### 12.2 Escalamiento humano del agente
 
-Cuando `handoff.offered = true`, el Frontend muestra "Hablar con una persona", que abre `POST /support/requests` con: `email` (obligatorio), `name` (opcional), `message` (hasta 1000 caracteres), `country` y el `session_token` si lo hay. Valida Turnstile y límites de uso. El Backend guarda la solicitud (`OPEN`), encola un correo de confirmación a la persona y otro a la bandeja del equipo (`SUPPORT_INBOX_ADDRESS`).
-
-En v1 **no existe un sistema de tickets**: el equipo responde desde su propio correo y un PLATFORM_ADMIN marca la solicitud como `CLOSED` en el panel. El mensaje de la solicitud es del propio usuario y se guarda tal cual; el contenido del chat no se envía.
+En la demo, cuando `handoff.offered = true`, el Frontend muestra un canal externo configurado sin afirmar que la solicitud fue recibida. El formulario persistido y su cierre administrativo se definen después en #21 y #26; no se crea un sistema de tickets.
 
 ---
 
@@ -920,9 +907,7 @@ En v1 **no existe un sistema de tickets**: el equipo responde desde su propio co
 
 ### 13.1 Proveedor
 
-Auth0 (plan gratuito). El Frontend usa el SDK de Auth0 para SPA con Authorization Code + PKCE y **refresh tokens con rotación**, con los tokens en memoria (sin cookies propias entre dominios). El Backend es un *OAuth2 Resource Server*: valida firma RS256 mediante JWKS, `iss`, `aud` y expiración (tolerancia de 60 s). Las acciones de eliminación de identidad usan una aplicación M2M separada con el permiso mínimo de borrar el usuario indicado; sus credenciales viven solo como secretos del Backend.
-
-**Inicio de sesión de v1:** Google, Facebook y Microsoft. Correo y contraseña se habilita **solo si** Auth0 puede enviar sus correos de verificación a través de la cuenta de Gmail de la tienda; si no, v1 funciona solo con inicio social y se registra en un ADR. LinkedIn, Instagram y TikTok quedan fuera de v1 (Instagram no ofrece autenticación a terceros; TikTok solo entrega nombre y avatar en su permiso base).
+Auth0. El Frontend usa el SDK SPA con Authorization Code + PKCE y mantiene los tokens fuera de `localStorage`. El Backend valida firma, emisor, audiencia y expiración. Para la demo se configura y prueba un método de inicio de sesión; no se condiciona el alcance a un proveedor social concreto.
 
 **Claims:** una Action de Auth0 agrega `https://ecoshop.app/email` y `https://ecoshop.app/email_verified` al token de acceso.
 
@@ -936,48 +921,31 @@ Auth0 solo identifica a la persona. Los roles viven en la base de datos:
 
 ### 13.3 Invitaciones de marca
 
-`brand_invitations` guarda el hash SHA-256 de un token aleatorio de 32 bytes, la marca, el correo y el rol; vence a los 7 días y es de un solo uso. Aceptar exige un usuario autenticado cuyo correo **verificado** coincida (sin distinguir mayúsculas); si no, `403 INVITATION_EMAIL_MISMATCH`.
+Invitaciones para miembros y administradores de marca se implementan después de la demo en #7 y #25.
 
 ### 13.4 Seguridad de cuentas
 
-- No se enlazan cuentas sociales automáticamente solo porque compartan correo. El usuario debe iniciar un flujo explícito de vinculación con ambos proveedores autenticados; ambos correos deben estar verificados.
-- Las cuentas con rol `PLATFORM_ADMIN` o `BRAND_ADMIN` se crean mediante invitación o lista de arranque controlada y usan **passkeys de Auth0** como método de acceso principal. No se declara MFA obligatorio en Auth0 Free porque Pro MFA no forma parte de ese plan; no se considera prueba de MFA una afirmación no verificada del proveedor social. Si el plan o disponibilidad de passkeys cambia, se vuelve a validar antes de conceder roles privilegiados.
-- Los tokens de acceso son de corta duración; el Backend verifica en cada solicitud que el usuario local siga activo y no haya sido eliminado. Para reembolsos, revisión de certificaciones y promoción de admins se requiere sesión autenticada vigente y auditoría del actor.
+- Las cuentas CUSTOMER usan tokens de acceso de corta duración; el Backend valida la identidad y autoriza cada solicitud sobre datos propios.
+- La vinculación de proveedores, passkeys y auditoría de acciones administrativas pertenecen a #7, #14, #25 y #26, posteriores a la demo.
 - CORS: cada entorno acepta únicamente los orígenes exactos del Frontend configurados para ese entorno; no se usan comodines con credenciales.
 
 ### 13.5 Privacidad y eliminación de cuenta
 
-`DELETE /me` responde HTTP `202 Accepted` con `status = DELETION_PENDING` y es idempotente. En una sola transacción local: marca el usuario como eliminado, reemplaza nombre/correo/teléfono por valores neutros, elimina direcciones, anonimiza los datos personales copiados en `orders.shipping_address`, elimina sus solicitudes de soporte y cancela o redacta mensajes aún pendientes de la cola de correo. Conserva pedidos y snapshots comerciales sin datos identificativos. En esa misma transacción crea `account_deletion_jobs`; un trabajador elimina después la identidad mediante Auth0 Management API y reintenta ante fallos. El Backend bloquea de inmediato al usuario eliminado, incluso mientras Auth0 procesa la baja. Los mensajes originales del agente nunca se persisten. Si se restaura una copia de la base de datos, el runbook aplica las bajas que consten en `account_deletion_jobs` antes de reabrir el servicio. La cola de correo purga el payload de todas las filas, incluido `FAILED`, después de 30 días.
+La eliminación durable de cuenta se define en #7 y se implementa como capacidad posterior a la demo. La demo minimiza datos y no persiste el historial del agente.
 
 ---
 
 ## 14. Imágenes y Documentos (ImageKit)
 
-**Decisión:** ImageKit para todo (imágenes públicas y documentos privados); la base de datos solo guarda **referencias**, nunca binarios ni URLs completas. **Por qué:** sirve y optimiza imágenes por URL (formato moderno, tamaño y calidad), lo que ayuda al rendimiento y al requisito de imágenes comprimidas.
-
-### 14.1 Subida
-
-1. El cliente llama a `POST /uploads/auth` con `purpose`. El Backend comprueba el rol y la pertenencia y devuelve parámetros firmados de un solo uso (`token`, `expire`, `signature`), la carpeta fija, si el archivo es privado, el tamaño máximo (5 MB) y los tipos permitidos. La clave privada de ImageKit **nunca** llega al navegador.
-2. El navegador sube directamente a ImageKit.
-3. El cliente informa al Backend (`file_id`, `file_path`) al guardar el producto, el logo o la certificación. El Backend **verifica con la API de ImageKit** que el archivo existe, su tamaño y su tipo, y recién entonces lo vincula. Si no cumple, lo elimina y devuelve `400 INVALID_FILE_TYPE` o `413 FILE_TOO_LARGE`.
-
-| Propósito | Carpeta | Privado | Tipos |
-| --- | --- | --- | --- |
-| `PRODUCT_IMAGE` | `/products/{product_id}` | No | `image/jpeg`, `image/png`, `image/webp`, `image/avif` |
-| `BRAND_LOGO` | `/brands/{brand_id}` | No | Los mismos |
-| `CERTIFICATE_DOC` | `/certificates/{brand_id}` | **Sí** | `application/pdf`, `image/jpeg`, `image/png` |
+La demo usa imágenes públicas preparadas en ImageKit. La base de datos solo guarda referencias (`file_id`, `file_path`), nunca binarios ni URLs completas. Firma de subidas, validación, URLs temporales, limpieza de archivos y operación de cuota se definen con #14 y #25.
 
 ### 14.2 Entrega
 
-- Públicas: el Frontend arma `IMAGEKIT_URL_ENDPOINT + file_path` con transformaciones (`w-<ancho>`, `q-<calidad>`, `f-auto`) mediante un *loader* propio de imágenes. Todo `<img>` lleva texto alternativo (obligatorio al subir).
-- Privadas: solo el Backend genera una URL firmada de **5 minutos**, y únicamente para un PLATFORM_ADMIN o para la marca propietaria del documento.
-- Si ImageKit falla o se agota la cuota, el Frontend muestra un marcador de posición (nunca una imagen rota) y registra el evento.
+El Frontend arma `IMAGEKIT_URL_ENDPOINT + file_path` y aplica un marcador de posición si la imagen no carga. Todo `<img>` lleva texto alternativo. Las URLs firmadas de documentos privados no forman parte de la demo.
 
 ### 14.3 Cuota y huérfanos
 
-- El plan gratuito (límites verificados el 9 de dic de 2026: 20 GB de ancho de banda al mes, 3 GB de almacenamiento, subidas de 20 a 25 MB) **detiene la entrega** al agotar el ancho de banda. El Tech Lead revisa el consumo cada semana en el panel de ImageKit y aplica este plan: al 70 %, bajar calidad por defecto; al 90 %, reducir tamaños de miniaturas y aviso al equipo; si se supera, pasar al plan de pago de ImageKit.
-- Una tarea semanal elimina los archivos subidos hace más de 24 horas que no estén vinculados a ningún registro.
-- ImageKit es el único almacén de imágenes y **no hay respaldo propio**; las marcas deben conservar sus originales (se indica en los términos para marcas).
+El plan gratuito detiene la entrega al agotar el ancho de banda (límites de referencia: 20 GB al mes y 3 GB de almacenamiento). Si ImageKit falla o se agota la cuota, se muestra el marcador de la sección 14.2. La limpieza de huérfanos y las cargas desde paneles quedan para #14 y #25.
 
 
 ## 15. Modelo Mínimo de Datos (PostgreSQL en Neon)
@@ -989,7 +957,7 @@ Todas las tablas usan `id uuid` (v7), `created_at` y `updated_at` (`timestamptz`
 | Tabla | Campos clave | Notas |
 | --- | --- | --- |
 | `users` | `auth_subject` (único), `email`, `email_verified`, `display_name`, `is_platform_admin`, `deleted_at` | `auth_subject` es el `sub` de Auth0. |
-| `addresses` | `user_id`, `country`, `recipient_name`, `line1`, `line2`, `city`, `state_region`, `postal_code`, `phone` | Validación de código postal por país (17.3). |
+| `addresses` | `user_id`, `country`, `recipient_name`, `line1`, `line2`, `city`, `state_region`, `postal_code`, `phone` | Campos requeridos y longitudes comunes (17.3). |
 | `brands` | `slug` (único), `name`, `description`, `logo_file_id`, `logo_path`, `status` | |
 | `brand_members` | `brand_id`, `user_id`, `role` (`OWNER`, `MANAGER`) | Único por `(brand_id, user_id)`. |
 | `brand_invitations` | `brand_id`, `email`, `role`, `token_hash`, `expires_at`, `accepted_at` | Solo se guarda el hash. |
@@ -1004,7 +972,7 @@ Todas las tablas usan `id uuid` (v7), `created_at` y `updated_at` (`timestamptz`
 | `products` | `brand_id`, `category_id`, `slug` (único), `name`, `description`, `status`, `origin_country`, `transport_mode`, `no_packaging`, `declared_footprint_kg_co2e` | |
 | `product_materials` | `product_id`, `material_code`, `mass_kg`, `is_packaging` | |
 | `product_skus` | `product_id`, `sku_code` (único), `attributes` (JSONB), `stock_on_hand`, `stock_reserved`, `active` | CHECK de la sección 11. |
-| `product_prices` | `sku_id`, `country`, `currency`, `amount`, `tax_included` (siempre `true` en v1) | Único por `(sku_id, country)`. |
+| `product_prices` | `sku_id`, `country`, `currency`, `amount` | Único por `(sku_id, country)`; no representa cálculo fiscal. |
 | `product_images` | `product_id`, `file_id`, `file_path`, `width`, `height`, `alt`, `position` | Sin URL completa. |
 | `shipping_rates` | `brand_id`, `country`, `amount`, `free_over` | |
 
@@ -1066,62 +1034,37 @@ Todas las tablas usan `id uuid` (v7), `created_at` y `updated_at` (`timestamptz`
 
 ### 15.8 Retención y tamaño (Neon gratis: 1 GB)
 
-`agent_interactions` 30 días; `idempotency_keys` 48 horas; payload y destinatario de `email_outbox` 30 días en cualquier estado; `provider_events` y `audit_log` 12 meses. Las filas de `refund_operations` se conservan sin datos de tarjeta para reconciliación y auditoría. Una tarea semanal purga. Conexiones: pool máximo de 5, con un reintento de conexión al despertar de Neon.
+La demo conserva claves de idempotencia por 48 horas y eventos de proveedor/auditoría solo durante el periodo requerido para revisar la compra de prueba. No guarda mensajes originales del agente ni crea una cola de correo. La retención de funciones posteriores se define en sus issues antes de implementarlas. Conexiones: pool máximo de 5, con un reintento al despertar de Neon.
 
 ---
 
-## 16. Correo (Gmail API)
+## 16. Correo transaccional — posterior a la demo (#21)
 
-### 16.1 Puerto y adaptador
-
-El negocio depende de `EmailPort`. `GmailApiEmailSender` envía por la API HTTPS de Gmail desde una cuenta dedicada de la tienda (`GMAIL_SENDER_ADDRESS`). No se usa SMTP porque Render gratis bloquea esos puertos. Los correos están en español, con variantes por país.
-
-**Decisión:** solo Gmail API, sin respaldo. **Por qué:** es la única opción gratuita sin dominio propio cuyos mensajes salen firmados por Google y llegan a bandeja con un remitente reconocible. **Límite:** unos 500 destinatarios al día en una cuenta gratuita; los correos propios de Auth0, si se usan, comparten ese cupo.
-
-### 16.2 Cola (`email_outbox`)
-
-- Cada correo se inserta en `email_outbox` **dentro de la misma transacción** del cambio de negocio que lo origina. Así nunca se pierde ni se envía un correo de algo que no se confirmó.
-- Un trabajador cada 30 segundos toma pendientes con `FOR UPDATE SKIP LOCKED`, ordenados por prioridad.
-- Reintentos con espera creciente: 1 min, 5 min, 30 min, 2 h, 6 h y 12 h (6 intentos, unas 24 horas). Luego `FAILED` y se registra.
-- Prioridad 1: invitaciones, pedido pagado, reembolso. Prioridad 2: aviso de pedido nuevo a la marca, pedido enviado, resultado de certificación. Prioridad 3: acuses de soporte. Con `EMAIL_DAILY_SOFT_LIMIT = 450` envíos en 24 horas, solo se envían los de prioridad 1 hasta el límite duro de 500.
-
-### 16.3 Salud y operación
-
-`GET /health/email` devuelve `{ "status": "OK|DEGRADED|DOWN", "last_success_at", "last_error_code", "pending_count", "failed_24h" }`. Responde `503` solo en `DOWN` (tres fallos seguidos por `invalid_grant`, o sin envíos exitosos en 24 horas habiendo pendientes), para que UptimeRobot avise por correo al equipo.
-
-- La aplicación de Google Cloud debe estar publicada **en producción**: en modo de prueba los tokens caducan a los 7 días. El token también se invalida si cambia la contraseña de la cuenta, si se revoca el acceso o tras 6 meses sin uso.
-- **Runbook de recuperación:** reautorizar en OAuth Playground con la cuenta de la tienda, actualizar `GMAIL_REFRESH_TOKEN` en Render y verificar `/health/email`.
-- Ningún flujo crítico depende del correo: el estado del pedido se ve en pantalla y en "Mi cuenta".
-- **Salida a futuro:** al comprar un dominio propio se agrega un adaptador de un proveedor transaccional con dominio autenticado y se retira Gmail; solo cambia el adaptador.
+La demo comunica estado de compra en pantalla y en “Mi cuenta”; no depende del correo. El widget muestra un canal externo de contacto y no afirma que haya enviado una solicitud. Correo transaccional, `EmailPort`, outbox, salud y runbook se definen y ejecutan desde el issue #21; no son requisito de aceptación de esta entrega.
 
 ---
 
-## 17. Multipaís, Moneda y Precios
+## 17. País, moneda y precios de demo
 
-### 17.1 Configuración por país
+### 17.1 Configuración para la demo
 
-| País | Moneda | Locale | Pago en v1 |
-| --- | --- | --- | --- |
-| `MX` | `MXN` | `es-MX` | Mercado Pago México — **habilitable** con credenciales de prueba |
-| `AR` | `ARS` | `es-AR` | Mercado Pago Argentina — implementado, **apagado por defecto** |
-
-`COUNTRIES_ENABLED=MX` es la configuración inicial de la demo. Argentina puede habilitarse con una cuenta local de Mercado Pago, credenciales de prueba, precios, tarifas de envío, distancias y una compra de prueba. Los países sin configuración completa permanecen desactivados.
+La configuración activa un solo país de demo que tenga credenciales de prueba, precios, tarifas de envío y datos ambientales reproducibles. El país y su moneda se leen de configuración; no se implementan reglas legales, fiscales, de idioma ni validaciones postales específicas. La activación y prueba del país elegido se registra en #30.
 
 ### 17.2 Precios, impuestos y envíos
 
-- Cada SKU tiene un precio **por país y moneda** (`product_prices`). No hay conversión automática entre monedas.
-- Los precios se muestran **con impuestos incluidos** (`tax_included = true`). La plataforma no calcula desglose de impuestos en v1; la facturación fiscal queda fuera de la plataforma (sección 23).
-- Un producto sin precio o sin tarifa de envío para un país no se lista ni se puede comprar allí.
-- El checkout revalida el precio al pagar (`PRICE_CHANGED`), lo que cubre cambios frecuentes de precio, por ejemplo en Argentina.
-- El envío por marca es una tarifa configurable por país, con un umbral opcional de envío gratis. Las integraciones con paqueterías quedan para versiones posteriores.
+- El catálogo de demo usa precios y moneda de la configuración activa; no hay conversión automática.
+- Se muestran los importes provistos para la demo. No se calcula ni se declara cumplimiento de impuestos o facturación.
+- Un producto o SKU sin precio, stock o tarifa de envío configurados no se puede comprar.
+- El checkout vuelve a validar los importes confirmados y exige confirmación nueva ante cambios (`PRICE_CHANGED`).
+- El envío usa la tarifa cargada para la demo; no se integran paqueterías.
 
 ### 17.3 Direcciones
 
-Campos comunes: `recipient_name`, `line1`, `line2`, `city`, `state_region`, `postal_code`, `phone`. Código postal: México `^\d{5}$`, Argentina `^([A-Z]\d{4}[A-Z]{3}|\d{4})$`.
+Campos comunes: `recipient_name`, `line1`, `line2`, `city`, `state_region`, `postal_code`, `phone`. Se validan campos obligatorios y límites de longitud; la demo no impone patrones postales de cada país.
 
 ### 17.4 Idioma
 
-Solo español neutro de Latinoamérica, con formato de moneda y fecha del locale del país. El agente responde únicamente en español.
+La interfaz y el agente de demo están en español. Los importes usan la moneda configurada para el único país habilitado.
 
 ---
 
@@ -1151,7 +1094,7 @@ Si el segundo intento tiene éxito, se descarta el motivo técnico del primero. 
 
 ### 18.2 Política Backend → Mercado Pago
 
-Timeout de 10 segundos. Se reintentan lecturas una vez; la creación de preferencias y los reembolsos usan claves idempotentes estables y solo se repiten con la misma clave. Falla definitiva → `502 PAYMENT_PROVIDER_ERROR`. Los reembolsos no confirmados quedan en `REQUESTED` y la tarea de reconciliación continúa hasta confirmar o marcar fallo definitivo.
+Timeout de 10 segundos. Se reintentan lecturas una vez; la creación de preferencias y los reembolsos usan claves idempotentes estables y solo se repiten con la misma clave. Falla definitiva → `502 PAYMENT_PROVIDER_ERROR`. Si no se puede confirmar el reembolso por pago tardío, queda en `REQUESTED`, el Backend conserva el estado y la clave, registra una alerta operativa y muestra que el reembolso sigue en proceso. La conciliación periódica pertenece a #19, posterior a la demo.
 
 ### 18.3 Consistencia PostgreSQL ↔ Mercado Pago (sin transacción distribuida)
 
@@ -1172,13 +1115,11 @@ Timeout de 10 segundos. Se reintentan lecturas una vez; la creación de preferen
 
 | Si falla… | Efecto | Comportamiento |
 | --- | --- | --- |
-| IA Core o Gemini | Sin agente | `FALLBACK` con FAQ y formulario de contacto; la tienda sigue vendiendo. |
-| Gmail | Sin correos | Cola con reintentos; el estado del pedido sigue visible en pantalla; alerta por UptimeRobot. |
+| IA Core o Gemini | Sin agente | `FALLBACK` con FAQ y canal externo de contacto; la tienda sigue vendiendo. |
 | ImageKit | Sin imágenes | Marcadores de posición; se puede seguir comprando. |
 | Mercado Pago | Sin pagos nuevos | `502 PAYMENT_PROVIDER_ERROR`; no se crean pedidos colgados. |
 | Neon | Sin datos | El Backend responde `503`; el Frontend muestra el sitio pre-generado con aviso. |
 | Backend (Render) | Sin API | El sitio estático sigue visible; compras y precios en vivo no disponibles hasta reiniciar. |
-| Reconstrucción del sitio | Catálogo estático desactualizado | Se mantiene la versión anterior; los precios siguen en vivo. |
 
 ---
 
@@ -1238,10 +1179,10 @@ La recuperación de la base de datos depende de las opciones del proveedor.
 | Arranque | Backend nativo listo en ≤ 20 s; memoria en reposo ≤ 250 MB y bajo carga ≤ 350 MB | Medición en Render |
 | Disponibilidad | Objetivo de 99 % mensual, sin SLA contractual (plataformas gratuitas) | UptimeRobot |
 | Seguridad | Sin secretos en Git; push protection activado; dependencias vigiladas con Dependabot; cabeceras de seguridad (CSP, HSTS); revisión OWASP Top 10 por hito | Checklist de hito |
-| Privacidad | Minimización de datos; aviso simple de prototipo; sin datos personales conocidos en logs ni hacia Gemini después de la redacción; eliminación local idempotente; mensajes redactados y purgados a los 30 días; chat de demostración sin datos sensibles reales | Revisión funcional por hito; esta arquitectura no declara cumplimiento comercial o legal de producción |
+| Privacidad | Minimización de datos; aviso simple de prototipo; sin datos personales en logs ni hacia Gemini después de la redacción; chat de demo sin datos sensibles reales | Revisión funcional por hito; esta arquitectura no declara cumplimiento comercial o legal de producción |
 | Accesibilidad | WCAG 2.2 AA; navegación completa con teclado; foco visible; contraste AA; `prefers-reduced-motion`; sin violaciones críticas ni serias de axe en las páginas clave | axe y revisión manual por hito |
 | Sostenibilidad digital | Modo oscuro (`prefers-color-scheme` y selector manual); imágenes en formato moderno por ImageKit; miniaturas ≤ 150 KB y fichas ≤ 400 KB por imagen; JS inicial ≤ 170 KB comprimido por ruta; sin reproducción automática | Lighthouse y revisión de peso |
-| Observabilidad | Logs en JSON con `request_id` y sin datos personales; `/health/live`, `/health/ready`, `/health/email` | Revisión en Render |
+| Observabilidad | Logs en JSON con `request_id` y sin datos personales; `/health/live`, `/health/ready` | Revisión en Render |
 | Mantenibilidad | Contrato OpenAPI primero; cobertura mínima del 70 % de líneas en reglas de dominio (impacto, inventario, pagos); migraciones SQL compatibles hacia atrás | Reporte de pruebas en el PR |
 
 ---
@@ -1252,9 +1193,10 @@ La recuperación de la base de datos depende de las opciones del proveedor.
 
 **Stack:** Java 25, Spring Boot 4.1.3, GraalVM nativo, PostgreSQL (Neon), Flyway, Docker.
 
-- Todos los endpoints de la sección 3, `ImpactService`, pagos, inventario, correo, imágenes, autenticación y roles.
+- Demo: API pública de catálogo, precios y stock; perfiles CUSTOMER y direcciones; cotización, checkout idempotente, reserva, Mercado Pago, webhook y sincronización bajo demanda; cálculo de impacto; puerta Backend para IA, límites y fallback.
 - Contrato Backend ↔ IA Core: normalización, validación de la respuesta, política de timeout, reintento y fallback, y la construcción final de `escalation_reasons`.
-- Tablas y migraciones de la sección 15; tareas programadas (vencimiento de reservas, reconciliación de pagos y reembolsos, correo, reconstrucción, purgas, expiración de certificaciones y bajas de Auth0).
+- Migraciones, contratos OpenAPI, datos de demo reproducibles, health, secretos y despliegue manual. Trabajos durables para vencer reservas y procesar pagos tardíos de forma idempotente.
+- Email, roles y paneles administrativos, cargas firmadas, certificaciones, reembolsos administrativos y reconciliación programada se implementan únicamente con sus tickets posteriores (#14, #19, #21, #25 y #26).
 - Configuración de Render, Neon, Cloudflare y UptimeRobot; validación y despliegue manuales.
 
 ### Squad IA Core
@@ -1271,7 +1213,7 @@ La recuperación de la base de datos depende de las opciones del proveedor.
 
 **Stack:** Next.js (exportación estática), React, TypeScript, Material UI, pnpm.
 
-- Para la demo: catálogo, fichas, alternativas de menor huella, filtros, carrito, checkout y autenticación CUSTOMER. Los paneles de marca y administración se difieren según la sección 0.3.
+- Para la demo: catálogo, fichas, alternativas de menor huella, filtros, FAQ y contenido, carrito, checkout y autenticación CUSTOMER. Los paneles de marca y administración se difieren según la sección 0.3.
 - Widget del agente con estados `ANSWERED`, `NEEDS_HUMAN` y `FALLBACK`. En la demo, el contacto humano usa un canal configurado y no persiste solicitudes.
 - Reglas anti-greenwashing de la sección 9.6, modo oscuro, WCAG 2.2 AA, estados de vacío, cargando y error en toda pantalla.
 - *Loader* de imágenes de ImageKit, SDK de Auth0, consumo del cliente tipado generado desde OpenAPI.
@@ -1281,7 +1223,7 @@ La recuperación de la base de datos depende de las opciones del proveedor.
 **Gestión y QA**
 
 - Cargar y documentar el conjunto inicial de factores de emisión, materiales, distancias y líneas base, **verificando la licencia de cada fuente**.
-- Redactar las FAQ iniciales (mínimo 20), artículos educativos y los avisos simples de prototipo, términos de compra y devoluciones para los países activados. El despliegue de hackathon no se presenta como un servicio comercial ni como una revisión de cumplimiento legal de producción.
+- Redactar FAQ suficientes para cubrir el guion de demo, explicar el método de impacto y orientar sobre la compra de prueba. Preparar el aviso de prototipo y el canal de contacto; no redactar lineamientos legales o fiscales locales.
 - Generar casos de prueba sintéticos para los motivos semánticos del agente (`LOW_CONFIDENCE`, `NO_CONTEXT_FOUND`, `OUT_OF_SCOPE`) y coordinar con Backend e IA Core los escenarios controlados de fallo para los técnicos:
   - Mock del IA Core que tarda más que el timeout → `AI_TIMEOUT`.
   - Mock que responde 503 → `AI_UNAVAILABLE`.
@@ -1337,7 +1279,7 @@ Los fallos de IA con fallback persistido siguen siendo `200 OK` con `status = FA
 - **Agente:** consulta de estado de pedidos, historial persistente de conversaciones, acciones sobre pedidos y otros idiomas distintos del español.
 - **Sistema de tickets de soporte, reseñas, cupones, suscripciones, notificaciones push, SMS o WhatsApp, y aplicación móvil.**
 - **Renderizado en servidor.** El sitio es estático con datos en vivo; pasar a SSR requiere un plan de pago.
-- **Reembolsos parciales y devoluciones automatizadas.** Reembolso total manual por un PLATFORM_ADMIN.
+- **Reembolsos administrativos, reembolsos parciales y devoluciones automatizadas.** La demo conserva solo la protección idempotente de pago tardío sin stock descrita en §10.4.
 - **Conversión automática de monedas.**
 - **Sentry y otras herramientas de observabilidad** sin compatibilidad verificada con la imagen nativa.
 - **Un segundo entorno de demo dedicado.** El MVP usa `develop` y `main`; una tercera instancia requeriría pagar un plan.
@@ -1352,36 +1294,35 @@ Los fallos de IA con fallback persistido siguen siendo `200 OK` con `status = FA
 | --- | --- | --- | --- | --- | --- |
 | R1 | Render suspende una cuenta o agota las 750 horas | Media | Alto | Un servicio por cuenta; identidades reales; primer gasto: instancia de pago | Backend |
 | R2 | Reinicio de Render deja la API caída varios minutos | Alta | Medio | Imagen nativa; reintentos del Frontend; sitio estático sigue visible | Backend |
-| R3 | Webhook de Mercado Pago duplicado, desordenado o perdido | Alta | Alto | Idempotencia; consulta al proveedor; reconciliación cada 10 min | Backend |
+| R3 | Webhook de Mercado Pago duplicado, desordenado o perdido | Alta | Alto | Idempotencia; consulta al proveedor; sincronización bajo demanda | Backend |
 | R4 | Pago aprobado después de vencer la reserva | Media | Alto | Reintento de reserva dentro de 7 días; reembolso automático si no hay stock | Backend |
 | R5 | Sobreventa por compras simultáneas | Media | Alto | Reserva atómica con `UPDATE` condicionado y `CHECK` | Backend |
-| R6 | Pago en efectivo (OXXO, Rapipago) tarda días | Alta | Medio | Extender reserva según la expiración del comprobante | Backend |
+| R6 | El proveedor informa pago después de expirar la reserva | Media | Alto | Intentar reservar de nuevo; reembolso idempotente si ya no hay stock | Backend |
 | R7 | La marca declara datos ambientales engañosos | Media | Alto | Calidad del dato visible; sellos solo verificados; reglas anti-greenwashing | Producto |
 | R8 | El agente inventa una cifra o un dato | Media | Alto | Solo contexto recibido; validación de cifras en el Backend; evals | IA Core |
 | R9 | Gemini sin cuota o con prompts usados para mejorar productos de Google | Alta | Medio | Tope diario; `FALLBACK`; sin datos personales; plan de pago como salida | IA Core |
 | R10 | Inyección de prompt o abuso del chat | Media | Medio | Turnstile; límites; clave interna; redacción de datos personales | Backend |
-| R11 | Gmail bloquea la cuenta o el token caduca | Media | Medio | Cola con reintentos; `/health/email` con alerta; runbook; el pedido se ve en pantalla | Backend |
-| R12 | Correos a Outlook/Hotmail llegan a spam o se rechazan sin dominio autenticado | Media | Medio | Ningún flujo crítico depende del correo; comprar dominio cuando haya ingresos | Producto |
+| R11 | La capacidad de correo posterior no está disponible | Media | Bajo | Ningún flujo de demo depende del correo; especificación y operación en #21 | Backend |
+| R12 | El aviso externo de contacto no está configurado | Media | Bajo | Verificar el canal como parte de la preparación de demo | Producto |
 | R13 | ImageKit agota el ancho de banda y las imágenes desaparecen | Media | Alto | Revisión semanal; calidad por defecto; marcador de posición; plan Lite | Backend |
 | R14 | Pérdida de datos por error humano o migración defectuosa (Neon: 6 h de historial) | Baja | Alto | Revisar opciones de recuperación del proveedor | Backend |
 | R15 | Cambio de precio o stock entre ver y pagar | Alta | Medio | Precios en vivo; revalidación `PRICE_CHANGED` | Backend |
 | R16 | El catálogo estático queda desactualizado | Alta | Bajo | Precios y stock en vivo; reconstrucción con espera mínima | Frontend |
 | R17 | Imagen nativa falla solo en tiempo de ejecución | Media | Alto | Pruebas sobre el ejecutable nativo y prueba de humo antes de desplegar | Backend |
-| R18 | Incumplimiento legal por país (privacidad, retracto, publicidad ambiental) | Media | Alto | Aviso de prototipo, credenciales locales, tarifas y prueba de compra; países sin configuración permanecen apagados | Producto |
+| R18 | La demo se confunde con una tienda comercial | Media | Alto | Aviso de prototipo; revisión legal específica antes de operar comercialmente | Producto |
 | R19 | Neon agota sus horas de cómputo | Baja | Medio | `/health/live` sin base; consultas con caché de 60 s | Backend |
-| R20 | Cuenta de Mercado Pago de un país no disponible | Alta | Medio | Países apagados por configuración hasta tener cuenta local | Producto |
+| R20 | No hay credenciales válidas del proveedor de pagos para la demo | Alta | Medio | No habilitar compra hasta completar una compra de prueba | Producto |
 | R21 | Fuga de secretos en un repositorio público | Baja | Alto | Push protection; secretos solo en plataformas; rotación inmediata | Backend |
 | R22 | Contracargo sobre un pedido ya enviado | Media | Medio | Pedido a `REFUNDED` con motivo `CHARGEBACK`; aviso a marcas | Backend |
 
 ## Anexo B. Lista de Verificación de la Demo
 
-1. Aviso de prototipo, términos de compra y política de privacidad visibles en los países que se activen; no presentar el sitio como comercio de producción.
-2. Credenciales de prueba de Mercado Pago cargadas y compra de prueba de extremo a extremo realizada en cada país habilitado.
-3. Consentimiento de OAuth de Google configurado para el prototipo y `/health/email` en `OK`.
-4. Aplicaciones de Facebook, Google y Microsoft en modo activo en Auth0; passkeys habilitadas para los admins.
-5. Conjunto de factores de emisión activo, con licencias de fuentes verificadas y líneas base cargadas.
-6. FAQ inicial (mínimo 20 entradas) publicada.
-7. Procedimiento manual de despliegue comprobado.
-8. LCP, accesibilidad (axe) y pruebas de carga dentro de los umbrales de la sección 20.
-9. UptimeRobot con los monitores de ambos servicios y alertas por correo.
-10. La rama de demo estable y las credenciales de prueba están configuradas.
+1. Aviso de prototipo y política de privacidad visibles; el sitio no se presenta como comercio de producción.
+2. Credenciales de prueba configuradas para un único país de demo y compra de prueba de extremo a extremo realizada.
+3. Un método de inicio de sesión configurado y probado; las cuentas CUSTOMER solo consultan sus propios datos.
+4. Conjunto de factores de emisión activo, con fuentes, unidades y límites documentados.
+5. FAQ y contenido de demo cubren los escenarios del guion de aceptación.
+6. Procedimiento manual de despliegue comprobado.
+7. LCP, accesibilidad (axe) y pruebas de carga dentro de los umbrales de la sección 20.
+8. Salud y logs de los servicios de demo comprobados, sin datos personales ni secretos.
+9. La rama de demo estable y las credenciales de prueba están configuradas.
