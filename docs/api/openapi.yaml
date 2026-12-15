@@ -1,0 +1,84 @@
+openapi: 3.1.0
+info:
+  title: EcoShop API
+  version: 1.0.0
+  description: >
+    Contrato inicial del backend (issue #4). Health y sobre de error común.
+    Los módulos funcionales se agregan en issues posteriores.
+servers:
+  - url: http://localhost:8080
+    description: Local
+tags:
+  - name: health
+    description: Endpoints fuera de /api/v1
+paths:
+  /health/live:
+    get:
+      tags: [health]
+      operationId: getLiveness
+      summary: Liveness. No consulta la base de datos.
+      responses:
+        "200":
+          description: Proceso en ejecución
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /health/ready:
+    get:
+      tags: [health]
+      operationId: getReadiness
+      summary: Readiness. Comprueba persistencia con SELECT 1.
+      responses:
+        "200":
+          description: Base de datos alcanzable
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Base de datos no lista
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP]
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            request_id:
+              type: string

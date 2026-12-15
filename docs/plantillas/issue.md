@@ -4,6 +4,11 @@
 
 [¿Qué se necesita y para qué?]
 
+## Fase y prioridad
+
+- Fase: [Demo (cuatro semanas restantes) / Posterior]
+- Prioridad: [P0 bloqueante / P1 alta / P2 normal / P3 baja]
+
 ## Contexto
 
 [Antecedentes o enlace a la documentación relevante.]
@@ -28,3 +33,7 @@
 ## Dependencias
 
 - [Issues, decisiones o recursos necesarios; indicar “Ninguna” si aplica]
+
+## Validación
+
+- [Cómo comprobar el resultado y qué evidencia adjuntar]
