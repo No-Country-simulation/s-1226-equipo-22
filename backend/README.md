@@ -35,7 +35,37 @@ Base del servicio Java (issue #4): Spring Boot 4.1.3, Java 25, imagen nativa, Fl
 
    - `GET http://localhost:8080/health/live` — no toca la base
    - `GET http://localhost:8080/health/ready` — `SELECT 1`
-   - Contrato: [`docs/api/openapi.yaml`](../docs/api/openapi.yaml) (`info.version: 1.0.0`)
+   - Contrato: [`docs/api/openapi.yaml`](../docs/api/openapi.yaml) (`info.version: 1.1.0`)
+
+## Identidad y autorización
+
+Los endpoints de identidad (`/api/v1/me` y `/api/v1/me/addresses`) exigen un `Authorization: Bearer <JWT>`
+emitido por Auth0. El servicio actúa como **OAuth2 Resource Server** y valida firma, emisor, audiencia y
+expiración contra el JWKS del tenant (issue #7).
+
+Configura las variables en `.env` (ver `.env.example`):
+
+- `AUTH0_ISSUER_URI` — emisor del tenant, con barra final (ej. `https://example.us.auth0.com/`).
+- `AUTH0_AUDIENCE` — identificador de la API en Auth0.
+- `AUTH0_JWK_SET_URI` — (opcional) URL del JWKS del tenant. Si se define, el decoder usa `withJwkSetUri()`
+  y no depende del descubrimiento OIDC al arrancar. Si se omite, se usa el descubrimiento OIDC de
+  `AUTH0_ISSUER_URI` (`withIssuerLocation()`), que exige conectividad con Auth0 durante la construcción
+  del bean y puede impedir el arranque si el proveedor no responde.
+
+Con `AUTH0_ISSUER_URI` vacío, ningún token es válido y el arranque no depende de la red; el resto de
+endpoints públicos (health, catálogo, contenido y webhooks) siguen disponibles.
+
+Los claims de correo (`https://ecoshop.app/email` y `https://ecoshop.app/email_verified`) los añade una
+Action de Auth0; si faltan, el servicio recurre a los claims estándar `email` / `email_verified`.
+
+Endpoints:
+
+- `POST /api/v1/me` — crea o sincroniza el perfil local (idempotente).
+- `GET /api/v1/me` — devuelve el perfil del cliente.
+- `PATCH /api/v1/me` — actualiza el nombre visible (`display_name`).
+- `GET /api/v1/me/addresses` — lista las direcciones propias.
+- `POST /api/v1/me/addresses` — crea una dirección propia (el país debe pertenecer al alcance de demo).
+- `DELETE /api/v1/me/addresses/{id}` — elimina una dirección propia (404 si no existe o no pertenece al cliente).
 
 ## Migraciones
 
