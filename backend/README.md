@@ -47,6 +47,10 @@ Configura las variables en `.env` (ver `.env.example`):
 
 - `AUTH0_ISSUER_URI` — emisor del tenant, con barra final (ej. `https://example.us.auth0.com/`).
 - `AUTH0_AUDIENCE` — identificador de la API en Auth0.
+- `AUTH0_JWK_SET_URI` — (opcional) URL del JWKS del tenant. Si se define, el decoder usa `withJwkSetUri()`
+  y no depende del descubrimiento OIDC al arrancar. Si se omite, se usa el descubrimiento OIDC de
+  `AUTH0_ISSUER_URI` (`withIssuerLocation()`), que exige conectividad con Auth0 durante la construcción
+  del bean y puede impedir el arranque si el proveedor no responde.
 
 Con `AUTH0_ISSUER_URI` vacío, ningún token es válido y el arranque no depende de la red; el resto de
 endpoints públicos (health, catálogo, contenido y webhooks) siguen disponibles.
