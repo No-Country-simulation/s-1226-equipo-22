@@ -61,7 +61,7 @@ Endpoints:
 - `PATCH /api/v1/me` — actualiza el nombre visible (`display_name`).
 - `GET /api/v1/me/addresses` — lista las direcciones propias.
 - `POST /api/v1/me/addresses` — crea una dirección propia (el país debe pertenecer al alcance de demo).
-- `DELETE /api/v1/me/addresses/{id}` — elimina una dirección propia (403 si no es del cliente, 404 si no existe).
+- `DELETE /api/v1/me/addresses/{id}` — elimina una dirección propia (404 si no existe o no pertenece al cliente).
 
 ## Migraciones
 

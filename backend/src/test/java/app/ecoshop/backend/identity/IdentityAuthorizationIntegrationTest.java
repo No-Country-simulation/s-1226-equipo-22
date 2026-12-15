@@ -213,12 +213,12 @@ class IdentityAuthorizationIntegrationTest {
                         ownerId))
                 .isEqualTo(1);
 
-        // Un tercero autenticado no puede borrar la dirección de otro usuario.
+        // Un tercero autenticado no puede borrar la dirección de otro usuario; responde 404 sin revelar existencia.
         String intruderToken = tokenFor("auth0|address-intruder", "intruder@ecoshop.test", true);
         mockMvc.perform(delete("/api/v1/me/addresses/{id}", addressId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(intruderToken)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("ADDRESS_NOT_FOUND"));
 
         // Una dirección inexistente responde 404.
         mockMvc.perform(delete("/api/v1/me/addresses/{id}", UUID.randomUUID())

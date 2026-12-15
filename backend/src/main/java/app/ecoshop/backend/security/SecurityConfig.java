@@ -76,7 +76,9 @@ public class SecurityConfig {
                 throw new JwtException("Auth0 issuer is not configured");
             };
         }
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(properties.issuerUri()).build();
+        NimbusJwtDecoder decoder = StringUtils.hasText(properties.jwkSetUri())
+                ? NimbusJwtDecoder.withJwkSetUri(properties.jwkSetUri()).build()
+                : NimbusJwtDecoder.withIssuerLocation(properties.issuerUri()).build();
         OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(properties.issuerUri()),
                 new AudienceValidator(properties.audience()));

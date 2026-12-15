@@ -60,6 +60,18 @@ public class UserRepository {
                 emailVerified);
     }
 
+    public int reactivateByAuthSubject(String authSubject, String email, boolean emailVerified) {
+        return jdbcTemplate.update(
+                """
+                UPDATE users
+                   SET deleted_at = NULL, email = ?, email_verified = ?
+                 WHERE auth_subject = ? AND deleted_at IS NOT NULL
+                """,
+                email,
+                emailVerified,
+                authSubject);
+    }
+
     public void updateIdentity(UUID id, String email, boolean emailVerified) {
         jdbcTemplate.update(
                 "UPDATE users SET email = ?, email_verified = ? WHERE id = ?", email, emailVerified, id);

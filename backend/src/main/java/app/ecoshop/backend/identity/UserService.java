@@ -38,6 +38,14 @@ public class UserService {
                 .orElseGet(() -> createProfile(currentUser));
     }
 
+    @Transactional(readOnly = true)
+    public User getProfile(CurrentUser currentUser) {
+        return userRepository
+                .findByAuthSubject(currentUser.subject())
+                .orElseThrow(() -> new ApiException(
+                        ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "The profile was not found."));
+    }
+
     @Transactional
     public User updateDisplayName(CurrentUser currentUser, String displayName) {
         User user = ensureProfile(currentUser);
@@ -68,7 +76,13 @@ public class UserService {
         boolean created = userRepository
                         .insertIfAbsent(id, currentUser.subject(), currentUser.email(), currentUser.emailVerified())
                 > 0;
-        User user = userRepository.findByAuthSubject(currentUser.subject()).orElseThrow();
+        User user = userRepository
+                .findByAuthSubject(currentUser.subject())
+                .orElseGet(() -> {
+                    userRepository.reactivateByAuthSubject(
+                            currentUser.subject(), currentUser.email(), currentUser.emailVerified());
+                    return userRepository.findByAuthSubject(currentUser.subject()).orElseThrow();
+                });
         if (created) {
             auditService.record(user.id(), "PROFILE_CREATED", "USER", user.id(), Map.of());
         }

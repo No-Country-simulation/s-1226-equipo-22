@@ -61,7 +61,7 @@ public class AddressService {
     }
 
     public List<Address> list(CurrentUser currentUser) {
-        User user = userService.ensureProfile(currentUser);
+        User user = userService.getProfile(currentUser);
         return addressRepository.findByUserId(user.id());
     }
 
@@ -74,7 +74,7 @@ public class AddressService {
                         ErrorCode.ADDRESS_NOT_FOUND, HttpStatus.NOT_FOUND, "The address was not found."));
         if (!address.userId().equals(user.id())) {
             throw new ApiException(
-                    ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, "The address does not belong to the user.");
+                    ErrorCode.ADDRESS_NOT_FOUND, HttpStatus.NOT_FOUND, "The address was not found.");
         }
         addressRepository.deleteById(addressId);
         auditService.record(user.id(), "ADDRESS_DELETED", "ADDRESS", addressId, Map.of());

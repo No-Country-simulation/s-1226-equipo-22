@@ -98,6 +98,16 @@ paths:
                 $ref: "#/components/schemas/Profile"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: El perfil aún no existe
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     patch:
       tags: [identity]
       operationId: updateProfile
@@ -147,6 +157,16 @@ paths:
                   $ref: "#/components/schemas/Address"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: El perfil del cliente aún no existe
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     post:
       tags: [identity]
       operationId: createAddress
@@ -196,10 +216,8 @@ paths:
           description: Dirección eliminada
         "401":
           $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
-          description: Dirección no encontrada
+          description: Dirección no encontrada o que no pertenece al cliente
           headers:
             X-Request-Id:
               schema:

@@ -31,7 +31,7 @@ public class UserController {
 
     @GetMapping
     public ProfileResponse get() {
-        return ProfileResponse.from(userService.ensureProfile(currentUserProvider.requireCurrentUser()));
+        return ProfileResponse.from(userService.getProfile(currentUserProvider.requireCurrentUser()));
     }
 
     @PatchMapping
