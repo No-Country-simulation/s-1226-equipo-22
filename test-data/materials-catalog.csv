@@ -1,0 +1,20 @@
+code,name_es,kind
+HDPE_VIRGIN,Polietileno de alta densidad (virgen),PLASTIC
+HDPE_RECYCLED,Polietileno de alta densidad (reciclado),PLASTIC
+PET_VIRGIN,Polietileno tereftalato (virgen),PLASTIC
+PET_RECYCLED,Polietileno tereftalato (reciclado),PLASTIC
+PP_VIRGIN,Polipropileno (virgen),PLASTIC
+PP_RECYCLED,Polipropileno (reciclado),PLASTIC
+PLASTIC_MIX_VIRGIN,Mezcla de plásticos (virgen),PLASTIC
+PLASTIC_MIX_RECYCLED,Mezcla de plásticos (reciclado),PLASTIC
+FILM_MIX_VIRGIN,Film plástico promedio (virgen),PLASTIC
+FILM_MIX_RECYCLED,Film plástico promedio (reciclado),PLASTIC
+GLASS_CONTAINER_VIRGIN,Vidrio para envases (virgen),GLASS
+GLASS_CONTAINER_RECYCLED,Vidrio para envases (reciclado),GLASS
+PAPER_MIXED_VIRGIN,Papel y cartón mixto (virgen),PAPER
+PAPER_MIXED_RECYCLED,Papel y cartón mixto (reciclado),PAPER
+CARDBOARD_VIRGIN,Cartón para embalaje (virgen),PAPER
+CARDBOARD_RECYCLED,Cartón para embalaje (reciclado),PAPER
+ALUMINIUM_PRIMARY,Aluminio primario,METAL
+ALUMINIUM_RECYCLED,Aluminio reciclado,METAL
+STAINLESS_STEEL,Acero inoxidable,METAL
