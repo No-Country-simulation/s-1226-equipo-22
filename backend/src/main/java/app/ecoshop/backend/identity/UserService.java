@@ -65,9 +65,13 @@ public class UserService {
                     "The identity does not include an email address.");
         }
         UUID id = UuidV7.generate();
-        userRepository.insert(id, currentUser.subject(), currentUser.email(), currentUser.emailVerified());
-        User created = userRepository.findById(id).orElseThrow();
-        auditService.record(created.id(), "PROFILE_CREATED", "USER", created.id(), Map.of());
-        return created;
+        boolean created = userRepository
+                        .insertIfAbsent(id, currentUser.subject(), currentUser.email(), currentUser.emailVerified())
+                > 0;
+        User user = userRepository.findByAuthSubject(currentUser.subject()).orElseThrow();
+        if (created) {
+            auditService.record(user.id(), "PROFILE_CREATED", "USER", user.id(), Map.of());
+        }
+        return user;
     }
 }

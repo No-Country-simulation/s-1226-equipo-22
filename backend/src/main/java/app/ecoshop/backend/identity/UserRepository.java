@@ -47,9 +47,13 @@ public class UserRepository {
         return users.stream().findFirst();
     }
 
-    public void insert(UUID id, String authSubject, String email, boolean emailVerified) {
-        jdbcTemplate.update(
-                "INSERT INTO users (id, auth_subject, email, email_verified) VALUES (?, ?, ?, ?)",
+    public int insertIfAbsent(UUID id, String authSubject, String email, boolean emailVerified) {
+        return jdbcTemplate.update(
+                """
+                INSERT INTO users (id, auth_subject, email, email_verified)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT (auth_subject) DO NOTHING
+                """,
                 id,
                 authSubject,
                 email,

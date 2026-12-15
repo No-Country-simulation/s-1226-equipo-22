@@ -66,6 +66,8 @@ public class SecurityConfig {
     /**
      * Decodificador respaldado por el JWKS de Auth0: valida firma, emisor, audiencia y expiración.
      * Cuando no hay issuer configurado, ningún token es válido y el arranque no depende de la red.
+     * Con issuer configurado, la construcción del bean resuelve el descubrimiento OIDC y el JWKS en
+     * línea, de modo que un Auth0 inalcanzable impide que arranque la aplicación.
      */
     @Bean
     JwtDecoder jwtDecoder(Auth0Properties properties) {
