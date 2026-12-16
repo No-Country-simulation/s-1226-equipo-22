@@ -458,9 +458,9 @@ El Backend traduce estos resultados según la sección 18.1.
 ```json
 {
   "id": "0192f3a1-6666-7000-8000-000000000006",
-  "slug": "botella-acero-reciclado-750",
-  "name": "Botella de acero reciclado 750 ml",
-  "description": "Botella térmica fabricada con acero inoxidable reciclado.",
+  "slug": "botella-pp-reutilizable-750",
+  "name": "Botella reutilizable de polipropileno 750 ml",
+  "description": "Botella reutilizable fabricada con polipropileno reciclado y virgen.",
   "status": "ACTIVE",
   "brand": {
     "id": "0192f3a1-7777-7000-8000-000000000007",
@@ -468,7 +468,7 @@ El Backend traduce estos resultados según la sección 18.1.
     "name": "Agua Viva",
     "logo_path": "/brands/0192f3a1-7777-7000-8000-000000000007/logo.png"
   },
-  "category": { "id": "0192f3a1-8888-7000-8000-000000000008", "slug": "botellas", "name": "Botellas" },
+  "category": { "id": "0192f3a1-8888-7000-8000-000000000001", "slug": "botellas-termos", "name": "Botellas y termos" },
   "images": [
     {
       "file_path": "/products/0192f3a1-6666-7000-8000-000000000006/1.jpg",
@@ -482,23 +482,24 @@ El Backend traduce estos resultados según la sección 18.1.
       "id": "0192f3a1-1111-7000-8000-000000000001",
       "sku_code": "BOT-750-AZ",
       "attributes": { "color": "Azul" },
-      "price": { "amount": "349.00", "currency": "DEMO_CURRENCY" },
+      "price": { "amount": "349.00", "currency": "MXN" },
       "in_stock": true,
       "available_quantity": 12
     }
   ],
   "materials": [
-    { "code": "STAINLESS_STEEL_RECYCLED", "name": "Acero inoxidable reciclado", "mass_kg": "0.280" }
+    { "code": "PP_RECYCLED", "name": "Polipropileno (reciclado)", "mass_kg": "0.150" },
+    { "code": "PP_VIRGIN", "name": "Polipropileno (virgen)", "mass_kg": "0.020" }
   ],
-  "origin_country": "DEMO_COUNTRY",
+  "origin_country": "MX",
   "impact": {
-    "country": "DEMO_COUNTRY",
-    "footprint_kg_co2e": "1.84",
-    "breakdown": { "materials": "1.20", "packaging": "0.18", "transport": "0.46" },
+    "country": "MX",
+    "footprint_kg_co2e": "0.29",
+    "breakdown": { "materials": "0.25", "packaging": "0.02", "transport": "0.02" },
     "quality": "ESTIMATED",
     "level": "LOW_IMPACT",
-    "category_baseline_kg_co2e": "3.10",
-    "avoided_vs_baseline_kg_co2e": "1.26",
+    "category_baseline_kg_co2e": "0.51",
+    "avoided_vs_baseline_kg_co2e": "0.22",
     "factor_set_version": "2026.1",
     "computed_at": "2026-12-09T12:00:00Z"
   },
@@ -524,19 +525,19 @@ El Backend traduce estos resultados según la sección 18.1.
   "id": "0192f3a3-0001-7000-8000-000000000020",
   "order_number": "ECO-000123",
   "status": "PAID",
-  "country": "DEMO_COUNTRY",
-  "currency": "DEMO_CURRENCY",
+  "country": "MX",
+  "currency": "MXN",
   "items": [
     {
       "sku_id": "0192f3a1-1111-7000-8000-000000000001",
       "product_id": "0192f3a1-6666-7000-8000-000000000006",
       "brand_id": "0192f3a1-7777-7000-8000-000000000007",
-      "name": "Botella de acero reciclado 750 ml",
+      "name": "Botella reutilizable de polipropileno 750 ml",
       "sku_attributes": { "color": "Azul" },
       "quantity": 2,
       "unit_price": "349.00",
       "line_total": "698.00",
-      "footprint_kg_co2e_unit": "1.84",
+      "footprint_kg_co2e_unit": "0.29",
       "impact_level": "LOW_IMPACT"
     }
   ],
@@ -559,8 +560,8 @@ El Backend traduce estos resultados según la sección 18.1.
     }
   ],
   "impact_summary": {
-    "footprint_kg_co2e": "3.68",
-    "avoided_vs_baseline_kg_co2e": "2.52",
+    "footprint_kg_co2e": "0.58",
+    "avoided_vs_baseline_kg_co2e": "0.44",
     "method_note": "Estimado frente a un producto de referencia de la categoría",
     "factor_set_version": "2026.1"
   },

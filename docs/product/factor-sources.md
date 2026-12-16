@@ -71,9 +71,26 @@ Región: **Reino Unido (UK)** salvo indicación.
 | `STAINLESS_STEEL` | Faltante | Sin factor genérico trazable; el valor previo (6.883) no fue reproducible en las publicaciones de ÖKOBAUDAT. Ver `missing-data.md`. |
 | `ALUMINIUM_PRIMARY`, `ALUMINIUM_RECYCLED` | Retirado por licencia | European Aluminium EPR 2024 V2.0 sin autorización explícita de redistribución; sin evidencia verificable de reutilización. Ver `missing-data.md`. |
 
+## Referencia de celda en el libro oficial (pendiente)
+
+Para permitir una **auditoría independiente célula-a-célula** de cada valor, conviene registrar
+en el libro oficial de DEFRA/DESNZ 2026, por cada factor:
+
+- **Archivo oficial descargado** (nombre exacto del `.xlsx`).
+- **Hoja o pestaña** del libro (p. ej. *Material use*, *Freighting goods*).
+- **Fila o identificador** exacto del indicador dentro de la hoja.
+- **Columna** de la que se toma el valor original.
+
+Estado actual: se documenta **indicador, variante, unidad original, valor original, conversión y
+región**, lo que permite identificar el indicador, pero **no localizar directamente la celda de
+origen**. Las referencias exactas de archivo, hoja, fila y columna **no se han inventado** (requieren
+consulta directa del libro oficial descargado) y quedan pendientes de completar antes de publicar
+una versión definitiva del set.
+
 ## Cómo se cierra un factor nuevo
 
 1. `source_name` y `source_year` registrados.
 2. **Licencia confirmada** (redistribuible o con condiciones documentadas).
 3. Unidad declarada y transformación anotada.
 4. **Fila/indicador exacto, variante, unidad original, valor original y región** documentados en esta tabla.
+5. **Referencia de celda** (archivo, hoja, fila, columna) del libro oficial, para auditoría independiente.
