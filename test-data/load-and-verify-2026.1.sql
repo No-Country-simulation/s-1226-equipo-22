@@ -89,12 +89,18 @@ ON CONFLICT (key) DO UPDATE
 
 -- 7) Lineas base (clave natural: category_id, factor_set_version).
 --    botellas-termos (0.513) y cuidado-personal (0.326) recalculadas tras retirar el aluminio (sustituido por PP_RECYCLED).
-INSERT INTO category_baselines (id, category_id, factor_set_version, kg_co2e_per_unit, source_name, source_year) VALUES
-  ('0192f3a1-5555-7000-8000-000000000001','0192f3a1-8888-7000-8000-000000000001','2026.1',0.513,'Producto de referencia EcoShop (calculo propio)',2026),
-  ('0192f3a1-5555-7000-8000-000000000002','0192f3a1-8888-7000-8000-000000000002','2026.1',0.113,'Producto de referencia EcoShop (calculo propio)',2026),
-  ('0192f3a1-5555-7000-8000-000000000003','0192f3a1-8888-7000-8000-000000000003','2026.1',2.143,'Producto de referencia EcoShop (calculo propio)',2026),
-  ('0192f3a1-5555-7000-8000-000000000004','0192f3a1-8888-7000-8000-000000000004','2026.1',0.326,'Producto de referencia EcoShop (calculo propio)',2026),
-  ('0192f3a1-5555-7000-8000-000000000005','0192f3a1-8888-7000-8000-000000000005','2026.1',0.841,'Producto de referencia EcoShop (calculo propio)',2026)
+--    El category_id se resuelve por slug contra la tabla real: si el slug ya existia con otro
+--    UUID, la clave foranea apunta al UUID existente (evita fallo de FK en bases no limpias).
+INSERT INTO category_baselines (id, category_id, factor_set_version, kg_co2e_per_unit, source_name, source_year)
+SELECT v.baseline_id, c.id, '2026.1', v.kg_co2e_per_unit, 'Producto de referencia EcoShop (calculo propio)', 2026
+FROM (VALUES
+  ('0192f3a1-5555-7000-8000-000000000001'::uuid, 'botellas-termos',      0.513::numeric),
+  ('0192f3a1-5555-7000-8000-000000000002'::uuid, 'bolsas-reutilizables', 0.113::numeric),
+  ('0192f3a1-5555-7000-8000-000000000003'::uuid, 'textiles-hogar',       2.143::numeric),
+  ('0192f3a1-5555-7000-8000-000000000004'::uuid, 'cuidado-personal',     0.326::numeric),
+  ('0192f3a1-5555-7000-8000-000000000005'::uuid, 'cocina-sostenible',    0.841::numeric)
+) AS v (baseline_id, slug, kg_co2e_per_unit)
+JOIN categories c ON c.slug = v.slug
 ON CONFLICT (category_id, factor_set_version) DO UPDATE
   SET kg_co2e_per_unit = EXCLUDED.kg_co2e_per_unit,
       source_name = EXCLUDED.source_name, source_year = EXCLUDED.source_year;
@@ -105,12 +111,12 @@ DECLARE
   v_materials int; v_factors int; v_distances int;
   v_config int; v_baselines int; v_categories int; v_active int;
 BEGIN
-  SELECT count(*) INTO v_materials  FROM materials;
+  SELECT count(*) INTO v_materials  FROM materials WHERE code IN ('HDPE_VIRGIN','HDPE_RECYCLED','PET_VIRGIN','PET_RECYCLED','PP_VIRGIN','PP_RECYCLED','PLASTIC_MIX_VIRGIN','PLASTIC_MIX_RECYCLED','FILM_MIX_VIRGIN','FILM_MIX_RECYCLED','GLASS_CONTAINER_VIRGIN','GLASS_CONTAINER_RECYCLED','PAPER_MIXED_VIRGIN','PAPER_MIXED_RECYCLED','CARDBOARD_VIRGIN','CARDBOARD_RECYCLED');
   SELECT count(*) INTO v_factors    FROM emission_factors WHERE set_version = '2026.1';
-  SELECT count(*) INTO v_distances  FROM country_distances;
-  SELECT count(*) INTO v_config     FROM impact_config;
+  SELECT count(*) INTO v_distances  FROM country_distances WHERE origin_country = 'MX' AND destination_country = 'MX' AND mode = 'ROAD';
+  SELECT count(*) INTO v_config     FROM impact_config WHERE key IN ('LOW_MAX_RATIO','MEDIUM_MAX_RATIO');
   SELECT count(*) INTO v_baselines  FROM category_baselines WHERE factor_set_version = '2026.1';
-  SELECT count(*) INTO v_categories FROM categories;
+  SELECT count(*) INTO v_categories FROM categories WHERE slug IN ('botellas-termos','bolsas-reutilizables','textiles-hogar','cuidado-personal','cocina-sostenible');
   SELECT count(*) INTO v_active     FROM emission_factor_sets WHERE status = 'ACTIVE';
 
   IF v_materials  <> 16 THEN RAISE EXCEPTION 'materials esperado 16, obtenido %', v_materials; END IF;
