@@ -3,7 +3,11 @@
 -- produccion corresponde al issue #11 (ImpactService, JdbcTemplate).
 -- Es IDEMPOTENTE: aplicar el set N veces no duplica registros (upsert por clave natural).
 -- Fuente canonica: test-data/environmental-factors-2026.1.json (docs/product/environmental-factors-2026.1.md §2.3).
--- Este SQL es una representacion derivada: los pasos 8-10 verifican que corresponde exactamente al snapshot.
+-- Este SQL es una representacion derivada (no lee el JSON: los valores se transcriben del snapshot).
+-- Los pasos 8-10 verifican la CONSISTENCIA INTERNA de la carga (conteos, FKs y que los valores
+-- cargados coincidan con la lista esperada del propio SQL). La correspondencia EXACTA contra el
+-- JSON canonico (JSON == CSV == SQL) la verifica test-data/validate-2026.1.py.
+-- Antes de integrar un cambio de datos, ejecutar ambos: validate-2026.1.py y este SQL.
 --
 -- Uso:
 --   1) psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f load-and-verify-2026.1.sql

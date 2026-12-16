@@ -89,9 +89,10 @@ El **snapshot canónico** del set es `test-data/environmental-factors-2026.1.jso
 | --- | --- | --- |
 | `environmental-factors-2026.1.json` | **Canónico** | — |
 | `materials-catalog.csv`, `emission-factors-2026.1.csv`, `categories-catalog.csv`, `category-baselines-2026.1.csv`, `country-distances.csv` | Vistas por tabla | Extraídas del JSON por colección |
-| `load-and-verify-2026.1.sql` | Representación ejecutable | Carga del JSON + **aserciones de correspondencia exacta** (`code`/`kind`/`unit`/`value` y `kg_co2e_per_unit`) |
+| `load-and-verify-2026.1.sql` | Representación ejecutable | Carga con valores derivados del JSON + aserciones de **consistencia interna** (conteos, FKs, `code`/`kind`/`unit`/`value` y `kg_co2e_per_unit`). No lee el JSON. |
+| `validate-2026.1.py` | **Validador canónico de correspondencia** | Lee el JSON y compara JSON ↔ CSV (todos los campos) y JSON ↔ SQL (`id`, `code`, `kind`, `unit`, `value`). Termina con exit code ≠ 0 ante cualquier discrepancia. |
 
-Regla: todo cambio de datos se hace **primero en el JSON** y se propaga a CSV y SQL; `load-and-verify-2026.1.sql` falla si la correspondencia exacta no se cumple. La idempotencia de la carga **no** sustituye esta verificación semántica.
+Regla: todo cambio de datos se hace **primero en el JSON** y se propaga a CSV y SQL. El gate que garantiza la correspondencia con la fuente canónica es `validate-2026.1.py` (`python test-data/validate-2026.1.py`); `load-and-verify-2026.1.sql` verifica idempotencia e integridad de la carga en PostgreSQL, pero **no** sustituye la validación contra el JSON.
 
 ## 3. Fórmulas (§9.2, sin cambios)
 
@@ -180,7 +181,7 @@ Cada línea base se calcula a partir de un **producto de referencia documentado*
 | `bolsas-reutilizables` | Bolsa reutilizable de plástico | 1 bolsa reutilizable | `PP_RECYCLED` 0.080 kg | Bolsa de transporte reutilizable; no comparar con bolsas de un solo uso |
 | `textiles-hogar` | Artículo textil de hogar (fibra sintética) | 1 pieza textil | `PET_RECYCLED` 0.900 kg; `CARDBOARD_VIRGIN` 0.050 kg | Textil sintético de tamaño medio; **no** representa fibras naturales ni piezas de gran formato (ver `missing-data.md`) |
 | `cuidado-personal` | Envase de cuidado personal con tapa de plástico | 1 envase | `GLASS_CONTAINER_VIRGIN` 0.180 kg + `PP_RECYCLED` 0.012 kg; `CARDBOARD_VIRGIN` 0.030 kg | Envase de contenido personal; no comparar con envases de gran capacidad |
-| `cocina-sostenible` | Utensilio de cocina (vidrio con parte de plástico) | 1 utensilio | `GLASS_CONTAINER_VIRGIN` 0.350 kg + `PP_VIRGIN` 0.060 kg; `CARDBOARD_VIRGIN` 0.120 kg | Utensilio de cocina de uso doméstico; no comparar con electrodomésticos ni con menaje desechable |
+| `cocina-sostenible` | Recipiente de vidrio para cocina (con parte de plástico) | 1 recipiente | `GLASS_CONTAINER_VIRGIN` 0.350 kg + `PP_VIRGIN` 0.060 kg; `CARDBOARD_VIRGIN` 0.120 kg | Recipiente de vidrio de uso doméstico para cocina; no comparar con vajilla de vidrio templado, electrodomésticos ni con menaje desechable |
 
 Las masas y el cálculo de cada referencia están en `calculation-examples.md`. Las fichas **no** están avaladas por una LCA externa: la calidad de la línea base es `ESTIMATED`, no un promedio de mercado ni un valor certificado.
 
