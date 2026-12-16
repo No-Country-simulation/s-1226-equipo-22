@@ -1,6 +1,6 @@
 # EcoShop — Arquitectura Base y Contratos de Integración
 
-**Versión 1.4** · 14 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
+**Versión 1.5** · 16 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
 
 > **Alcance.** Esta versión describe la entrega de demo de cuatro semanas. Las decisiones de producto y los cambios de alcance se registran en los issues del backlog; no se dejan como decisiones pendientes en este documento. Los contratos OpenAPI se mantienen junto a la implementación y se actualizan con los issues que los cambian. Esta arquitectura define un prototipo funcional de hackathon, no una autorización para operar una tienda comercial.
 
@@ -561,7 +561,7 @@ El Backend traduce estos resultados según la sección 18.1.
   "impact_summary": {
     "footprint_kg_co2e": "3.68",
     "avoided_vs_baseline_kg_co2e": "2.52",
-    "method_note": "Estimado frente al promedio de la categoría",
+    "method_note": "Estimado frente a un producto de referencia de la categoría",
     "factor_set_version": "2026.1"
   },
   "shipping_address": {
@@ -801,11 +801,12 @@ E_total(c)   = E_materiales + E_empaque + E_transporte(c)
 - **Fuente base:** datos públicos abiertos de factores de conversión de gases de efecto invernadero (DEFRA/DESNZ del Reino Unido) y, si falta un material, de la EPA de EE. UU. Producto verifica la licencia de uso al cargar el conjunto y deja constancia en el issue de carga; ningún factor se publica sin fuente registrada.
 - Activar un conjunto nuevo (`POST /admin/emission-factor-sets/{version}/activate`) dispara el **recálculo de todo el catálogo** en una tarea del Backend. Los pedidos existentes **no cambian** (snapshot).
 - Las líneas base por categoría (`category_baselines`) se versionan con el conjunto de factores y guardan su fuente y año.
+- Cada línea base es la `E_total` de un **producto de referencia** de la categoría (calidad `ESTIMATED`), **no** el promedio del mercado. El set `2026.1` define un producto de referencia por categoría (`docs/product/environmental-factors-2026.1.md` §9).
 
 ### 9.6 Reglas anti-greenwashing (obligatorias para el Frontend)
 
 1. Toda cifra de huella muestra su `quality` y un enlace a la metodología. Para `DECLARED`, se identifica con claridad que la cifra fue declarada por la marca; para `ESTIMATED`, se identifica como estimación del MVP.
-2. Se usa la expresión **"estimado frente al promedio de la categoría"** cada vez que se muestre ahorro (`avoided_vs_baseline_kg_co2e`). No se muestra ahorro sin línea base.
+2. Se usa la expresión **"estimado frente a un producto de referencia de la categoría"** cada vez que se muestre ahorro (`avoided_vs_baseline_kg_co2e`). No se muestra ahorro sin línea base, y **no** se describe la línea base como "el promedio de la categoría" (§9.5).
 3. Prohibido el lenguaje de ausencia total de emisiones ("libre de CO2", "cero emisiones"). `NEUTRAL` se describe como "compensado, según certificación verificada".
 4. Los sellos solo se muestran en estado `VERIFIED` y no vencidos.
 5. Un producto `HIGH_IMPACT` se muestra con la misma transparencia; no se oculta.
