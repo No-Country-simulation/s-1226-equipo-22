@@ -24,13 +24,6 @@
       "license": "Uso libre con atribución",
       "redistributable": true,
       "url": "https://european-aluminium.eu/"
-    },
-    {
-      "name": "ÖKOBAUDAT 2024-I",
-      "year": 2024,
-      "license": "CC BY 4.0",
-      "redistributable": true,
-      "url": "https://www.oekobaudat.de/"
     }
   ],
   "materials": [
@@ -51,8 +44,7 @@
     { "code": "CARDBOARD_VIRGIN", "name_es": "Cartón para embalaje (virgen)", "kind": "PAPER" },
     { "code": "CARDBOARD_RECYCLED", "name_es": "Cartón para embalaje (reciclado)", "kind": "PAPER" },
     { "code": "ALUMINIUM_PRIMARY", "name_es": "Aluminio primario", "kind": "METAL" },
-    { "code": "ALUMINIUM_RECYCLED", "name_es": "Aluminio reciclado", "kind": "METAL" },
-    { "code": "STAINLESS_STEEL", "name_es": "Acero inoxidable", "kind": "METAL" }
+    { "code": "ALUMINIUM_RECYCLED", "name_es": "Aluminio reciclado", "kind": "METAL" }
   ],
   "emission_factors": [
     { "set_version": "2026.1", "code": "HDPE_VIRGIN", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 3.092893, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
@@ -73,7 +65,6 @@
     { "set_version": "2026.1", "code": "CARDBOARD_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.096628, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Board, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
     { "set_version": "2026.1", "code": "ALUMINIUM_PRIMARY", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 10.100000, "source_name": "European Aluminium EPR 2024", "source_year": 2024, "notes": "EU consumption mix de aluminio primario. Uso libre con atribución (European Aluminium, V2.0)." },
     { "set_version": "2026.1", "code": "ALUMINIUM_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 0.260000, "source_name": "European Aluminium EPR 2024", "source_year": 2024, "notes": "Aluminio reciclado (remelting cut-off). Uso libre con atribución (European Aluminium, V2.0)." },
-    { "set_version": "2026.1", "code": "STAINLESS_STEEL", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 6.883000, "source_name": "ÖKOBAUDAT 2024-I", "source_year": 2024, "notes": "Acero inoxidable, módulo A1-A3 (producción). Licencia CC BY 4.0. Dataset orientado a construcción; valor indicativo." },
     { "set_version": "2026.1", "code": "ROAD", "kind": "TRANSPORT", "unit": "kg CO2e/t-km", "value": 0.097490, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Freighting goods, road HGV average laden. WTW = TTW + WTT. Licencia OGL v3.0." },
     { "set_version": "2026.1", "code": "RAIL", "kind": "TRANSPORT", "unit": "kg CO2e/t-km", "value": 0.032740, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Freighting goods, rail freight UK. WTW = TTW + WTT. Licencia OGL v3.0." },
     { "set_version": "2026.1", "code": "SEA", "kind": "TRANSPORT", "unit": "kg CO2e/t-km", "value": 0.019770, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Freighting goods, container ship average. WTW = TTW + WTT. Licencia OGL v3.0." },
@@ -90,10 +81,10 @@
     { "id": "0192f3a1-8888-7000-8000-000000000005", "slug": "cocina-sostenible", "name": "Cocina sostenible", "parent_id": null }
   ],
   "category_baselines": [
-    { "category_id": "0192f3a1-8888-7000-8000-000000000001", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.074, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
+    { "category_id": "0192f3a1-8888-7000-8000-000000000001", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.219, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
     { "category_id": "0192f3a1-8888-7000-8000-000000000002", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.113, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
     { "category_id": "0192f3a1-8888-7000-8000-000000000003", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.143, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
     { "category_id": "0192f3a1-8888-7000-8000-000000000004", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.313, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
-    { "category_id": "0192f3a1-8888-7000-8000-000000000005", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.759, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 }
+    { "category_id": "0192f3a1-8888-7000-8000-000000000005", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.841, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 }
   ]
 }

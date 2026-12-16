@@ -48,11 +48,10 @@ E_total(c)   = E_materiales + E_empaque + E_transporte(c)
 | --- | --- | --- | --- |
 | DEFRA/DESNZ GHG Conversion Factors 2026 (Reino Unido) | Materiales, embalaje y transporte | Open Government Licence v3.0 (OGL) | Sí, con atribución |
 | European Aluminium EPR 2024 (V2.0) | Aluminio primario y reciclado | Uso libre con atribución | Sí, con atribución |
-| ÖKOBAUDAT 2024-I (Alemania, BMWSB/BBSR) | Acero inoxidable (módulo A1-A3) | CC BY 4.0 | Sí, con atribución |
 
 Ningún factor se publica sin fuente registrada. Las fuentes descartadas por licencia no redistribuible se listan en `missing-data.md`.
 
-**Sobre la EPA (§9.5).** §9.5 indica DEFRA/DESNZ como fuente base y la EPA de EE. UU. como respaldo cuando falta un material. En este set **no fue necesario** recurrir a la EPA: DEFRA 2026 cubre todos los materiales plásticos, film, vidrio y papel/cartón del alcance; el aluminio se toma de European Aluminium y el acero inoxidable de ÖKOBAUDAT. Los únicos materiales sin factor (fibras naturales: algodón, yute, bambú) se declaran **faltantes** en `missing-data.md` en lugar de estimarse con una fuente no verificada.
+**Sobre la EPA (§9.5).** §9.5 indica DEFRA/DESNZ como fuente base y la EPA de EE. UU. como respaldo cuando falta un material. En este set **no fue necesario** recurrir a la EPA: DEFRA 2026 cubre todos los materiales plásticos, film, vidrio y papel/cartón del alcance; el aluminio se toma de European Aluminium. Los materiales sin factor trazable (fibras naturales: algodón, yute, bambú; y **acero inoxidable**) se declaran **faltantes** en `missing-data.md` en lugar de estimarse con una fuente no verificada.
 
 ## 5. GWP e integridad del cálculo
 
@@ -85,7 +84,8 @@ La API pública consultada de DEFRA 2026 no expone esta tabla; los valores se tr
 | Materiales DEFRA 2026 | GHG Conversion Factors 2026 ("Material use"), publicada el 11 de junio de 2026 | https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting |
 | Transporte DEFRA 2026 | GHG Conversion Factors 2026 ("Freighting goods") | https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026 |
 | Aluminio | European Aluminium, Environmental Profile Report 2024 (V2.0) | https://european-aluminium.eu/ |
-| Acero inoxidable | ÖKOBAUDAT 2024-I | https://www.oekobaudat.de/ |
+
+La trazabilidad ampliada por factor (indicador de origen, variante, unidad original, valor original, conversión y región) está en [factor-sources.md](factor-sources.md).
 
 ## 9. Líneas base por categoría
 
@@ -93,14 +93,14 @@ Se usa la regla **"producto de referencia por categoría"**: la huella `E_total`
 
 | Categoría (`categories.slug`) | `kg_co2e_per_unit` |
 | --- | --- |
-| `botellas-termos` | 2.074 |
+| `botellas-termos` | 0.219 |
 | `bolsas-reutilizables` | 0.113 |
 | `textiles-hogar` | 2.143 |
 | `cuidado-personal` | 0.313 |
-| `cocina-sostenible` | 2.759 |
+| `cocina-sostenible` | 0.841 |
 
 ## 10. Límites conocidos
 
-- El material de ejemplo `STAINLESS_STEEL_RECYCLED` de `ARCHITECTURE.md` §6.1 **no** tiene factor verificado; se documenta en `missing-data.md`.
-- Las distancias son una aproximación entre países (§9.2), no rutas reales.
+- El material de ejemplo `STAINLESS_STEEL_RECYCLED` de `ARCHITECTURE.md` §6.1 **no** tiene factor verificado; se documenta en `missing-data.md`. La familia de acero inoxidable se marca íntegramente como faltante (no trazable en el set 2026.1); ningún resultado debe presentarse como "acero reciclado".
+- Las distancias son un **escenario sintético** de demo para la ruta doméstica `MX → MX` (§9.2); no son rutas reales. Detalle y justificación en `missing-data.md`.
 - Los datos faltantes se listan sin inventar cifras en `missing-data.md`.

@@ -9,24 +9,29 @@ Registro de los datos **no incluidos por no disponer de factor con licencia conf
 | Algodón (fibra) | Faltante | No aparece en DEFRA 2026 "Material use" ni en una fuente equivalente de licencia confirmada. |
 | Yute | Faltante | Sin factor de material-use verificado. |
 | Bambú | Faltante | Solo aparece en conjuntos agroalimentarios o de uso no redistribuible; sin factor publicable. |
-| Acero inoxidable reciclado (`STAINLESS_STEEL_RECYCLED`, §6.1) | Parcial | Solo existe el módulo `A1-A3` de "acero inoxidable" (ÖKOBAUDAT 2024-I, 6.883 kg CO2e/kg). No hay variante reciclada verificada. El set usa `STAINLESS_STEEL` como aproximación documentada. |
+| Acero inoxidable (`STAINLESS_STEEL`) | Faltante | No se dispone de un **factor genérico trazable** de acero inoxidable. La familia de datasets ÖKOBAUDAT es **específica por producto** (p. ej. tornillos, chapa laminada en frío) y no equivale al material genérico; además el valor antes usado (6.883 kg CO2e/kg) **no fue reproducible** en las publicaciones consultadas. Se retira del set 2026.1. |
+| Acero inoxidable reciclado (`STAINLESS_STEEL_RECYCLED`, §6.1) | Faltante | Derivado del anterior: sin variante genérica ni reciclada verificada. **Ningún resultado del set debe presentarse como "acero reciclado".** |
 
 ## Fuentes evaluadas y descartadas
 
 | Fuente | Motivo de descarte |
 | --- | --- |
+| ÖKOBAUDAT 2024-I (acero inoxidable) | No ofrece un dataset de **acero inoxidable genérico**: sus entradas son **específicas por producto** (tornillos, chapa laminada en frío). No se pudo reproducir el valor usado (6.883 kg CO2e/kg) ni justificar su equivalencia con el material genérico. |
 | worldsteel (Life Cycle Inventory) | Licencia **no redistribuible**; impide publicar y reproducir las cifras en el repositorio. |
 | Isotipo/generadores no oficiales | Sin trazabilidad ni licencia confirmada. |
 
 ## Distancias
 
-- `country_distances` contiene **solo** la ruta doméstica `MX → MX` en modo `ROAD`. Los modos `SEA`, `AIR` y `RAIL` domésticos no aplican al alcance de un único país.
-- La distancia es una **aproximación representativa** de demo, no una ruta real (§9.2).
+- `country_distances` contiene **solo** la ruta doméstica `MX → MX` en modo `ROAD` con `distance_km = 1000.00`.
+- Es un **escenario sintético de demo**, no una ruta real. `ARCHITECTURE.md` §9.2 define `D` como una aproximación **entre países (country → country)**, no una ruta calculada a nivel ciudad, por lo que la tabla no lleva ciudad de origen/destino.
+- **Justificación de los 1000 km:** valor representativo elegido por el equipo para una distancia doméstica de larga distancia en México (orden de magnitud de un envío interregional en carretera). Al ser un dato de demo, no se atribuye a una fuente externa; cualquier valor definitivo requerirá una fuente citada en un nuevo set versionado.
+- **Modos de transporte:** el set **sí provee** factores para `ROAD`, `RAIL`, `SEA` y `AIR`. Para la ruta doméstica `MX → MX` de esta versión solo se modela `ROAD`; `SEA`, `AIR` y `RAIL` **no están modelados como ruta doméstica en esta versión**, lo que **no** significa que esas modalidades no existan o no apliquen dentro del país. Se incorporarán como nuevas rutas cuando el alcance lo requiera.
 
 ## Líneas base
 
 - Son **productos de referencia** calculados por el equipo, no promedios de mercado. Por eso se marcan con calidad `ESTIMATED`.
 - Las categorías con dependencia de fibras naturales (p. ej. textil de algodón) no pueden modelarse hasta tener un factor verificado; la categoría `textiles-hogar` se cubre con `PET_RECYCLED`.
+- Tras retirar `STAINLESS_STEEL`, las líneas base `botellas-termos` y `cocina-sostenible` se recalcularon con un **producto de referencia sin acero inoxidable** (aluminio reciclado / vidrio y PP), de modo que no queden categorías dependientes de un material faltante.
 
 ## Cómo se cierran estos faltantes
 
