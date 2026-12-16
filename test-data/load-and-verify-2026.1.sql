@@ -10,7 +10,14 @@
 
 BEGIN;
 
--- 1) Conjunto de factores (clave natural: version)
+-- 1) Conjunto de factores (clave natural: version).
+--    El indice unico parcial uq_emission_factor_sets_one_active admite un solo set ACTIVE.
+--    Se retira cualquier otro set activo antes de activar 2026.1 (evita violacion del indice
+--    en bases con datos preexistentes).
+UPDATE emission_factor_sets
+   SET status = 'RETIRED', updated_at = now()
+ WHERE status = 'ACTIVE' AND version <> '2026.1';
+
 INSERT INTO emission_factor_sets (id, version, status, published_at) VALUES
   ('0192f3a1-0000-7000-8000-000000000001', '2026.1', 'ACTIVE', '2026-12-16T00:00:00Z'::timestamptz)
 ON CONFLICT (version) DO UPDATE
