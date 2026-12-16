@@ -1,18 +1,8 @@
 .page {
-  --background: #fafafa;
-
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-family: var(--font-geist-sans);
-  background-color: var(--background);
-}
-
-@media (prefers-color-scheme: dark) {
-  .page {
-    --background: #000;
-  }
 }
