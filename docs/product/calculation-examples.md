@@ -47,6 +47,27 @@ E_total      = 1.500 + 0.033147 = 1.533147
 
 El declarado **reemplaza** materiales y embalaje; solo se suma el transporte (§9.2).
 
+## Ejemplo C — Ficha de `ARCHITECTURE.md` §6.1 (no es la línea base)
+
+Producto de catálogo distinto del producto de referencia de `botellas-termos` (ejemplo A, `E_total` 0.513). Destino `MX`, `transport_mode = ROAD`, distancia 1000.00 km.
+
+- materiales (`is_packaging = false`): `PP_RECYCLED` 0.150 kg, `PP_VIRGIN` 0.020 kg
+- embalaje (`is_packaging = true`): `CARDBOARD_VIRGIN` 0.020 kg
+
+```text
+E_materiales = (0.150 × 1.310253) + (0.020 × 2.575253)
+             = 0.19653795 + 0.05150506 = 0.24804301   [kg CO2e]
+E_empaque    = 0.020 × 1.198239 = 0.02396478          [kg CO2e]
+masa_total   = 0.150 + 0.020 + 0.020 = 0.190          [kg]
+E_transporte = (0.190 / 1000) × 1000.00 × 0.097490 = 0.0185231   [kg CO2e]
+E_total      = 0.24804301 + 0.02396478 + 0.0185231 = 0.29053089
+             → 0.291 (3 decimales) → "0.29" (presentación)
+```
+
+Desglose guardado a 3 decimales y mostrado a 2 (`HALF_UP`): materiales `0.248` → `"0.25"`, embalaje `0.024` → `"0.02"`, transporte `0.019` → `"0.02"`. La suma de las cifras de presentación coincide con `"0.29"`.
+
+Frente a la línea base `0.513`: ahorro `0.513 − 0.291 = 0.222` → `"0.22"`. `r = 0.291 / 0.513 ≈ 0.57` → `LOW_IMPACT` (`r ≤ 0.75`). Con cantidad 2: huella `0.582` → `"0.58"` y ahorro `0.444` → `"0.44"` (`ARCHITECTURE.md` §6.2).
+
 ## Casos de las líneas base por categoría
 
 Cada línea base es la `E_total` de un producto de referencia de la categoría, con este mismo set y país `MX`. La descripción, unidad funcional y condición de comparabilidad de cada producto de referencia están en `environmental-factors-2026.1.md` §9.1; la comparación de impacto solo es válida entre productos **funcionalmente comparables**.

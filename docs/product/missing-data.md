@@ -10,7 +10,7 @@ Registro de los datos **no incluidos por no disponer de factor con licencia conf
 | Yute | Faltante | Sin factor de material-use verificado. |
 | Bambú | Faltante | Solo aparece en conjuntos agroalimentarios o de uso no redistribuible; sin factor publicable. |
 | Acero inoxidable (`STAINLESS_STEEL`) | Faltante | No se dispone de un **factor genérico trazable** de acero inoxidable. La familia de datasets ÖKOBAUDAT es **específica por producto** (p. ej. tornillos, chapa laminada en frío) y no equivale al material genérico; además el valor antes usado (6.883 kg CO2e/kg) **no fue reproducible** en las publicaciones consultadas. Se retira del set 2026.1. |
-| Acero inoxidable reciclado (`STAINLESS_STEEL_RECYCLED`, §6.1) | Faltante | Derivado del anterior: sin variante genérica ni reciclada verificada. **Ningún resultado del set debe presentarse como "acero reciclado".** |
+| Acero inoxidable reciclado (`STAINLESS_STEEL_RECYCLED`) | Faltante | Derivado del anterior: sin variante genérica ni reciclada verificada. **Ningún resultado del set debe presentarse como "acero reciclado".** |
 | Aluminio (`ALUMINIUM_PRIMARY`, `ALUMINIUM_RECYCLED`) | Retirado por licencia | El editor (European Aluminium, *Environmental Profile Report 2024 V2.0*) no publica una licencia abierta ni autoriza explícitamente la redistribución de sus datos en un repositorio. Sin evidencia verificable de reutilización, se retiran ambos factores (el issue #5 exige licencia confirmada). Los productos de referencia que los usaban se recalcularon con `PP_RECYCLED` (DEFRA, OGL). |
 
 ## Fuentes evaluadas y descartadas
@@ -40,8 +40,8 @@ Registro de los datos **no incluidos por no disponer de factor con licencia conf
 
 ## Coordinación con `ARCHITECTURE.md` §6.1 y datos de demo
 
-- El ejemplo de ficha de producto de `ARCHITECTURE.md` §6.1 usa el material `STAINLESS_STEEL_RECYCLED` (0.280 kg) y muestra `footprint_kg_co2e = 1.84` con `quality = ESTIMATED`. Ese ejemplo es **ilustrativo**: **no es calculable con el set 2026.1**, porque el acero inoxidable (y su variante reciclada) se retiran del set por no tener factor trazable (ver la tabla anterior). Ninguna línea base de este paquete depende de ese material.
-- Acción propuesta (fuera del alcance del issue #5): que Arquitectura marque el ejemplo §6.1 como **ilustrativo / no calculable con 2026.1** o lo sustituya por un producto con materiales del set. La edición de `ARCHITECTURE.md` corresponde a su dueño.
+- El ejemplo de ficha de `ARCHITECTURE.md` v1.6 §6.1 es la botella reutilizable de polipropileno (`PP_RECYCLED`, `PP_VIRGIN` y embalaje `CARDBOARD_VIRGIN`), con huella de presentación `"0.29"`. Es calculable con este set; el desarrollo está en `calculation-examples.md` (ejemplo C). `is_packaging` distingue el embalaje dentro de `materials[]`.
+- Esa alineación forma parte de esta entrega del issue #5: el documento de arquitectura ya fija México (`MX`/`MXN`) en §0.3/§17.1 y el ejemplo no puede contradecir el set. El acero inoxidable sigue siendo faltante y **no** entra en el ejemplo ni en ninguna línea base.
 - Los datos de demo del issue #10 **no** deben usar `STAINLESS_STEEL` ni `STAINLESS_STEEL_RECYCLED` esperando un resultado calculado; si se usan, el impacto debe quedar sin calcular. Coordinar con los squads de Backend & Cloud (#11) y de datos de demo (#10).
 
 ## Cómo se cierran estos faltantes

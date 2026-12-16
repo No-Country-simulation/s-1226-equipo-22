@@ -208,7 +208,7 @@ Las tablas describen los contratos del sistema. La demo implementa las rutas nec
 
 ### 3.5 Ejemplos
 
-Los códigos de país, moneda, direcciones e importes de los ejemplos son ilustrativos; se sustituyen por la configuración del único país seleccionado para la demo. No definen requisitos locales.
+Los ejemplos usan el único país de la demo (**México, `MX`**) y la moneda **`MXN`** (§0.3). Las direcciones e importes son ilustrativos y no definen requisitos locales.
 
 **`POST /api/v1/checkout`**
 
@@ -216,7 +216,7 @@ Cabeceras: `Authorization: Bearer <jwt>`, `Idempotency-Key: 0192f3a0-7c11-7d2e-9
 
 ```json
 {
-  "country": "DEMO_COUNTRY",
+  "country": "MX",
   "items": [
     { "sku_id": "0192f3a1-1111-7000-8000-000000000001", "quantity": 2 }
   ],
@@ -226,7 +226,7 @@ Cabeceras: `Authorization: Bearer <jwt>`, `Idempotency-Key: 0192f3a0-7c11-7d2e-9
     { "sku_id": "0192f3a1-1111-7000-8000-000000000001", "quantity": 2, "unit_price": "349.00", "line_total": "698.00" }
   ],
   "expected_shipping": "80.00",
-  "expected_total": { "amount": "778.00", "currency": "DEMO_CURRENCY" }
+  "expected_total": { "amount": "778.00", "currency": "MXN" }
 }
 ```
 
@@ -299,8 +299,8 @@ El Backend traduce la petición del Frontend a este DTO. Los precios del cliente
 ```json
 {
   "user_id": "0192f3a1-5555-7000-8000-000000000005",
-  "country": "DEMO_COUNTRY",
-  "currency": "DEMO_CURRENCY",
+  "country": "MX",
+  "currency": "MXN",
   "idempotency_key": "0192f3a0-7c11-7d2e-9a4b-3f6c1d2e8a10",
   "shipping_address_id": "0192f3a1-2222-7000-8000-000000000002",
   "lines": [
@@ -310,9 +310,9 @@ El Backend traduce la petición del Frontend a este DTO. Los precios del cliente
       "brand_id": "0192f3a1-7777-7000-8000-000000000007",
       "quantity": 2,
       "unit_price": "349.00",
-      "footprint_kg_co2e_unit": "1.84",
+      "footprint_kg_co2e_unit": "0.29",
       "impact_level": "LOW_IMPACT",
-      "category_baseline_kg_co2e": "3.10"
+      "category_baseline_kg_co2e": "0.51"
     }
   ],
   "expected_items": [
@@ -337,7 +337,7 @@ El Backend traduce la petición del Frontend a este DTO. Los precios del cliente
 {
   "session_token": null,
   "turnstile_token": "0.abcdef...",
-  "country": "DEMO_COUNTRY",
+  "country": "MX",
   "message": "¿Cómo calculan la huella de carbono de un producto?",
   "history": [
     { "role": "user", "text": "Hola" },
@@ -371,7 +371,7 @@ El agente de IA es una capacidad central de la v1 y tiene un squad y servicio pr
 {
   "request_id": "0192f3a2-0001-7000-8000-000000000010",
   "locale": "es",
-  "country": "DEMO_COUNTRY",
+  "country": "MX",
   "message": "¿Cómo calculan la huella de carbono de un producto?",
   "history": [
     { "role": "user", "text": "Hola" },
@@ -388,13 +388,13 @@ El agente de IA es una capacidad central de la v1 y tiene un squad y servicio pr
     {
       "id": "prd_ab12",
       "type": "PRODUCT_IMPACT",
-      "title": "Botella de acero reciclado 750 ml",
-      "text": "Huella estimada de 1.84 kg CO2e por unidad en el país de demo.",
+      "title": "Botella reutilizable de polipropileno 750 ml",
+      "text": "Huella estimada de 0.29 kg CO2e por unidad en México.",
       "data": {
-        "footprint_kg_co2e": "1.84",
+        "footprint_kg_co2e": "0.29",
         "quality": "ESTIMATED",
         "level": "LOW_IMPACT",
-        "category_baseline_kg_co2e": "3.10"
+        "category_baseline_kg_co2e": "0.51"
       }
     }
   ]
@@ -474,7 +474,7 @@ El Backend traduce estos resultados según la sección 18.1.
       "file_path": "/products/0192f3a1-6666-7000-8000-000000000006/1.jpg",
       "width": 1200,
       "height": 1200,
-      "alt": "Botella azul de acero sobre fondo blanco"
+      "alt": "Botella azul de polipropileno sobre fondo blanco"
     }
   ],
   "skus": [
@@ -488,10 +488,13 @@ El Backend traduce estos resultados según la sección 18.1.
     }
   ],
   "materials": [
-    { "code": "PP_RECYCLED", "name": "Polipropileno (reciclado)", "mass_kg": "0.150" },
-    { "code": "PP_VIRGIN", "name": "Polipropileno (virgen)", "mass_kg": "0.020" }
+    { "code": "PP_RECYCLED", "name": "Polipropileno (reciclado)", "mass_kg": "0.150", "is_packaging": false },
+    { "code": "PP_VIRGIN", "name": "Polipropileno (virgen)", "mass_kg": "0.020", "is_packaging": false },
+    { "code": "CARDBOARD_VIRGIN", "name": "Cartón para embalaje (virgen)", "mass_kg": "0.020", "is_packaging": true }
   ],
   "origin_country": "MX",
+  "transport_mode": "ROAD",
+  "no_packaging": false,
   "impact": {
     "country": "MX",
     "footprint_kg_co2e": "0.29",
@@ -514,6 +517,7 @@ El Backend traduce estos resultados según la sección 18.1.
 **Reglas**
 
 - El Frontend construye la URL de la imagen con `file_path` y el `IMAGEKIT_URL_ENDPOINT` público. El Backend **no** devuelve URLs completas.
+- `materials[]` publica la composición declarada, producto y embalaje, en una sola colección. `is_packaging` distingue el embalaje y tiene la misma semántica que `product_materials.is_packaging`. La entrada de la marca sigue usando `materials[]` y `packaging[]` por separado (§9.1); el Backend los aplana aquí. `impact.breakdown` son cifras de presentación a 2 decimales (`HALF_UP`); el cálculo a 3 decimales de este ejemplo está en `docs/product/calculation-examples.md`.
 - `certifications` solo incluye las `VERIFIED` y no vencidas.
 - Si el producto no tiene línea base de categoría, `category_baseline_kg_co2e` y `avoided_vs_baseline_kg_co2e` son `null` y `level` es `UNRATED`.
 - Todo número de huella se muestra junto a `quality` y a su metodología (sección 9.6).
@@ -571,7 +575,7 @@ El Backend traduce estos resultados según la sección 18.1.
     "line2": null,
     "city": "Puebla",
     "state_region": "Puebla",
-    "postal_code": "DEMO_CODE",
+    "postal_code": "72000",
     "phone": "2220000000"
   },
   "reservation_expires_at": null,
@@ -586,6 +590,7 @@ El Backend traduce estos resultados según la sección 18.1.
 - `impact_summary` es un **snapshot** tomado al crear el pedido; nunca cambia aunque se actualicen factores o líneas base. Si ninguna línea tiene línea base, `avoided_vs_baseline_kg_co2e` es `null`.
 - `payment.redirect_url` solo existe mientras el pedido está en `PENDING_PAYMENT`. `reservation_expires_at` es `null` si el pedido ya no tiene reserva viva.
 - El Frontend no recibe llaves, tokens ni datos internos de Mercado Pago.
+- `shipping_address` es un ejemplo. `postal_code` `72000` ilustra un código de 5 dígitos junto a la ciudad de Puebla; no es un código postal verificado.
 
 ### 6.3 Chat: contrato público Backend → Frontend
 

@@ -7,13 +7,15 @@ load-and-verify-2026.1.sql (INSERT de carga y aserciones del paso 10).
 
 El SQL por si solo no lee el JSON: repite los valores a mano. Este script cierra
 esa brecha comprobando que las representaciones coinciden en identificadores,
-codigos, tipos, unidades y valores. Termina con codigo distinto de cero ante
-cualquier discrepancia.
+codigos, tipos, unidades, valores, fuentes y notas. Termina con codigo distinto
+de cero ante cualquier discrepancia.
 
 Alcance de las comparaciones:
 - JSON <-> CSV: todos los campos de datos (incluye nombres y notas).
-- JSON <-> SQL: campos semanticos (id, codigo, tipo, unidad, valor). El SQL usa
-  texto ASCII a proposito para nombres y notas, por lo que no se comparan.
+- JSON <-> SQL: id, codigo, tipo, unidad, valor, source_name, source_year y notes
+  de los factores; nombre de categoria; metadatos del conjunto; fuente de las
+  lineas base. Los nombres de materiales se comparan sin acentos (el SQL puede
+  transcribirlos en ASCII).
 
 Uso:
     python test-data/validate-2026.1.py
@@ -26,6 +28,7 @@ import csv
 import json
 import re
 import sys
+import unicodedata
 from decimal import Decimal
 from pathlib import Path
 
@@ -40,6 +43,12 @@ errors: list[str] = []
 def dec(value: object) -> Decimal:
     """Decimal del valor; la igualdad numerica ignora ceros finales (0.823190 == 0.82319)."""
     return Decimal(str(value))
+
+
+def fold(text: str) -> str:
+    """Quita acentos para comparar nombres que el SQL transcribe en ASCII."""
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
 
 
 def check(cond: bool, message: str) -> None:
@@ -151,44 +160,61 @@ def validate_sql(data: dict) -> None:
         # Lista (no set) para conservar la multiplicidad y detectar duplicados.
         return [m.groups() for m in re.finditer(pattern, sql)]
 
-    # Paso 4: INSERT de factores (id, code, kind, unit, value).
+    # Paso 1: metadatos del conjunto (id, version, status, published_at).
+    # country y notes del JSON no son columnas de emission_factor_sets.
+    sql_sets = find_all(
+        r"\('([0-9a-f-]{36})', '2026\.1', '(ACTIVE|DRAFT|RETIRED)', '([^']+)'::timestamptz\)"
+    )
+    factor_set = data["factor_set"]
+    check_count("SQL carga (paso 1): factor_set", 1, len(sql_sets))
+    compare_sets(
+        "SQL carga (paso 1) vs JSON: factor_set",
+        {(factor_set["id"], factor_set["status"], factor_set["published_at"])},
+        {(g[0], g[1], g[2]) for g in sql_sets},
+    )
+
+    # Paso 4: INSERT de factores (id, code, kind, unit, value, source, notes).
     sql_factors = find_all(
         r"\('([0-9a-f-]{36})','2026\.1','([A-Z_]+)','(MATERIAL|TRANSPORT)',"
-        r"'([^']+)',([0-9.]+),"
+        r"'([^']+)',([0-9.]+),'([^']*)',(\d+),'([^']*)'\)"
     )
     check_count("SQL carga (paso 4): factores", len(data["emission_factors"]), len(sql_factors))
     check_unique("SQL carga (paso 4): id de factores", [g[0] for g in sql_factors])
     compare_sets("SQL carga (paso 4) vs JSON: factores",
-                 {(f["id"], f["code"], f["kind"], f["unit"], dec(f["value"]))
+                 {(f["id"], f["code"], f["kind"], f["unit"], dec(f["value"]),
+                   f["source_name"], str(f["source_year"]), f["notes"])
                   for f in data["emission_factors"]},
-                 {(g[0], g[1], g[2], g[3], dec(g[4])) for g in sql_factors})
+                 {(g[0], g[1], g[2], g[3], dec(g[4]), g[5], g[6], g[7]) for g in sql_factors})
 
-    # Paso 10: lista esperada de aserciones (code, kind, unit, value).
+    # Paso 10: lista esperada (code, kind, unit, value, source_name, source_year).
     sql_expected = find_all(
-        r"\('([A-Z_]+)','(MATERIAL|TRANSPORT)','([^']+)',([0-9.]+)::numeric\)"
+        r"\('([A-Z_]+)','(MATERIAL|TRANSPORT)','([^']+)',([0-9.]+)::numeric,'([^']*)',(\d+)\)"
     )
     check_count("SQL asercion (paso 10): factores", len(data["emission_factors"]), len(sql_expected))
     check_unique("SQL asercion (paso 10): code de factores", [g[0] for g in sql_expected])
     compare_sets("SQL asercion (paso 10) vs JSON: factores",
-                 {(f["code"], f["kind"], f["unit"], dec(f["value"]))
+                 {(f["code"], f["kind"], f["unit"], dec(f["value"]),
+                   f["source_name"], str(f["source_year"]))
                   for f in data["emission_factors"]},
-                 {(g[0], g[1], g[2], dec(g[3])) for g in sql_expected})
+                 {(g[0], g[1], g[2], dec(g[3]), g[4], g[5]) for g in sql_expected})
 
-    # Paso 3: INSERT de materiales (id, code, kind). Se omite el nombre (ASCII en el SQL).
-    sql_materials = find_all(r"\('([0-9a-f-]{36})', '([A-Z_]+)', '[^']*', '([A-Z]+)'\)")
+    # Paso 3: INSERT de materiales. El nombre se compara sin acentos.
+    sql_materials = find_all(
+        r"\('([0-9a-f-]{36})', '([A-Z_]+)', '([^']*)', '([A-Z]+)'\)"
+    )
     check_count("SQL carga (paso 3): materiales", len(data["materials"]), len(sql_materials))
     check_unique("SQL carga (paso 3): id de materiales", [g[0] for g in sql_materials])
     compare_sets("SQL carga (paso 3) vs JSON: materiales",
-                 {(m["id"], m["code"], m["kind"]) for m in data["materials"]},
-                 {(g[0], g[1], g[2]) for g in sql_materials})
+                 {(m["id"], m["code"], fold(m["name_es"]), m["kind"]) for m in data["materials"]},
+                 {(g[0], g[1], fold(g[2]), g[3]) for g in sql_materials})
 
-    # Paso 2: INSERT de categorias (id, slug).
-    sql_categories = find_all(r"\('([0-9a-f-]{36})', '([a-z-]+)', '[^']*', NULL\)")
+    # Paso 2: INSERT de categorias (id, slug, name, parent_id nulo).
+    sql_categories = find_all(r"\('([0-9a-f-]{36})', '([a-z-]+)', '([^']*)', NULL\)")
     check_count("SQL carga (paso 2): categorias", len(data["categories"]), len(sql_categories))
     check_unique("SQL carga (paso 2): id de categorias", [g[0] for g in sql_categories])
     compare_sets("SQL carga (paso 2) vs JSON: categorias",
-                 {(c["id"], c["slug"]) for c in data["categories"]},
-                 {(g[0], g[1]) for g in sql_categories})
+                 {(c["id"], c["slug"], c["name"], c["parent_id"]) for c in data["categories"]},
+                 {(g[0], g[1], g[2], None) for g in sql_categories})
 
     # Paso 7: INSERT de lineas base (id, slug, value). El SQL usa slug; el JSON category_id.
     slug_by_id = {c["id"]: c["slug"] for c in data["categories"]}
@@ -201,6 +227,26 @@ def validate_sql(data: dict) -> None:
                  {(b["id"], slug_by_id.get(b["category_id"], "?"), dec(b["kg_co2e_per_unit"]))
                   for b in data["category_baselines"]},
                  {(g[0], g[1], dec(g[2])) for g in sql_baselines})
+    select_sources = re.findall(r"v\.kg_co2e_per_unit, '([^']*)', (\d+)", sql)
+    step10_sources = re.findall(
+        r"source_name IS DISTINCT FROM '([^']*)'\s+OR source_year IS DISTINCT FROM (\d+)",
+        sql,
+    )
+    expected_source = {
+        (b["source_name"], str(b["source_year"])) for b in data["category_baselines"]
+    }
+    check(len(select_sources) == 1, "SQL carga (paso 7): falta la fuente de las lineas base")
+    check(len(step10_sources) == 1, "SQL asercion (paso 10): falta la fuente de las lineas base")
+    compare_sets(
+        "SQL carga (paso 7) vs JSON: fuente de lineas base",
+        expected_source,
+        set(select_sources),
+    )
+    compare_sets(
+        "SQL asercion (paso 10) vs JSON: fuente de lineas base",
+        expected_source,
+        set(step10_sources),
+    )
 
     # Paso 5: distancia (id, origin, destination, mode, distance).
     sql_distances = find_all(

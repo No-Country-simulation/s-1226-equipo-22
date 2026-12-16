@@ -89,8 +89,8 @@ El **snapshot canónico** del set es `test-data/environmental-factors-2026.1.jso
 | --- | --- | --- |
 | `environmental-factors-2026.1.json` | **Canónico** | — |
 | `materials-catalog.csv`, `emission-factors-2026.1.csv`, `categories-catalog.csv`, `category-baselines-2026.1.csv`, `country-distances.csv` | Vistas por tabla | Extraídas del JSON por colección |
-| `load-and-verify-2026.1.sql` | Representación ejecutable | Carga con valores derivados del JSON + aserciones de **consistencia interna** (conteos, FKs, `code`/`kind`/`unit`/`value` y `kg_co2e_per_unit`). No lee el JSON. |
-| `validate-2026.1.py` | **Validador canónico de correspondencia** | Lee el JSON y compara JSON ↔ CSV (todos los campos) y JSON ↔ SQL (`id`, `code`, `kind`, `unit`, `value`). Termina con exit code ≠ 0 ante cualquier discrepancia. |
+| `load-and-verify-2026.1.sql` | Representación ejecutable | Carga con valores derivados del JSON + aserciones de **consistencia interna** (conteos, FKs, `code`/`kind`/`unit`/`value`/`source_name`/`source_year` y `kg_co2e_per_unit`). No lee el JSON. |
+| `validate-2026.1.py` | **Validador canónico de correspondencia** | Lee el JSON y compara JSON ↔ CSV (todos los campos) y JSON ↔ SQL (`id`, `code`, `kind`, `unit`, `value`, `source_name`, `source_year`, `notes`, nombre de categoría y metadatos del conjunto). Los nombres de materiales se comparan sin acentos. Termina con exit code ≠ 0 ante cualquier discrepancia. |
 
 Regla: todo cambio de datos se hace **primero en el JSON** y se propaga a CSV y SQL. El gate que garantiza la correspondencia con la fuente canónica es `validate-2026.1.py` (`python test-data/validate-2026.1.py`); `load-and-verify-2026.1.sql` verifica idempotencia e integridad de la carga en PostgreSQL, pero **no** sustituye la validación contra el JSON.
 
@@ -187,7 +187,7 @@ Las masas y el cálculo de cada referencia están en `calculation-examples.md`. 
 
 ## 10. Límites conocidos
 
-- El material de ejemplo `STAINLESS_STEEL_RECYCLED` de `ARCHITECTURE.md` §6.1 **no** tiene factor verificado; se documenta en `missing-data.md`. La familia de acero inoxidable se marca íntegramente como faltante (no trazable en el set 2026.1); ningún resultado debe presentarse como "acero reciclado".
+- `ARCHITECTURE.md` v1.6 §6.1 usa la botella de polipropileno calculable con este set (ejemplo C de `calculation-examples.md`). La familia de acero inoxidable sigue siendo faltante (no trazable en el set 2026.1); ningún resultado debe presentarse como "acero reciclado". Detalle en `missing-data.md`.
 - El aluminio se retira del set por falta de licencia de redistribución verificable (European Aluminium); sus usos en los productos de referencia se sustituyeron por `PP_RECYCLED`.
 - Las distancias son un **escenario sintético** de demo para la ruta doméstica `MX → MX` (§9.2); no son rutas reales. Detalle y justificación en `missing-data.md`. La metodología mostrada al usuario (Frontend) debe identificar expresamente este valor como escenario sintético, no como una ruta efectiva de reparto.
 - Los datos faltantes se listan sin inventar cifras en `missing-data.md`.
