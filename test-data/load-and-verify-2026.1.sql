@@ -138,22 +138,50 @@ BEGIN
 END $$;
 
 -- 9) Integridad referencial y correspondencia de registros.
---    a) Toda linea base referencia una categoria y un set existentes (esperado: 0 filas).
-SELECT cb.id AS baseline_sin_referencia
-  FROM category_baselines cb
-  LEFT JOIN categories c ON c.id = cb.category_id
-  LEFT JOIN emission_factor_sets s ON s.version = cb.factor_set_version
- WHERE c.id IS NULL OR s.version IS NULL;
+--    Cada comprobacion es una ASERCION: si encuentra una inconsistencia ABORTA con
+--    RAISE EXCEPTION. No basta con devolver filas: con ON_ERROR_STOP=1 un SELECT con
+--    filas inesperadas terminaria con exit 0. Debe pasar tras 1 y 2 ejecuciones.
+DO $$
+DECLARE
+  v_orphan int; v_codes text; v_aluminium int; v_baseline_mismatch int;
+BEGIN
+  -- a) Toda linea base referencia una categoria y un set existentes.
+  SELECT count(*) INTO v_orphan
+    FROM category_baselines cb
+    LEFT JOIN categories c ON c.id = cb.category_id
+    LEFT JOIN emission_factor_sets s ON s.version = cb.factor_set_version
+   WHERE c.id IS NULL OR s.version IS NULL;
+  IF v_orphan <> 0 THEN RAISE EXCEPTION 'category_baselines sin categoria/set valido: %', v_orphan; END IF;
 
---    b) Todo factor MATERIAL tiene un material con el mismo code (esperado: 0 filas).
-SELECT ef.code AS material_sin_catalogo
-  FROM emission_factors ef
-  LEFT JOIN materials m ON m.code = ef.code
- WHERE ef.kind = 'MATERIAL' AND ef.set_version = '2026.1' AND m.code IS NULL;
+  -- b) Todo factor MATERIAL tiene un material con el mismo code (no hay FK en el esquema).
+  SELECT string_agg(ef.code, ', ') INTO v_codes
+    FROM emission_factors ef
+    LEFT JOIN materials m ON m.code = ef.code
+   WHERE ef.kind = 'MATERIAL' AND ef.set_version = '2026.1' AND m.code IS NULL;
+  IF v_codes IS NOT NULL THEN RAISE EXCEPTION 'factores MATERIAL sin material correspondiente: %', v_codes; END IF;
 
---    c) No quedan factores de aluminio (retirados por licencia; esperado: 0).
-SELECT count(*) AS aluminio_restante
-  FROM emission_factors
- WHERE set_version = '2026.1' AND code LIKE 'ALUMINIUM%';
+  -- c) No quedan factores de aluminio (retirados por licencia).
+  SELECT count(*) INTO v_aluminium
+    FROM emission_factors
+   WHERE set_version = '2026.1' AND code LIKE 'ALUMINIUM%';
+  IF v_aluminium <> 0 THEN RAISE EXCEPTION 'quedan factores de aluminio: %', v_aluminium; END IF;
+
+  -- d) Las lineas base tienen los valores esperados (no solo la cantidad).
+  SELECT count(*) INTO v_baseline_mismatch
+    FROM (VALUES
+      ('botellas-termos',      0.513::numeric),
+      ('bolsas-reutilizables', 0.113::numeric),
+      ('textiles-hogar',       2.143::numeric),
+      ('cuidado-personal',     0.326::numeric),
+      ('cocina-sostenible',    0.841::numeric)
+    ) AS v (slug, expected)
+    JOIN categories c ON c.slug = v.slug
+    LEFT JOIN category_baselines cb
+      ON cb.category_id = c.id AND cb.factor_set_version = '2026.1'
+   WHERE cb.kg_co2e_per_unit IS DISTINCT FROM v.expected;
+  IF v_baseline_mismatch <> 0 THEN RAISE EXCEPTION 'lineas base con valor distinto al esperado: %', v_baseline_mismatch; END IF;
+
+  RAISE NOTICE 'Integridad verificada: 0 lineas base huerfanas, 0 materiales sin catalogo, 0 aluminio, 0 valores de linea base fuera de rango.';
+END $$;
 
 COMMIT;
