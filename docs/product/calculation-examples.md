@@ -11,7 +11,6 @@ Datos usados (de `emission-factors-2026.1.csv`):
 | `PP_RECYCLED` | 1.310253 | kg CO2e/kg |
 | `PET_RECYCLED` | 2.211583 | kg CO2e/kg |
 | `GLASS_CONTAINER_VIRGIN` | 1.402767 | kg CO2e/kg |
-| `ALUMINIUM_RECYCLED` | 0.260000 | kg CO2e/kg |
 | `CARDBOARD_VIRGIN` | 1.198239 | kg CO2e/kg |
 | `ROAD` | 0.097490 | kg CO2e/t-km |
 
@@ -20,20 +19,20 @@ Distancia: `country_distances` → `MX → MX`, `ROAD` = 1000.00 km.
 ## Ejemplo A — Producto de referencia de `botellas-termos` (calidad `ESTIMATED`)
 
 Entrada: destino `MX`, `transport_mode = ROAD`.
-- materiales: `ALUMINIUM_RECYCLED` 0.280 kg, `PP_VIRGIN` 0.030 kg
+- materiales: `PP_RECYCLED` 0.280 kg, `PP_VIRGIN` 0.030 kg
 - embalaje: `CARDBOARD_VIRGIN` 0.030 kg
 
 ```text
-E_materiales = (0.280 × 0.260000) + (0.030 × 2.575253)
-             = 0.072800 + 0.077258 = 0.150058   [kg CO2e]
-E_empaque    = 0.030 × 1.198239 = 0.035947      [kg CO2e]
-masa_total   = 0.280 + 0.030 + 0.030 = 0.340    [kg]
-E_transporte = (0.340 / 1000) × 1000.00 × 0.097490 = 0.033147   [kg CO2e]
-E_total      = 0.150058 + 0.035947 + 0.033147 = 0.219151
-             → 0.219 (3 decimales) → "0.22" (presentación)
+E_materiales = (0.280 × 1.310253) + (0.030 × 2.575253)
+             = 0.36687084 + 0.07725759 = 0.44412843   [kg CO2e]
+E_empaque    = 0.030 × 1.198239 = 0.03594717          [kg CO2e]
+masa_total   = 0.280 + 0.030 + 0.030 = 0.340          [kg]
+E_transporte = (0.340 / 1000) × 1000.00 × 0.097490 = 0.0331466   [kg CO2e]
+E_total      = 0.44412843 + 0.03594717 + 0.0331466 = 0.5132222
+             → 0.513 (3 decimales) → "0.51" (presentación)
 ```
 
-Nivel: `r = 0.219 / 0.219 = 1.00` → `MEDIUM_IMPACT` (porque `0.75 < r ≤ 1.25`).
+Nivel: `r = 0.513 / 0.513 = 1.00` → `MEDIUM_IMPACT` (porque `0.75 < r ≤ 1.25`).
 
 ## Ejemplo B — Huella declarada por la marca (calidad `DECLARED`)
 
@@ -54,10 +53,10 @@ Cada línea base es la `E_total` de un producto de referencia de la categoría, 
 
 | Categoría | Materiales | Embalaje | masa_total (kg) | E_materiales | E_empaque | E_transporte | E_total (3 dec) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `botellas-termos` | `ALUMINIUM_RECYCLED` 0.280 + `PP_VIRGIN` 0.030 | `CARDBOARD_VIRGIN` 0.030 | 0.340 | 0.150058 | 0.035947 | 0.033147 | 0.219 |
+| `botellas-termos` | `PP_RECYCLED` 0.280 + `PP_VIRGIN` 0.030 | `CARDBOARD_VIRGIN` 0.030 | 0.340 | 0.444128 | 0.035947 | 0.033147 | 0.513 |
 | `bolsas-reutilizables` | `PP_RECYCLED` 0.080 | — | 0.080 | 0.104820 | 0.000000 | 0.007799 | 0.113 |
 | `textiles-hogar` | `PET_RECYCLED` 0.900 | `CARDBOARD_VIRGIN` 0.050 | 0.950 | 1.990425 | 0.059912 | 0.092616 | 2.143 |
-| `cuidado-personal` | `GLASS_CONTAINER_VIRGIN` 0.180 + `ALUMINIUM_RECYCLED` 0.012 | `CARDBOARD_VIRGIN` 0.030 | 0.222 | 0.255618 | 0.035947 | 0.021643 | 0.313 |
+| `cuidado-personal` | `GLASS_CONTAINER_VIRGIN` 0.180 + `PP_RECYCLED` 0.012 | `CARDBOARD_VIRGIN` 0.030 | 0.222 | 0.268221 | 0.035947 | 0.021643 | 0.326 |
 | `cocina-sostenible` | `GLASS_CONTAINER_VIRGIN` 0.350 + `PP_VIRGIN` 0.060 | `CARDBOARD_VIRGIN` 0.120 | 0.530 | 0.645484 | 0.143789 | 0.051670 | 0.841 |
 
 Notas:
@@ -65,3 +64,4 @@ Notas:
 - Todos los `E_total` son estrictamente mayores que cero, como exige el esquema (`CHECK (footprint_kg_co2e > 0)`).
 - Al ser productos de referencia y no promedios de mercado, la calidad de la línea base es `ESTIMATED`.
 - Los productos de referencia de `botellas-termos` y `cocina-sostenible` se **redefinieron sin acero inoxidable** (`STAINLESS_STEEL` se retiró por falta de factor trazable; ver `missing-data.md`), sustituyendo ese insumo por materiales con factor verificado. Los `E_total` no incluyen ningún resultado atribuible a "acero reciclado".
+- Los productos de referencia de `botellas-termos` y `cuidado-personal` se **redefinieron sin aluminio** (`ALUMINIUM_PRIMARY`/`ALUMINIUM_RECYCLED` se retiraron por licencia no verificable; ver `missing-data.md`), sustituyendo ese insumo por `PP_RECYCLED` (factor verificado). Los `E_total` no incluyen ningún resultado atribuible a aluminio.

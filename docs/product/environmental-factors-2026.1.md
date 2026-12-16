@@ -46,8 +46,8 @@ Los códigos de transporte (`ROAD`, `SEA`, `AIR`, `RAIL`) coinciden con los valo
 | Tabla | Bloque identificador | Rango |
 | --- | --- | --- |
 | `emission_factor_sets` | `…-0000-7000-8000-…` | `…0001` |
-| `materials` | `…-1111-7000-8000-…` | `…0001`–`…0018` |
-| `emission_factors` | `…-2222-7000-8000-…` | `…0001`–`…0022` |
+| `materials` | `…-1111-7000-8000-…` | `…0001`–`…0016` (`…0017`, `…0018` retirados) |
+| `emission_factors` | `…-2222-7000-8000-…` | `…0001`–`…0022` (`…0017`, `…0018` retirados) |
 | `country_distances` | `…-3333-7000-8000-…` | `…0001` |
 | `impact_config` | `…-4444-7000-8000-…` | `…0001`–`…0002` |
 | `category_baselines` | `…-5555-7000-8000-…` | `…0001`–`…0005` |
@@ -80,7 +80,7 @@ Regla de idempotencia: la carga es **upsert por clave natural** (`ON CONFLICT �
 | `impact_config` | `key` |
 | `category_baselines` | `(category_id, factor_set_version)` |
 
-Verificación de no-duplicación: tras aplicar el paquete dos veces, el conteo por tabla debe ser estable (`18` materiales, `22` factores, `1` distancia, `2` filas de `impact_config`, `5` líneas base, `5` categorías).
+Verificación de no-duplicación: tras aplicar el paquete dos veces, el conteo por tabla debe ser estable (`16` materiales, `20` factores, `1` distancia, `2` filas de `impact_config`, `5` líneas base, `5` categorías).
 
 ## 3. Fórmulas (§9.2, sin cambios)
 
@@ -101,15 +101,14 @@ E_total(c)   = E_materiales + E_empaque + E_transporte(c)
 | Fuente | Se usa para | Licencia | ¿Redistribuible? |
 | --- | --- | --- | --- |
 | DEFRA/DESNZ GHG Conversion Factors 2026 (Reino Unido) | Materiales, embalaje y transporte | Open Government Licence v3.0 (OGL) | Sí, con atribución |
-| European Aluminium EPR 2024 V2.0 (EU) | Aluminio primario y reciclado | Publicación del editor con uso libre y atribución; sin licencia abierta explícita | Sí, con atribución (condición documentada) |
 
 Ningún factor se publica sin fuente registrada. Las fuentes descartadas por licencia no redistribuible se listan en `missing-data.md`.
 
-**Evidencia de reutilización — European Aluminium EPR 2024 V2.0.** El dato se toma del *Environmental Profile Report 2024 V2.0* (European Aluminium, Bruselas), cuyo Executive Summary es de acceso público en `https://european-aluminium.eu/wp-content/uploads/2025/07/Environmental-Profile-Report_2024-V20.pdf`. El editor no publica una licencia abierta (tipo OGL/CC); declara uso libre con atribución y el informe completo se obtiene tras registro. La condición de reutilización se registra de forma explícita y la atribución exigida se incorpora en el campo `attribution` del paquete. Si en una revisión de licencia se determina que la redistribución no está permitida, los dos factores de aluminio se retiran del set y sus líneas base se recalculan en una versión nueva.
+**Factores de aluminio retirados por licencia.** El *Environmental Profile Report 2024 V2.0* de European Aluminium no publica una licencia abierta ni una autorización explícita de redistribución de sus datos. Como el issue #5 exige licencia confirmada y no se dispone de evidencia verificable de reutilización, los factores de aluminio (`ALUMINIUM_PRIMARY`, `ALUMINIUM_RECYCLED`) se retiraron del set y se registran en `missing-data.md`. Los productos de referencia que los usaban (`botellas-termos` y `cuidado-personal`) se recalcularon con `PP_RECYCLED` (DEFRA, OGL).
 
-**Advertencia de representatividad geográfica.** Los factores de materiales, embalaje y transporte provienen de fuentes que **no** son de México: DEFRA/DESNZ es del Reino Unido y European Aluminium es de la Unión Europea. Se usan como **aproximaciones** para una demostración con país `MX`, no como mediciones específicas de México. La distancia (`MX → MX`, `ROAD = 1000 km`) sí es de alcance mexicano, pero es un escenario sintético. En consecuencia, `E_total` no debe presentarse como la huella real de operaciones mexicanas, sino como una **estimación** con incertidumbre por traslado geográfico. Backend y Frontend deben acompañar cada cifra con su `quality` y su metodología (§9.6), sin afirmar representatividad local.
+**Advertencia de representatividad geográfica.** Los factores de materiales, embalaje y transporte provienen de DEFRA/DESNZ (Reino Unido), una fuente que **no** es de México. Se usan como **aproximaciones** para una demostración con país `MX`, no como mediciones específicas de México. La distancia (`MX → MX`, `ROAD = 1000 km`) sí es de alcance mexicano, pero es un escenario sintético. En consecuencia, `E_total` no debe presentarse como la huella real de operaciones mexicanas, sino como una **estimación** con incertidumbre por traslado geográfico. Backend y Frontend deben acompañar cada cifra con su `quality` y su metodología (§9.6), sin afirmar representatividad local.
 
-**Sobre la EPA (§9.5).** §9.5 indica DEFRA/DESNZ como fuente base y la EPA de EE. UU. como respaldo cuando falta un material. En este set **no fue necesario** recurrir a la EPA: DEFRA 2026 cubre todos los materiales plásticos, film, vidrio y papel/cartón del alcance; el aluminio se toma de European Aluminium. Los materiales sin factor trazable (fibras naturales: algodón, yute, bambú; y **acero inoxidable**) se declaran **faltantes** en `missing-data.md` en lugar de estimarse con una fuente no verificada.
+**Sobre la EPA (§9.5).** §9.5 indica DEFRA/DESNZ como fuente base y la EPA de EE. UU. como respaldo cuando falta un material. En este set **no fue necesario** recurrir a la EPA: DEFRA 2026 cubre todos los materiales plásticos, film, vidrio y papel/cartón del alcance. El aluminio se retiró por licencia no verificable (ver `missing-data.md`). Los materiales sin factor trazable (fibras naturales: algodón, yute, bambú; **acero inoxidable**; y **aluminio**) se declaran **faltantes** en `missing-data.md` en lugar de estimarse con una fuente no verificada.
 
 ## 5. GWP e integridad del cálculo
 
@@ -141,7 +140,6 @@ La API pública consultada de DEFRA 2026 no expone esta tabla; los valores se tr
 | --- | --- | --- |
 | Materiales DEFRA 2026 | GHG Conversion Factors 2026 ("Material use"), publicada el 11 de junio de 2026 | https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting |
 | Transporte DEFRA 2026 | GHG Conversion Factors 2026 ("Freighting goods") | https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026 |
-| Aluminio | European Aluminium, Environmental Profile Report 2024 V2.0 | https://european-aluminium.eu/wp-content/uploads/2025/07/Environmental-Profile-Report_2024-V20.pdf |
 
 La trazabilidad ampliada por factor (indicador de origen, variante, unidad original, valor original, conversión y región) está en [factor-sources.md](factor-sources.md).
 
@@ -151,14 +149,17 @@ Se usa la regla **"producto de referencia por categoría"**: la huella `E_total`
 
 | Categoría (`categories.slug`) | `kg_co2e_per_unit` |
 | --- | --- |
-| `botellas-termos` | 0.219 |
+| `botellas-termos` | 0.513 |
 | `bolsas-reutilizables` | 0.113 |
 | `textiles-hogar` | 2.143 |
-| `cuidado-personal` | 0.313 |
+| `cuidado-personal` | 0.326 |
 | `cocina-sostenible` | 0.841 |
+
+*Nota de representatividad (H-04).* La línea base de `textiles-hogar` se calcula con un producto de referencia de `PET_RECYCLED`; **no** representa a todos los textiles del hogar (faltan algodón, yute y bambú, ver `missing-data.md`). Backend y Frontend deben conservar esta limitación al clasificar productos y no presentar la línea base como promedio de la categoría.
 
 ## 10. Límites conocidos
 
 - El material de ejemplo `STAINLESS_STEEL_RECYCLED` de `ARCHITECTURE.md` §6.1 **no** tiene factor verificado; se documenta en `missing-data.md`. La familia de acero inoxidable se marca íntegramente como faltante (no trazable en el set 2026.1); ningún resultado debe presentarse como "acero reciclado".
-- Las distancias son un **escenario sintético** de demo para la ruta doméstica `MX → MX` (§9.2); no son rutas reales. Detalle y justificación en `missing-data.md`.
+- El aluminio se retira del set por falta de licencia de redistribución verificable (European Aluminium); sus usos en los productos de referencia se sustituyeron por `PP_RECYCLED`.
+- Las distancias son un **escenario sintético** de demo para la ruta doméstica `MX → MX` (§9.2); no son rutas reales. Detalle y justificación en `missing-data.md`. La metodología mostrada al usuario (Frontend) debe identificar expresamente este valor como escenario sintético, no como una ruta efectiva de reparto.
 - Los datos faltantes se listan sin inventar cifras en `missing-data.md`.

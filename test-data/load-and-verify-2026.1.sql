@@ -1,0 +1,146 @@
+-- Carga reproducible y verificable del set 2026.1 (issue #5).
+-- Especificacion de carga para verificar contra PostgreSQL. La implementacion de
+-- produccion corresponde al issue #11 (ImpactService, JdbcTemplate).
+-- Es IDEMPOTENTE: aplicar el set N veces no duplica registros (upsert por clave natural).
+--
+-- Uso:
+--   1) psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f load-and-verify-2026.1.sql
+--   2) Ejecutar dos veces seguidas y comprobar que los conteos no cambian.
+-- El esquema destino es backend/src/main/resources/db/migration/V1__baseline_schema.sql.
+
+BEGIN;
+
+-- 1) Conjunto de factores (clave natural: version)
+INSERT INTO emission_factor_sets (id, version, status, published_at) VALUES
+  ('0192f3a1-0000-7000-8000-000000000001', '2026.1', 'ACTIVE', '2026-12-16T00:00:00Z'::timestamptz)
+ON CONFLICT (version) DO UPDATE
+  SET status = EXCLUDED.status, published_at = EXCLUDED.published_at;
+
+-- 2) Categorias (clave natural: slug)
+INSERT INTO categories (id, slug, name, parent_id) VALUES
+  ('0192f3a1-8888-7000-8000-000000000001', 'botellas-termos', 'Botellas y termos', NULL),
+  ('0192f3a1-8888-7000-8000-000000000002', 'bolsas-reutilizables', 'Bolsas reutilizables', NULL),
+  ('0192f3a1-8888-7000-8000-000000000003', 'textiles-hogar', 'Textiles para el hogar', NULL),
+  ('0192f3a1-8888-7000-8000-000000000004', 'cuidado-personal', 'Cuidado personal', NULL),
+  ('0192f3a1-8888-7000-8000-000000000005', 'cocina-sostenible', 'Cocina sostenible', NULL)
+ON CONFLICT (slug) DO UPDATE
+  SET name = EXCLUDED.name, parent_id = EXCLUDED.parent_id;
+
+-- 3) Materiales (clave natural: code). El aluminio (0017, 0018) se retiro del set.
+INSERT INTO materials (id, code, name_es, kind) VALUES
+  ('0192f3a1-1111-7000-8000-000000000001', 'HDPE_VIRGIN', 'Polietileno de alta densidad (virgen)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000002', 'HDPE_RECYCLED', 'Polietileno de alta densidad (reciclado)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000003', 'PET_VIRGIN', 'Polietileno tereftalato (virgen)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000004', 'PET_RECYCLED', 'Polietileno tereftalato (reciclado)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000005', 'PP_VIRGIN', 'Polipropileno (virgen)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000006', 'PP_RECYCLED', 'Polipropileno (reciclado)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000007', 'PLASTIC_MIX_VIRGIN', 'Mezcla de plasticos (virgen)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000008', 'PLASTIC_MIX_RECYCLED', 'Mezcla de plasticos (reciclado)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000009', 'FILM_MIX_VIRGIN', 'Film plastico promedio (virgen)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000010', 'FILM_MIX_RECYCLED', 'Film plastico promedio (reciclado)', 'PLASTIC'),
+  ('0192f3a1-1111-7000-8000-000000000011', 'GLASS_CONTAINER_VIRGIN', 'Vidrio para envases (virgen)', 'GLASS'),
+  ('0192f3a1-1111-7000-8000-000000000012', 'GLASS_CONTAINER_RECYCLED', 'Vidrio para envases (reciclado)', 'GLASS'),
+  ('0192f3a1-1111-7000-8000-000000000013', 'PAPER_MIXED_VIRGIN', 'Papel y carton mixto (virgen)', 'PAPER'),
+  ('0192f3a1-1111-7000-8000-000000000014', 'PAPER_MIXED_RECYCLED', 'Papel y carton mixto (reciclado)', 'PAPER'),
+  ('0192f3a1-1111-7000-8000-000000000015', 'CARDBOARD_VIRGIN', 'Carton para embalaje (virgen)', 'PAPER'),
+  ('0192f3a1-1111-7000-8000-000000000016', 'CARDBOARD_RECYCLED', 'Carton para embalaje (reciclado)', 'PAPER')
+ON CONFLICT (code) DO UPDATE
+  SET name_es = EXCLUDED.name_es, kind = EXCLUDED.kind;
+
+-- 4) Factores de emision (clave natural: set_version, code, kind)
+INSERT INTO emission_factors (id, set_version, code, kind, unit, value, source_name, source_year, notes) VALUES
+  ('0192f3a1-2222-7000-8000-000000000001','2026.1','HDPE_VIRGIN','MATERIAL','kg CO2e/kg',3.092893,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Primary. Convertido desde kg CO2e/tonne. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000002','2026.1','HDPE_RECYCLED','MATERIAL','kg CO2e/kg',1.768472,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Closed-loop. Convertido desde kg CO2e/tonne. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000003','2026.1','PET_VIRGIN','MATERIAL','kg CO2e/kg',3.861583,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Primary. Convertido desde kg CO2e/tonne. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000004','2026.1','PET_RECYCLED','MATERIAL','kg CO2e/kg',2.211583,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Closed-loop. Convertido desde kg CO2e/tonne. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000005','2026.1','PP_VIRGIN','MATERIAL','kg CO2e/kg',2.575253,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Primary. Convertido desde kg CO2e/tonne. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000006','2026.1','PP_RECYCLED','MATERIAL','kg CO2e/kg',1.310253,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Closed-loop. Convertido desde kg CO2e/tonne. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000007','2026.1','PLASTIC_MIX_VIRGIN','MATERIAL','kg CO2e/kg',3.170507,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Plastics average, Primary. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000008','2026.1','PLASTIC_MIX_RECYCLED','MATERIAL','kg CO2e/kg',1.573067,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Plastics average, Closed-loop. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000009','2026.1','FILM_MIX_VIRGIN','MATERIAL','kg CO2e/kg',2.914946,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Film average, Primary. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000010','2026.1','FILM_MIX_RECYCLED','MATERIAL','kg CO2e/kg',1.101247,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Film average, Closed-loop. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000011','2026.1','GLASS_CONTAINER_VIRGIN','MATERIAL','kg CO2e/kg',1.402767,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Glass (container, Other), Primary. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000012','2026.1','GLASS_CONTAINER_RECYCLED','MATERIAL','kg CO2e/kg',0.823190,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Glass (container), Closed-loop. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000013','2026.1','PAPER_MIXED_VIRGIN','MATERIAL','kg CO2e/kg',1.287017,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Paper and board mixed, Primary. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000014','2026.1','PAPER_MIXED_RECYCLED','MATERIAL','kg CO2e/kg',1.067288,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Paper and board mixed, Closed-loop. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000015','2026.1','CARDBOARD_VIRGIN','MATERIAL','kg CO2e/kg',1.198239,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Board, Primary. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000016','2026.1','CARDBOARD_RECYCLED','MATERIAL','kg CO2e/kg',1.096628,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Board, Closed-loop. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000019','2026.1','ROAD','TRANSPORT','kg CO2e/t-km',0.097490,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, road HGV average laden. WTW. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000020','2026.1','RAIL','TRANSPORT','kg CO2e/t-km',0.032740,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, rail freight UK. WTW. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000021','2026.1','SEA','TRANSPORT','kg CO2e/t-km',0.019770,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, container ship average. WTW. Licencia OGL v3.0.'),
+  ('0192f3a1-2222-7000-8000-000000000022','2026.1','AIR','TRANSPORT','kg CO2e/t-km',0.666460,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, air freight international (non-UK). WTW. Licencia OGL v3.0.')
+ON CONFLICT (set_version, code, kind) DO UPDATE
+  SET unit = EXCLUDED.unit, value = EXCLUDED.value,
+      source_name = EXCLUDED.source_name, source_year = EXCLUDED.source_year, notes = EXCLUDED.notes;
+
+-- 5) Distancias (clave natural: origin_country, destination_country, mode).
+--    MX -> MX ROAD 1000.00 es un ESCENARIO SINTETICO de demo, no una ruta real (ver missing-data.md).
+INSERT INTO country_distances (id, origin_country, destination_country, mode, distance_km) VALUES
+  ('0192f3a1-3333-7000-8000-000000000001','MX','MX','ROAD',1000.00)
+ON CONFLICT (origin_country, destination_country, mode) DO UPDATE
+  SET distance_km = EXCLUDED.distance_km;
+
+-- 6) Configuracion de impacto (clave natural: key)
+INSERT INTO impact_config (id, key, value) VALUES
+  ('0192f3a1-4444-7000-8000-000000000001','LOW_MAX_RATIO','0.75'),
+  ('0192f3a1-4444-7000-8000-000000000002','MEDIUM_MAX_RATIO','1.25')
+ON CONFLICT (key) DO UPDATE
+  SET value = EXCLUDED.value;
+
+-- 7) Lineas base (clave natural: category_id, factor_set_version).
+--    botellas-termos (0.513) y cuidado-personal (0.326) recalculadas tras retirar el aluminio (sustituido por PP_RECYCLED).
+INSERT INTO category_baselines (id, category_id, factor_set_version, kg_co2e_per_unit, source_name, source_year) VALUES
+  ('0192f3a1-5555-7000-8000-000000000001','0192f3a1-8888-7000-8000-000000000001','2026.1',0.513,'Producto de referencia EcoShop (calculo propio)',2026),
+  ('0192f3a1-5555-7000-8000-000000000002','0192f3a1-8888-7000-8000-000000000002','2026.1',0.113,'Producto de referencia EcoShop (calculo propio)',2026),
+  ('0192f3a1-5555-7000-8000-000000000003','0192f3a1-8888-7000-8000-000000000003','2026.1',2.143,'Producto de referencia EcoShop (calculo propio)',2026),
+  ('0192f3a1-5555-7000-8000-000000000004','0192f3a1-8888-7000-8000-000000000004','2026.1',0.326,'Producto de referencia EcoShop (calculo propio)',2026),
+  ('0192f3a1-5555-7000-8000-000000000005','0192f3a1-8888-7000-8000-000000000005','2026.1',0.841,'Producto de referencia EcoShop (calculo propio)',2026)
+ON CONFLICT (category_id, factor_set_version) DO UPDATE
+  SET kg_co2e_per_unit = EXCLUDED.kg_co2e_per_unit,
+      source_name = EXCLUDED.source_name, source_year = EXCLUDED.source_year;
+
+-- 8) Verificacion de conteos. Debe ser estable tras 1 y 2 ejecuciones (idempotencia).
+DO $$
+DECLARE
+  v_materials int; v_factors int; v_distances int;
+  v_config int; v_baselines int; v_categories int; v_active int;
+BEGIN
+  SELECT count(*) INTO v_materials  FROM materials;
+  SELECT count(*) INTO v_factors    FROM emission_factors WHERE set_version = '2026.1';
+  SELECT count(*) INTO v_distances  FROM country_distances;
+  SELECT count(*) INTO v_config     FROM impact_config;
+  SELECT count(*) INTO v_baselines  FROM category_baselines WHERE factor_set_version = '2026.1';
+  SELECT count(*) INTO v_categories FROM categories;
+  SELECT count(*) INTO v_active     FROM emission_factor_sets WHERE status = 'ACTIVE';
+
+  IF v_materials  <> 16 THEN RAISE EXCEPTION 'materials esperado 16, obtenido %', v_materials; END IF;
+  IF v_factors    <> 20 THEN RAISE EXCEPTION 'emission_factors esperado 20, obtenido %', v_factors; END IF;
+  IF v_distances  <> 1  THEN RAISE EXCEPTION 'country_distances esperado 1, obtenido %', v_distances; END IF;
+  IF v_config     <> 2  THEN RAISE EXCEPTION 'impact_config esperado 2, obtenido %', v_config; END IF;
+  IF v_baselines  <> 5  THEN RAISE EXCEPTION 'category_baselines esperado 5, obtenido %', v_baselines; END IF;
+  IF v_categories <> 5  THEN RAISE EXCEPTION 'categories esperado 5, obtenido %', v_categories; END IF;
+  IF v_active     <> 1  THEN RAISE EXCEPTION 'debe existir exactamente 1 set ACTIVE, obtenido %', v_active; END IF;
+
+  RAISE NOTICE 'Set 2026.1 cargado y verificado: 16 materiales, 20 factores, 1 distancia, 2 config, 5 lineas base, 5 categorias, 1 set activo.';
+END $$;
+
+-- 9) Integridad referencial y correspondencia de registros.
+--    a) Toda linea base referencia una categoria y un set existentes (esperado: 0 filas).
+SELECT cb.id AS baseline_sin_referencia
+  FROM category_baselines cb
+  LEFT JOIN categories c ON c.id = cb.category_id
+  LEFT JOIN emission_factor_sets s ON s.version = cb.factor_set_version
+ WHERE c.id IS NULL OR s.version IS NULL;
+
+--    b) Todo factor MATERIAL tiene un material con el mismo code (esperado: 0 filas).
+SELECT ef.code AS material_sin_catalogo
+  FROM emission_factors ef
+  LEFT JOIN materials m ON m.code = ef.code
+ WHERE ef.kind = 'MATERIAL' AND ef.set_version = '2026.1' AND m.code IS NULL;
+
+--    c) No quedan factores de aluminio (retirados por licencia; esperado: 0).
+SELECT count(*) AS aluminio_restante
+  FROM emission_factors
+ WHERE set_version = '2026.1' AND code LIKE 'ALUMINIUM%';
+
+COMMIT;

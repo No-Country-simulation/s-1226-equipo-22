@@ -23,6 +23,7 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 | `test-data/emission-factors-2026.1.csv` | Factores de materiales, embalaje y transporte. |
 | `test-data/country-distances.csv` | Distancias (`country_distances`). |
 | `test-data/category-baselines-2026.1.csv` | Líneas base por categoría. |
+| `test-data/load-and-verify-2026.1.sql` | Procedimiento reproducible de carga (upsert) y verificación contra PostgreSQL (conteos, FKs, correspondencia y único set activo). |
 
 ## Reglas
 

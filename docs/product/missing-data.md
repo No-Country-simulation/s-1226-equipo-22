@@ -11,12 +11,14 @@ Registro de los datos **no incluidos por no disponer de factor con licencia conf
 | Bambú | Faltante | Solo aparece en conjuntos agroalimentarios o de uso no redistribuible; sin factor publicable. |
 | Acero inoxidable (`STAINLESS_STEEL`) | Faltante | No se dispone de un **factor genérico trazable** de acero inoxidable. La familia de datasets ÖKOBAUDAT es **específica por producto** (p. ej. tornillos, chapa laminada en frío) y no equivale al material genérico; además el valor antes usado (6.883 kg CO2e/kg) **no fue reproducible** en las publicaciones consultadas. Se retira del set 2026.1. |
 | Acero inoxidable reciclado (`STAINLESS_STEEL_RECYCLED`, §6.1) | Faltante | Derivado del anterior: sin variante genérica ni reciclada verificada. **Ningún resultado del set debe presentarse como "acero reciclado".** |
+| Aluminio (`ALUMINIUM_PRIMARY`, `ALUMINIUM_RECYCLED`) | Retirado por licencia | El editor (European Aluminium, *Environmental Profile Report 2024 V2.0*) no publica una licencia abierta ni autoriza explícitamente la redistribución de sus datos en un repositorio. Sin evidencia verificable de reutilización, se retiran ambos factores (el issue #5 exige licencia confirmada). Los productos de referencia que los usaban se recalcularon con `PP_RECYCLED` (DEFRA, OGL). |
 
 ## Fuentes evaluadas y descartadas
 
 | Fuente | Motivo de descarte |
 | --- | --- |
 | ÖKOBAUDAT 2024-I (acero inoxidable) | No ofrece un dataset de **acero inoxidable genérico**: sus entradas son **específicas por producto** (tornillos, chapa laminada en frío). No se pudo reproducir el valor usado (6.883 kg CO2e/kg) ni justificar su equivalencia con el material genérico. |
+| European Aluminium (*Environmental Profile Report 2024 V2.0*) | Licencia **no abierta y sin autorización explícita de redistribución**; no se pudo acreditar la reutilización de los datos en el repositorio. |
 | worldsteel (Life Cycle Inventory) | Licencia **no redistribuible**; impide publicar y reproducir las cifras en el repositorio. |
 | Isotipo/generadores no oficiales | Sin trazabilidad ni licencia confirmada. |
 
@@ -31,7 +33,8 @@ Registro de los datos **no incluidos por no disponer de factor con licencia conf
 
 - Son **productos de referencia** calculados por el equipo, no promedios de mercado. Por eso se marcan con calidad `ESTIMATED`.
 - Las categorías con dependencia de fibras naturales (p. ej. textil de algodón) no pueden modelarse hasta tener un factor verificado; la categoría `textiles-hogar` se cubre con `PET_RECYCLED`.
-- Tras retirar `STAINLESS_STEEL`, las líneas base `botellas-termos` y `cocina-sostenible` se recalcularon con un **producto de referencia sin acero inoxidable** (aluminio reciclado / vidrio y PP), de modo que no queden categorías dependientes de un material faltante.
+- Tras retirar `STAINLESS_STEEL`, las líneas base `botellas-termos` y `cocina-sostenible` se recalcularon con un **producto de referencia sin acero inoxidable** (vidrio y PP), de modo que no queden categorías dependientes de un material faltante.
+- Tras retirar el aluminio, las líneas base `botellas-termos` (0.513) y `cuidado-personal` (0.326) se recalcularon sustituyendo `ALUMINIUM_RECYCLED` por `PP_RECYCLED` (factor verificado DEFRA, OGL), de modo que no queden categorías dependientes de un material retirado.
 
 ## Coordinación con `ARCHITECTURE.md` §6.1 y datos de demo
 
