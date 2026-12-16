@@ -1,6 +1,6 @@
-category_id,factor_set_version,kg_co2e_per_unit,source_name,source_year
-0192f3a1-8888-7000-8000-000000000001,2026.1,0.219,Producto de referencia EcoShop (cálculo propio),2026
-0192f3a1-8888-7000-8000-000000000002,2026.1,0.113,Producto de referencia EcoShop (cálculo propio),2026
-0192f3a1-8888-7000-8000-000000000003,2026.1,2.143,Producto de referencia EcoShop (cálculo propio),2026
-0192f3a1-8888-7000-8000-000000000004,2026.1,0.313,Producto de referencia EcoShop (cálculo propio),2026
-0192f3a1-8888-7000-8000-000000000005,2026.1,0.841,Producto de referencia EcoShop (cálculo propio),2026
+id,category_id,factor_set_version,kg_co2e_per_unit,source_name,source_year
+0192f3a1-5555-7000-8000-000000000001,0192f3a1-8888-7000-8000-000000000001,2026.1,0.219,Producto de referencia EcoShop (cálculo propio),2026
+0192f3a1-5555-7000-8000-000000000002,0192f3a1-8888-7000-8000-000000000002,2026.1,0.113,Producto de referencia EcoShop (cálculo propio),2026
+0192f3a1-5555-7000-8000-000000000003,0192f3a1-8888-7000-8000-000000000003,2026.1,2.143,Producto de referencia EcoShop (cálculo propio),2026
+0192f3a1-5555-7000-8000-000000000004,0192f3a1-8888-7000-8000-000000000004,2026.1,0.313,Producto de referencia EcoShop (cálculo propio),2026
+0192f3a1-5555-7000-8000-000000000005,0192f3a1-8888-7000-8000-000000000005,2026.1,0.841,Producto de referencia EcoShop (cálculo propio),2026

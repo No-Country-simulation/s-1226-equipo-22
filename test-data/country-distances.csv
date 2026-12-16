@@ -1,2 +1,2 @@
-origin_country,destination_country,mode,distance_km
-MX,MX,ROAD,1000.00
+id,origin_country,destination_country,mode,distance_km
+0192f3a1-3333-7000-8000-000000000001,MX,MX,ROAD,1000.00
