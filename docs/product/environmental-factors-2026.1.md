@@ -39,7 +39,7 @@ Los códigos de transporte (`ROAD`, `SEA`, `AIR`, `RAIL`) coinciden con los valo
 
 ### 2.1 Estrategia de identificadores
 
-- Cada `id` es un UUID v7 fijo, definido en el paquete (no se genera al cargar). El prefijo `0192f3a1-` y el bloque identificador agrupan por tabla:
+- Cada `id` es un UUID **fijo y determinista** definido en el paquete (no se genera al cargar). El prefijo `0192f3a1-` es un **bloque centinela de demo** (el mismo que usan los ejemplos de `ARCHITECTURE.md`) y el bloque identificador agrupa por tabla:
 
 | Tabla | Bloque identificador | Rango |
 | --- | --- | --- |
@@ -53,6 +53,7 @@ Los códigos de transporte (`ROAD`, `SEA`, `AIR`, `RAIL`) coinciden con los valo
 
 - Los `category_id` de `category_baselines` referencian los `id` de `categories`; los `code` de `emission_factors` referencian los `code` de `materials`.
 - Un `id` publicado no se reutiliza ni se reasigna entre versiones del set.
+- **Contrato del timestamp v7.** Los `id` se emiten con la forma de UUID v7, pero el bloque temporal de 48 bits (`0192f3a1-…`) es un **prefijo fijo de demo**, **no** la fecha de `published_at`. No debe leerse como marca de generación: la identidad es determinista a propósito (el mismo `id` en JSON, CSV y SQL) y la fecha autoritativa del set es `emission_factor_sets.published_at` (`2026-12-16T00:00:00Z`). Por eso no se regeneran estos `id` entre versiones.
 
 ### 2.2 Orden de carga e idempotencia
 
@@ -79,6 +80,18 @@ Regla de idempotencia: la carga es **upsert por clave natural** (`ON CONFLICT �
 | `category_baselines` | `(category_id, factor_set_version)` |
 
 Verificación de no-duplicación: tras aplicar el paquete dos veces, el conteo por tabla debe ser estable (`16` materiales, `20` factores, `1` distancia, `2` filas de `impact_config`, `5` líneas base, `5` categorías).
+
+### 2.3 Fuente canónica y artefactos derivados
+
+El **snapshot canónico** del set es `test-data/environmental-factors-2026.1.json` (paquete todo-en-uno): es el artefacto autoritativo de `id`, `code`, `kind`, `unit`, `value`, `source_*` y las relaciones entre registros. Los demás artefactos son **vistas derivadas** del mismo snapshot y deben mantenerse en correspondencia uno-a-uno:
+
+| Artefacto | Rol | Derivación |
+| --- | --- | --- |
+| `environmental-factors-2026.1.json` | **Canónico** | — |
+| `materials-catalog.csv`, `emission-factors-2026.1.csv`, `categories-catalog.csv`, `category-baselines-2026.1.csv`, `country-distances.csv` | Vistas por tabla | Extraídas del JSON por colección |
+| `load-and-verify-2026.1.sql` | Representación ejecutable | Carga del JSON + **aserciones de correspondencia exacta** (`code`/`kind`/`unit`/`value` y `kg_co2e_per_unit`) |
+
+Regla: todo cambio de datos se hace **primero en el JSON** y se propaga a CSV y SQL; `load-and-verify-2026.1.sql` falla si la correspondencia exacta no se cumple. La idempotencia de la carga **no** sustituye esta verificación semántica.
 
 ## 3. Fórmulas (§9.2, sin cambios)
 

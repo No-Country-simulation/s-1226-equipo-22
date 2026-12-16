@@ -2,6 +2,8 @@
 -- Especificacion de carga para verificar contra PostgreSQL. La implementacion de
 -- produccion corresponde al issue #11 (ImpactService, JdbcTemplate).
 -- Es IDEMPOTENTE: aplicar el set N veces no duplica registros (upsert por clave natural).
+-- Fuente canonica: test-data/environmental-factors-2026.1.json (docs/product/environmental-factors-2026.1.md §2.3).
+-- Este SQL es una representacion derivada: los pasos 8-10 verifican que corresponde exactamente al snapshot.
 --
 -- Uso:
 --   1) psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f load-and-verify-2026.1.sql
@@ -182,6 +184,76 @@ BEGIN
   IF v_baseline_mismatch <> 0 THEN RAISE EXCEPTION 'lineas base con valor distinto al esperado: %', v_baseline_mismatch; END IF;
 
   RAISE NOTICE 'Integridad verificada: 0 lineas base huerfanas, 0 materiales sin catalogo, 0 aluminio, 0 valores de linea base fuera de rango.';
+END $$;
+
+-- 10) Correspondencia EXACTA con el snapshot (H-02). El conteo del paso 8 no basta:
+--     sustituir un factor por otro conserva las 20 filas. Aqui se comparan
+--     (code, kind, unit, value) en AMBAS direcciones, los 16 materiales con su kind
+--     y los 4 codigos de transporte con su unidad. Falla si el paquete diverge del JSON.
+DO $$
+DECLARE
+  v_diff_factors int; v_diff_materials int; v_transport int;
+BEGIN
+  -- a) Factores del set 2026.1: exactamente los 20 esperados (sin faltantes ni extras).
+  WITH expected (code, kind, unit, value) AS (VALUES
+    ('HDPE_VIRGIN','MATERIAL','kg CO2e/kg',3.092893::numeric),
+    ('HDPE_RECYCLED','MATERIAL','kg CO2e/kg',1.768472::numeric),
+    ('PET_VIRGIN','MATERIAL','kg CO2e/kg',3.861583::numeric),
+    ('PET_RECYCLED','MATERIAL','kg CO2e/kg',2.211583::numeric),
+    ('PP_VIRGIN','MATERIAL','kg CO2e/kg',2.575253::numeric),
+    ('PP_RECYCLED','MATERIAL','kg CO2e/kg',1.310253::numeric),
+    ('PLASTIC_MIX_VIRGIN','MATERIAL','kg CO2e/kg',3.170507::numeric),
+    ('PLASTIC_MIX_RECYCLED','MATERIAL','kg CO2e/kg',1.573067::numeric),
+    ('FILM_MIX_VIRGIN','MATERIAL','kg CO2e/kg',2.914946::numeric),
+    ('FILM_MIX_RECYCLED','MATERIAL','kg CO2e/kg',1.101247::numeric),
+    ('GLASS_CONTAINER_VIRGIN','MATERIAL','kg CO2e/kg',1.402767::numeric),
+    ('GLASS_CONTAINER_RECYCLED','MATERIAL','kg CO2e/kg',0.823190::numeric),
+    ('PAPER_MIXED_VIRGIN','MATERIAL','kg CO2e/kg',1.287017::numeric),
+    ('PAPER_MIXED_RECYCLED','MATERIAL','kg CO2e/kg',1.067288::numeric),
+    ('CARDBOARD_VIRGIN','MATERIAL','kg CO2e/kg',1.198239::numeric),
+    ('CARDBOARD_RECYCLED','MATERIAL','kg CO2e/kg',1.096628::numeric),
+    ('ROAD','TRANSPORT','kg CO2e/t-km',0.097490::numeric),
+    ('RAIL','TRANSPORT','kg CO2e/t-km',0.032740::numeric),
+    ('SEA','TRANSPORT','kg CO2e/t-km',0.019770::numeric),
+    ('AIR','TRANSPORT','kg CO2e/t-km',0.666460::numeric)
+  ),
+  actual AS (
+    SELECT code, kind, unit, value::numeric AS value
+      FROM emission_factors WHERE set_version = '2026.1'
+  ),
+  diff AS (
+    ( SELECT * FROM actual EXCEPT SELECT * FROM expected )
+    UNION ALL
+    ( SELECT * FROM expected EXCEPT SELECT * FROM actual )
+  )
+  SELECT count(*) INTO v_diff_factors FROM diff;
+  IF v_diff_factors <> 0 THEN RAISE EXCEPTION 'emission_factors no corresponde al snapshot (code/kind/unit/value): % fila(s)', v_diff_factors; END IF;
+
+  -- b) Los 16 materiales esperados existen con el kind correcto (catalogo global: solo se exige presencia).
+  SELECT count(*) INTO v_diff_materials
+    FROM (VALUES
+      ('HDPE_VIRGIN','PLASTIC'),('HDPE_RECYCLED','PLASTIC'),
+      ('PET_VIRGIN','PLASTIC'),('PET_RECYCLED','PLASTIC'),
+      ('PP_VIRGIN','PLASTIC'),('PP_RECYCLED','PLASTIC'),
+      ('PLASTIC_MIX_VIRGIN','PLASTIC'),('PLASTIC_MIX_RECYCLED','PLASTIC'),
+      ('FILM_MIX_VIRGIN','PLASTIC'),('FILM_MIX_RECYCLED','PLASTIC'),
+      ('GLASS_CONTAINER_VIRGIN','GLASS'),('GLASS_CONTAINER_RECYCLED','GLASS'),
+      ('PAPER_MIXED_VIRGIN','PAPER'),('PAPER_MIXED_RECYCLED','PAPER'),
+      ('CARDBOARD_VIRGIN','PAPER'),('CARDBOARD_RECYCLED','PAPER')
+    ) AS v (code, kind)
+    LEFT JOIN materials m ON m.code = v.code AND m.kind = v.kind
+   WHERE m.code IS NULL;
+  IF v_diff_materials <> 0 THEN RAISE EXCEPTION 'materiales con code/kind faltante o distinto: %', v_diff_materials; END IF;
+
+  -- c) Los 4 codigos de transporte existen con unidad t-km.
+  SELECT count(*) INTO v_transport
+    FROM emission_factors
+   WHERE set_version = '2026.1' AND kind = 'TRANSPORT'
+     AND unit = 'kg CO2e/t-km'
+     AND code IN ('ROAD','RAIL','SEA','AIR');
+  IF v_transport <> 4 THEN RAISE EXCEPTION 'codigos de transporte esperado 4 (ROAD/RAIL/SEA/AIR, kg CO2e/t-km), obtenido %', v_transport; END IF;
+
+  RAISE NOTICE 'Correspondencia exacta verificada: 20 factores, 16 materiales, 4 modos de transporte.';
 END $$;
 
 COMMIT;
