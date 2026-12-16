@@ -33,7 +33,7 @@ Registro de los datos **no incluidos por no disponer de factor con licencia conf
 ## Líneas base
 
 - Son **productos de referencia** calculados por el equipo, no promedios de mercado. Por eso se marcan con calidad `ESTIMATED`. La ficha de cada producto de referencia (unidad funcional y condición de comparabilidad) está en `environmental-factors-2026.1.md` §9.1.
-- Estas líneas base **no** deben presentarse como "el promedio de la categoría": son productos de referencia. `ARCHITECTURE.md` v1.6 §9.5/§9.6.2 exige la redacción "estimado frente a un producto de referencia de la categoría" (`environmental-factors-2026.1.md` §9).
+- Estas líneas base **no** deben presentarse como "el promedio de la categoría": son productos de referencia. `ARCHITECTURE.md` v1.6 §9.5/§9.6 (regla 2) exige la redacción "estimado frente a un producto de referencia de la categoría" (`environmental-factors-2026.1.md` §9).
 - Las categorías con dependencia de fibras naturales (p. ej. textil de algodón) no pueden modelarse hasta tener un factor verificado; la categoría `textiles-hogar` se cubre con `PET_RECYCLED`.
 - Tras retirar `STAINLESS_STEEL`, las líneas base `botellas-termos` y `cocina-sostenible` se recalcularon con un **producto de referencia sin acero inoxidable** (vidrio y PP), de modo que no queden categorías dependientes de un material faltante.
 - Tras retirar el aluminio, las líneas base `botellas-termos` (0.513) y `cuidado-personal` (0.326) se recalcularon sustituyendo `ALUMINIUM_RECYCLED` por `PP_RECYCLED` (factor verificado DEFRA, OGL), de modo que no queden categorías dependientes de un material retirado.

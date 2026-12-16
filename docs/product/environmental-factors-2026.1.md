@@ -145,7 +145,7 @@ La trazabilidad ampliada por factor (indicador de origen, variante, unidad origi
 
 Se usa la regla **"producto de referencia por categoría"**: la huella `E_total` de un producto representativo de la categoría, calculada con este mismo set y país `MX`. La calidad es `ESTIMATED` (no es un promedio de mercado). El detalle numérico está en `calculation-examples.md`.
 
-**Alineado con `ARCHITECTURE.md` v1.6 §9.5/§9.6.** La línea base es un **producto de referencia** (calidad `ESTIMATED`), **no** un promedio de mercado. §9.5 define la línea base como producto de referencia y §9.6.2 exige la expresión "estimado frente a un producto de referencia de la categoría". Los consumidores (Backend #11, Frontend) deben usar esa redacción y **no** presentar la comparación como "promedio de la categoría".
+**Alineado con `ARCHITECTURE.md` v1.6 §9.5/§9.6.** La línea base es un **producto de referencia** (calidad `ESTIMATED`), **no** un promedio de mercado. §9.5 define la línea base como producto de referencia y §9.6 (regla 2) exige la expresión "estimado frente a un producto de referencia de la categoría". Los consumidores (Backend #11, Frontend) deben usar esa redacción y **no** presentar la comparación como "promedio de la categoría".
 
 | Categoría (`categories.slug`) | `kg_co2e_per_unit` |
 | --- | --- |
