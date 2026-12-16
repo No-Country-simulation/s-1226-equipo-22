@@ -1,2 +1,2 @@
-origin_country,destination_country,mode,distance_km,source_name,source_year,notes
-MX,MX,ROAD,1000.00,Supuesto de demo (distancia nacional representativa),2026,"Demo de un único país (México). Aproximación entre países según ARCHITECTURE §9.2; no es una ruta real. Origen y destino en ISO 3166-1 alfa-2. Único modo aplicable en la demo."
+origin_country,destination_country,mode,distance_km
+MX,MX,ROAD,1000.00

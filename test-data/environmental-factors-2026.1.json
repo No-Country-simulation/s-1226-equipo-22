@@ -80,13 +80,20 @@
     { "set_version": "2026.1", "code": "AIR", "kind": "TRANSPORT", "unit": "kg CO2e/t-km", "value": 0.666460, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Freighting goods, air freight international (non-UK), without radiative forcing. WTW = TTW + WTT. Licencia OGL v3.0." }
   ],
   "country_distances": [
-    { "origin_country": "MX", "destination_country": "MX", "mode": "ROAD", "distance_km": 1000.00, "source_name": "Supuesto de demo (distancia nacional representativa)", "source_year": 2026, "notes": "Demo de un único país (México). Aproximación entre países según ARCHITECTURE §9.2; no es una ruta real." }
+    { "origin_country": "MX", "destination_country": "MX", "mode": "ROAD", "distance_km": 1000.00 }
+  ],
+  "categories": [
+    { "id": "0192f3a1-8888-7000-8000-000000000001", "slug": "botellas-termos", "name": "Botellas y termos", "parent_id": null },
+    { "id": "0192f3a1-8888-7000-8000-000000000002", "slug": "bolsas-reutilizables", "name": "Bolsas reutilizables", "parent_id": null },
+    { "id": "0192f3a1-8888-7000-8000-000000000003", "slug": "textiles-hogar", "name": "Textiles para el hogar", "parent_id": null },
+    { "id": "0192f3a1-8888-7000-8000-000000000004", "slug": "cuidado-personal", "name": "Cuidado personal", "parent_id": null },
+    { "id": "0192f3a1-8888-7000-8000-000000000005", "slug": "cocina-sostenible", "name": "Cocina sostenible", "parent_id": null }
   ],
   "category_baselines": [
-    { "category_slug": "botellas-termos", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.074, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026, "notes": "Botella térmica de acero inoxidable 750 ml. Calidad ESTIMATED." },
-    { "category_slug": "bolsas-reutilizables", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.113, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026, "notes": "Bolsa reutilizable de polipropileno reciclado. Calidad ESTIMATED." },
-    { "category_slug": "textiles-hogar", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.143, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026, "notes": "Manta de poliéster reciclado. Calidad ESTIMATED." },
-    { "category_slug": "cuidado-personal", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.313, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026, "notes": "Crema corporal en frasco de vidrio 200 ml. Calidad ESTIMATED." },
-    { "category_slug": "cocina-sostenible", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.759, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026, "notes": "Set de utensilios de acero inoxidable. Calidad ESTIMATED." }
+    { "category_id": "0192f3a1-8888-7000-8000-000000000001", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.074, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
+    { "category_id": "0192f3a1-8888-7000-8000-000000000002", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.113, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
+    { "category_id": "0192f3a1-8888-7000-8000-000000000003", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.143, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
+    { "category_id": "0192f3a1-8888-7000-8000-000000000004", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.313, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
+    { "category_id": "0192f3a1-8888-7000-8000-000000000005", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.759, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 }
   ]
 }

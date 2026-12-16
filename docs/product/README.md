@@ -12,8 +12,9 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 
 | Archivo en `test-data/` | Contenido |
 | --- | --- |
-| `test-data/environmental-factors-2026.1.json` | Paquete versionado completo (set, fuentes, materiales, factores, distancias, líneas base y `impact_config`). |
+| `test-data/environmental-factors-2026.1.json` | Paquete versionado completo (set, fuentes, materiales, categorías, factores, distancias, líneas base y `impact_config`). |
 | `test-data/materials-catalog.csv` | Catálogo cerrado de materiales. |
+| `test-data/categories-catalog.csv` | Catálogo de categorías (`id`, `slug`, `name`, `parent_id`). |
 | `test-data/emission-factors-2026.1.csv` | Factores de materiales, embalaje y transporte. |
 | `test-data/country-distances.csv` | Distancias (`country_distances`). |
 | `test-data/category-baselines-2026.1.csv` | Líneas base por categoría. |

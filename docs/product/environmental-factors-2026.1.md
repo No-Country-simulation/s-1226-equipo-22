@@ -8,6 +8,7 @@ No modifica ninguna fórmula de `ARCHITECTURE.md` §9.2; solo provee los datos q
 - Factores de **materiales y embalaje** (`kind = MATERIAL`, unidad `kg CO2e/kg`).
 - Factores de **transporte** (`kind = TRANSPORT`, unidad `kg CO2e/t-km`).
 - **Distancias** (`country_distances`) y **líneas base** (`category_baselines`).
+- **Catálogo de categorías** (`categories`) con `id` estable, para que las líneas base referencien `category_id` de forma determinista.
 - Cada factor registra **unidad, año, fuente y licencia confirmada**; cualquier transformación aplicada se anota en `notes`.
 
 No incluye implementación de código (corresponde al issue #11, Squad Backend & Cloud).
@@ -16,11 +17,12 @@ No incluye implementación de código (corresponde al issue #11, Squad Backend &
 
 | Artefacto `test-data/` | Tabla destino | Campos |
 | --- | --- | --- |
-| `emission-factors-2026.1.csv` (metadata) | `emission_factor_sets` | `version`, `status`, `published_at` |
+| `environmental-factors-2026.1.json` (`factor_set`) | `emission_factor_sets` | `version`, `status`, `published_at` |
 | `materials-catalog.csv` | `materials` | `code`, `name_es`, `kind` |
+| `categories-catalog.csv` | `categories` | `id`, `slug`, `name`, `parent_id` |
 | `emission-factors-2026.1.csv` | `emission_factors` | `set_version`, `code`, `kind`, `unit`, `value`, `source_name`, `source_year`, `notes` |
 | `country-distances.csv` | `country_distances` | `origin_country`, `destination_country`, `mode`, `distance_km` |
-| `category-baselines-2026.1.csv` | `category_baselines` | `category_slug`, `factor_set_version`, `kg_co2e_per_unit`, `source_name`, `source_year` |
+| `category-baselines-2026.1.csv` | `category_baselines` | `category_id`, `factor_set_version`, `kg_co2e_per_unit`, `source_name`, `source_year` |
 | `environmental-factors-2026.1.json` | `impact_config` | `LOW_MAX_RATIO` = `0.75`, `MEDIUM_MAX_RATIO` = `1.25` |
 
 `kind` solo toma los valores `MATERIAL` y `TRANSPORT`, tal como exige el `CHECK` de `emission_factors`.
@@ -49,6 +51,8 @@ E_total(c)   = E_materiales + E_empaque + E_transporte(c)
 | ÖKOBAUDAT 2024-I (Alemania, BMWSB/BBSR) | Acero inoxidable (módulo A1-A3) | CC BY 4.0 | Sí, con atribución |
 
 Ningún factor se publica sin fuente registrada. Las fuentes descartadas por licencia no redistribuible se listan en `missing-data.md`.
+
+**Sobre la EPA (§9.5).** §9.5 indica DEFRA/DESNZ como fuente base y la EPA de EE. UU. como respaldo cuando falta un material. En este set **no fue necesario** recurrir a la EPA: DEFRA 2026 cubre todos los materiales plásticos, film, vidrio y papel/cartón del alcance; el aluminio se toma de European Aluminium y el acero inoxidable de ÖKOBAUDAT. Los únicos materiales sin factor (fibras naturales: algodón, yute, bambú) se declaran **faltantes** en `missing-data.md` en lugar de estimarse con una fuente no verificada.
 
 ## 5. GWP e integridad del cálculo
 
@@ -87,7 +91,7 @@ La API pública consultada de DEFRA 2026 no expone esta tabla; los valores se tr
 
 Se usa la regla **"producto de referencia por categoría"**: la huella `E_total` de un producto representativo de la categoría, calculada con este mismo set y país `MX`. La calidad es `ESTIMATED` (no es un promedio de mercado). El detalle numérico está en `calculation-examples.md`.
 
-| Categoría (`category_baselines.category_slug`) | `kg_co2e_per_unit` |
+| Categoría (`categories.slug`) | `kg_co2e_per_unit` |
 | --- | --- |
 | `botellas-termos` | 2.074 |
 | `bolsas-reutilizables` | 0.113 |
