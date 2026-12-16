@@ -1,6 +1,6 @@
 # EcoShop — Arquitectura Base y Contratos de Integración
 
-**Versión 1.5** · 16 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
+**Versión 1.6** · 16 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
 
 > **Alcance.** Esta versión describe la entrega de demo de cuatro semanas. Las decisiones de producto y los cambios de alcance se registran en los issues del backlog; no se dejan como decisiones pendientes en este documento. Los contratos OpenAPI se mantienen junto a la implementación y se actualizan con los issues que los cambian. Esta arquitectura define un prototipo funcional de hackathon, no una autorización para operar una tienda comercial.
 
@@ -8,7 +8,7 @@
 
 EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada producto muestra su impacto ambiental estimado (huella de carbono, materiales, origen y transporte), con transparencia sobre cómo se calculó. EcoShop cobra y mantiene el catálogo de demo; un agente de IA en español responde preguntas frecuentes, explica la huella y sugiere alternativas de menor impacto.
 
-**País de demo:** se habilita un solo país, elegido por la disponibilidad de credenciales de prueba y datos reproducibles. Esta entrega no define reglas fiscales, legales ni validaciones locales específicas; las direcciones usan un formato común y el dato ambiental se muestra con fuente y calidad.
+**País de demo:** se habilita un solo país: **México (`MX`)**, con moneda **`MXN`** (decisión de Producto; set ambiental `2026.1`). Esta entrega no define reglas fiscales, legales ni validaciones locales específicas; las direcciones usan un formato común y el dato ambiental se muestra con fuente y calidad. La verificación operativa de credenciales de prueba, precios y tarifas de envío se registra en #30.
 
 ### 0.1 Convenciones
 
@@ -47,7 +47,7 @@ Este perfil define el trabajo ejecutable desde el lunes 14 de diciembre de 2026 
 
 **Incluido en la demo:**
 
-- Un solo país habilitado, el que tenga credenciales de prueba, precios, tarifa de envío y datos ambientales preparados. La demo no implementa requisitos locales específicos.
+- Un solo país habilitado para la demo: **México (`MX`)**, moneda **`MXN`**, seleccionado por disponibilidad de credenciales de prueba, precios, tarifa de envío y datos ambientales preparados (set `2026.1`). La verificación operativa de credenciales y precios se registra en #30. La demo no implementa requisitos locales específicos.
 - Un catálogo pequeño de productos y una marca cargados como datos de demo; no se requiere completar las pantallas de administración para poblarlos.
 - Catálogo, fichas, alternativas de menor huella y precios/stock en vivo; el impacto usa factores con fuente y unidad documentadas.
 - Inicio de sesión CUSTOMER, cotización previa, checkout idempotente, reserva de stock y confirmación del pago consultada a Mercado Pago mediante webhook o sincronización bajo demanda.
@@ -798,10 +798,12 @@ E_total(c)   = E_materiales + E_empaque + E_transporte(c)
 ### 9.5 Factores de emisión y líneas base
 
 - Los factores viven en **conjuntos versionados** (`emission_factor_sets`, p. ej. `2026.1`). Solo uno está activo. Cada factor guarda `source_name`, `source_year` y `notes`.
-- **Fuente base:** datos públicos abiertos de factores de conversión de gases de efecto invernadero (DEFRA/DESNZ del Reino Unido) y, si falta un material, de la EPA de EE. UU. Producto verifica la licencia de uso al cargar el conjunto y deja constancia en el issue de carga; ningún factor se publica sin fuente registrada.
+- **Fuente base:** datos públicos abiertos de factores de conversión de gases de efecto invernadero (DEFRA/DESNZ del Reino Unido). La EPA de EE. UU. es un **fallback planificado para una fase posterior**; no forma parte del set `2026.1`, que se documenta con DEFRA. Producto verifica la licencia de uso al cargar el conjunto y deja constancia en el issue de carga; ningún factor se publica sin fuente registrada.
 - Activar un conjunto nuevo (`POST /admin/emission-factor-sets/{version}/activate`) dispara el **recálculo de todo el catálogo** en una tarea del Backend. Los pedidos existentes **no cambian** (snapshot).
 - Las líneas base por categoría (`category_baselines`) se versionan con el conjunto de factores y guardan su fuente y año.
 - Cada línea base es la `E_total` de un **producto de referencia** de la categoría (calidad `ESTIMATED`), **no** el promedio del mercado. El set `2026.1` define un producto de referencia por categoría (`docs/product/environmental-factors-2026.1.md` §9).
+- Cada producto de referencia se documenta con su **ficha** (descripción, unidad funcional, materiales/masa y condición de comparabilidad) en `docs/product/environmental-factors-2026.1.md` §9.1. La comparación de impacto solo es válida entre productos **funcionalmente comparables** dentro de la categoría.
+- **Política de versionado (demo).** Factores, materiales, categorías y líneas base se versionan con el set. `country_distances` e `impact_config` son **datos globales de la demo** (clave natural única, sin `factor_set_version`): un cambio los sobrescribe. La reproducibilidad garantizada es la del **snapshot** (`product_impact`, `orders.impact_*`, `order_items`), no la del recálculo histórico. Versionar distancias y umbrales por set queda para una fase posterior (#11).
 
 ### 9.6 Reglas anti-greenwashing (obligatorias para el Frontend)
 
@@ -1049,7 +1051,7 @@ La demo comunica estado de compra en pantalla y en “Mi cuenta”; no depende d
 
 ### 17.1 Configuración para la demo
 
-La configuración activa un solo país de demo que tenga credenciales de prueba, precios, tarifas de envío y datos ambientales reproducibles. El país y su moneda se leen de configuración; no se implementan reglas legales, fiscales, de idioma ni validaciones postales específicas. La activación y prueba del país elegido se registra en #30.
+La configuración activa un solo país de demo: **México (`MX`)**, moneda **`MXN`** (decisión de Producto, set ambiental `2026.1`). El país y su moneda se leen de configuración; no se implementan reglas legales, fiscales, de idioma ni validaciones postales específicas. La verificación operativa de credenciales de prueba, precios y tarifas se registra en #30.
 
 ### 17.2 Precios, impuestos y envíos
 

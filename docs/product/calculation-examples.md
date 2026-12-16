@@ -49,7 +49,7 @@ El declarado **reemplaza** materiales y embalaje; solo se suma el transporte (§
 
 ## Casos de las líneas base por categoría
 
-Cada línea base es la `E_total` de un producto de referencia de la categoría, con este mismo set y país `MX`.
+Cada línea base es la `E_total` de un producto de referencia de la categoría, con este mismo set y país `MX`. La descripción, unidad funcional y condición de comparabilidad de cada producto de referencia están en `environmental-factors-2026.1.md` §9.1; la comparación de impacto solo es válida entre productos **funcionalmente comparables**.
 
 | Categoría | Materiales | Embalaje | masa_total (kg) | E_materiales | E_empaque | E_transporte | E_total (3 dec) |
 | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -4,7 +4,7 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 
 ## País de demo
 
-`MX` es el único país de este set; es una decisión del Squad Producto registrada en [environmental-factors-2026.1.md](environmental-factors-2026.1.md) §1.1. `ARCHITECTURE.md` §0.3 no fija un país todavía (deja "el que tenga credenciales de prueba…"); la propuesta de redacción para esa sección queda registrada en §1.1 y su edición corresponde a Arquitectura / #30.
+`MX` es el único país de este set y de la demo, con moneda `MXN`; es una decisión del Squad Producto registrada en [environmental-factors-2026.1.md](environmental-factors-2026.1.md) §1.1 y fijada en `ARCHITECTURE.md` v1.6 §0.3/§17.1. La verificación operativa de credenciales de pago, precios y tarifas de envío se registra en #30.
 
 ## Entregables
 

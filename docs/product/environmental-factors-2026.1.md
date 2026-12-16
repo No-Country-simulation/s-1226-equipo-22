@@ -15,12 +15,10 @@ No incluye implementación de código (corresponde al issue #11, Squad Backend &
 
 ### 1.1 País de demo y registro de decisión
 
-Este set fija **México (`MX`)** como único país de demo. Es una decisión del Squad Producto dentro del alcance del issue #5 y queda registrada aquí, con sus condiciones:
+Este set fija **México (`MX`)**, moneda **`MXN`**, como país y moneda del único demo. Es una decisión del Squad Producto dentro del alcance del issue #5 y queda registrada aquí, con sus condiciones:
 
-- `ARCHITECTURE.md` §0.3 describe la regla vigente como "un solo país habilitado, el que tenga credenciales de prueba, precios, tarifa de envío y datos ambientales preparados", sin fijar un país concreto. Este documento **materializa** esa regla eligiendo `MX` y aportando los datos ambientales requeridos.
-- El issue #30 exige que el país utilizado tenga **credenciales de prueba verificadas y datos sintéticos identificados**. Los datos sintéticos del set se identifican en `missing-data.md` (en particular, la distancia `MX → MX`). La verificación de credenciales de pago y precios corresponde a los squads de Backend & Cloud y Frontend & UX, no a este set de datos.
-
-**Propuesta para `ARCHITECTURE.md` §0.3 (pendiente de aprobación de Arquitectura / #30).** Sustituir "el que tenga credenciales de prueba…" por una frase que fije el país elegido, por ejemplo: "Un solo país habilitado para la demo: **México (MX)**, seleccionado por disponibilidad de credenciales de prueba, precios, tarifa de envío y datos ambientales preparados (set `2026.1`). La demo no implementa requisitos locales específicos." Este archivo **no** modifica `ARCHITECTURE.md`; la edición corresponde a su dueño.
+- `ARCHITECTURE.md` v1.6 §0.3/§17.1 fijan **México (`MX`)** y `MXN` como único país y moneda habilitados de la demo. Este documento materializa esa decisión y aporta los datos ambientales requeridos (set `2026.1`).
+- La **verificación operativa** de credenciales de pago, precios y tarifas de envío corresponde a los squads de Backend & Cloud y Frontend & UX y se registra en #30; no la cubre este set de datos. Los datos sintéticos se identifican en `missing-data.md` (en particular, la distancia `MX → MX`).
 
 ## 2. Correspondencia con el esquema (`V1__baseline_schema.sql`, §15.2 y §15.3)
 
@@ -147,7 +145,7 @@ La trazabilidad ampliada por factor (indicador de origen, variante, unidad origi
 
 Se usa la regla **"producto de referencia por categoría"**: la huella `E_total` de un producto representativo de la categoría, calculada con este mismo set y país `MX`. La calidad es `ESTIMATED` (no es un promedio de mercado). El detalle numérico está en `calculation-examples.md`.
 
-**Alineado con `ARCHITECTURE.md` §9.5/§9.6 (§9.5/§9.6, v1.5).** La línea base es un **producto de referencia** (calidad `ESTIMATED`), **no** un promedio de mercado. `ARCHITECTURE.md` v1.5 alinea su redacción: §9.5 define la línea base como producto de referencia y §9.6.2 exige la expresión "estimado frente a un producto de referencia de la categoría" (antes decía "promedio de la categoría"). Los consumidores (Backend #11, Frontend) deben usar esa redacción y **no** presentar la comparación como "promedio de la categoría".
+**Alineado con `ARCHITECTURE.md` v1.6 §9.5/§9.6.** La línea base es un **producto de referencia** (calidad `ESTIMATED`), **no** un promedio de mercado. §9.5 define la línea base como producto de referencia y §9.6.2 exige la expresión "estimado frente a un producto de referencia de la categoría". Los consumidores (Backend #11, Frontend) deben usar esa redacción y **no** presentar la comparación como "promedio de la categoría".
 
 | Categoría (`categories.slug`) | `kg_co2e_per_unit` |
 | --- | --- |
@@ -158,6 +156,20 @@ Se usa la regla **"producto de referencia por categoría"**: la huella `E_total`
 | `cocina-sostenible` | 0.841 |
 
 *Nota de representatividad (H-04).* La línea base de `textiles-hogar` se calcula con un producto de referencia de `PET_RECYCLED`; **no** representa a todos los textiles del hogar (faltan algodón, yute y bambú, ver `missing-data.md`). Backend y Frontend deben conservar esta limitación al clasificar productos y no presentar la línea base como promedio de la categoría.
+
+### 9.1 Ficha de los productos de referencia
+
+Cada línea base se calcula a partir de un **producto de referencia documentado**. La comparación de impacto solo es válida entre productos **funcionalmente comparables** dentro de la categoría (misma unidad funcional y características equivalentes); comparar por unidad productos con función, tamaño o vida útil muy distintos puede inducir conclusiones engañosas.
+
+| Categoría (`slug`) | Producto de referencia | Unidad funcional (1 unidad) | Materiales / embalaje | Condición de comparabilidad |
+| --- | --- | --- | --- | --- |
+| `botellas-termos` | Botella/termo reutilizable de plástico | 1 envase reutilizable | `PP_RECYCLED` 0.280 kg + `PP_VIRGIN` 0.030 kg; `CARDBOARD_VIRGIN` 0.030 kg | Envase reutilizable de uso personal; no comparar con vajilla ni con envases de un solo uso |
+| `bolsas-reutilizables` | Bolsa reutilizable de plástico | 1 bolsa reutilizable | `PP_RECYCLED` 0.080 kg | Bolsa de transporte reutilizable; no comparar con bolsas de un solo uso |
+| `textiles-hogar` | Artículo textil de hogar (fibra sintética) | 1 pieza textil | `PET_RECYCLED` 0.900 kg; `CARDBOARD_VIRGIN` 0.050 kg | Textil sintético de tamaño medio; **no** representa fibras naturales ni piezas de gran formato (ver `missing-data.md`) |
+| `cuidado-personal` | Envase de cuidado personal con tapa de plástico | 1 envase | `GLASS_CONTAINER_VIRGIN` 0.180 kg + `PP_RECYCLED` 0.012 kg; `CARDBOARD_VIRGIN` 0.030 kg | Envase de contenido personal; no comparar con envases de gran capacidad |
+| `cocina-sostenible` | Utensilio de cocina (vidrio con parte de plástico) | 1 utensilio | `GLASS_CONTAINER_VIRGIN` 0.350 kg + `PP_VIRGIN` 0.060 kg; `CARDBOARD_VIRGIN` 0.120 kg | Utensilio de cocina de uso doméstico; no comparar con electrodomésticos ni con menaje desechable |
+
+Las masas y el cálculo de cada referencia están en `calculation-examples.md`. Las fichas **no** están avaladas por una LCA externa: la calidad de la línea base es `ESTIMATED`, no un promedio de mercado ni un valor certificado.
 
 ## 10. Límites conocidos
 
