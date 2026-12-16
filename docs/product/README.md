@@ -2,6 +2,10 @@
 
 Conjunto versionado **2026.1** de factores ambientales para el único país de demo (**México, ISO 3166-1 alfa-2 `MX`**).
 
+## País de demo
+
+`MX` es el único país de este set; es una decisión del Squad Producto registrada en [environmental-factors-2026.1.md](environmental-factors-2026.1.md) §1.1. `ARCHITECTURE.md` §0.3 no fija un país todavía (deja "el que tenga credenciales de prueba…"); la propuesta de redacción para esa sección queda registrada en §1.1 y su edición corresponde a Arquitectura / #30.
+
 ## Entregables
 
 | Archivo | Contenido |

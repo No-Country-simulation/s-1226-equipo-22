@@ -33,6 +33,12 @@ Registro de los datos **no incluidos por no disponer de factor con licencia conf
 - Las categorías con dependencia de fibras naturales (p. ej. textil de algodón) no pueden modelarse hasta tener un factor verificado; la categoría `textiles-hogar` se cubre con `PET_RECYCLED`.
 - Tras retirar `STAINLESS_STEEL`, las líneas base `botellas-termos` y `cocina-sostenible` se recalcularon con un **producto de referencia sin acero inoxidable** (aluminio reciclado / vidrio y PP), de modo que no queden categorías dependientes de un material faltante.
 
+## Coordinación con `ARCHITECTURE.md` §6.1 y datos de demo
+
+- El ejemplo de ficha de producto de `ARCHITECTURE.md` §6.1 usa el material `STAINLESS_STEEL_RECYCLED` (0.280 kg) y muestra `footprint_kg_co2e = 1.84` con `quality = ESTIMATED`. Ese ejemplo es **ilustrativo**: **no es calculable con el set 2026.1**, porque el acero inoxidable (y su variante reciclada) se retiran del set por no tener factor trazable (ver la tabla anterior). Ninguna línea base de este paquete depende de ese material.
+- Acción propuesta (fuera del alcance del issue #5): que Arquitectura marque el ejemplo §6.1 como **ilustrativo / no calculable con 2026.1** o lo sustituya por un producto con materiales del set. La edición de `ARCHITECTURE.md` corresponde a su dueño.
+- Los datos de demo del issue #10 **no** deben usar `STAINLESS_STEEL` ni `STAINLESS_STEEL_RECYCLED` esperando un resultado calculado; si se usan, el impacto debe quedar sin calcular. Coordinar con los squads de Backend & Cloud (#11) y de datos de demo (#10).
+
 ## Cómo se cierran estos faltantes
 
 Un nuevo material, distancia o línea base solo puede publicarse en un **nuevo set versionado** cuando cumpla:

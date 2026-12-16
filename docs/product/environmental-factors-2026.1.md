@@ -13,20 +13,74 @@ No modifica ninguna fórmula de `ARCHITECTURE.md` §9.2; solo provee los datos q
 
 No incluye implementación de código (corresponde al issue #11, Squad Backend & Cloud).
 
-## 2. Correspondencia con el esquema (`V1__baseline_schema.sql`, §15.3)
+### 1.1 País de demo y registro de decisión
+
+Este set fija **México (`MX`)** como único país de demo. Es una decisión del Squad Producto dentro del alcance del issue #5 y queda registrada aquí, con sus condiciones:
+
+- `ARCHITECTURE.md` §0.3 describe la regla vigente como "un solo país habilitado, el que tenga credenciales de prueba, precios, tarifa de envío y datos ambientales preparados", sin fijar un país concreto. Este documento **materializa** esa regla eligiendo `MX` y aportando los datos ambientales requeridos.
+- El issue #30 exige que el país utilizado tenga **credenciales de prueba verificadas y datos sintéticos identificados**. Los datos sintéticos del set se identifican en `missing-data.md` (en particular, la distancia `MX → MX`). La verificación de credenciales de pago y precios corresponde a los squads de Backend & Cloud y Frontend & UX, no a este set de datos.
+
+**Propuesta para `ARCHITECTURE.md` §0.3 (pendiente de aprobación de Arquitectura / #30).** Sustituir "el que tenga credenciales de prueba…" por una frase que fije el país elegido, por ejemplo: "Un solo país habilitado para la demo: **México (MX)**, seleccionado por disponibilidad de credenciales de prueba, precios, tarifa de envío y datos ambientales preparados (set `2026.1`). La demo no implementa requisitos locales específicos." Este archivo **no** modifica `ARCHITECTURE.md`; la edición corresponde a su dueño.
+
+## 2. Correspondencia con el esquema (`V1__baseline_schema.sql`, §15.2 y §15.3)
+
+Todas las tablas destino exigen `id uuid PRIMARY KEY`. El paquete entrega un `id` **determinista y versionado** para cada registro, de modo que la carga sea reproducible e idempotente sin depender de generación aleatoria en tiempo de ejecución.
 
 | Artefacto `test-data/` | Tabla destino | Campos |
 | --- | --- | --- |
-| `environmental-factors-2026.1.json` (`factor_set`) | `emission_factor_sets` | `version`, `status`, `published_at` |
-| `materials-catalog.csv` | `materials` | `code`, `name_es`, `kind` |
+| `environmental-factors-2026.1.json` (`factor_set`) | `emission_factor_sets` | `id`, `version`, `status`, `published_at` |
+| `materials-catalog.csv` | `materials` | `id`, `code`, `name_es`, `kind` |
 | `categories-catalog.csv` | `categories` | `id`, `slug`, `name`, `parent_id` |
-| `emission-factors-2026.1.csv` | `emission_factors` | `set_version`, `code`, `kind`, `unit`, `value`, `source_name`, `source_year`, `notes` |
-| `country-distances.csv` | `country_distances` | `origin_country`, `destination_country`, `mode`, `distance_km` |
-| `category-baselines-2026.1.csv` | `category_baselines` | `category_id`, `factor_set_version`, `kg_co2e_per_unit`, `source_name`, `source_year` |
-| `environmental-factors-2026.1.json` | `impact_config` | `LOW_MAX_RATIO` = `0.75`, `MEDIUM_MAX_RATIO` = `1.25` |
+| `emission-factors-2026.1.csv` | `emission_factors` | `id`, `set_version`, `code`, `kind`, `unit`, `value`, `source_name`, `source_year`, `notes` |
+| `country-distances.csv` | `country_distances` | `id`, `origin_country`, `destination_country`, `mode`, `distance_km` |
+| `category-baselines-2026.1.csv` | `category_baselines` | `id`, `category_id`, `factor_set_version`, `kg_co2e_per_unit`, `source_name`, `source_year` |
+| `environmental-factors-2026.1.json` | `impact_config` | `id`, `key` (`LOW_MAX_RATIO` = `0.75`, `MEDIUM_MAX_RATIO` = `1.25`), `value` |
 
 `kind` solo toma los valores `MATERIAL` y `TRANSPORT`, tal como exige el `CHECK` de `emission_factors`.
 Los códigos de transporte (`ROAD`, `SEA`, `AIR`, `RAIL`) coinciden con los valores del enum `TransportMode` (§8, §9.1).
+
+### 2.1 Estrategia de identificadores
+
+- Cada `id` es un UUID v7 fijo, definido en el paquete (no se genera al cargar). El prefijo `0192f3a1-` y el bloque identificador agrupan por tabla:
+
+| Tabla | Bloque identificador | Rango |
+| --- | --- | --- |
+| `emission_factor_sets` | `…-0000-7000-8000-…` | `…0001` |
+| `materials` | `…-1111-7000-8000-…` | `…0001`–`…0018` |
+| `emission_factors` | `…-2222-7000-8000-…` | `…0001`–`…0022` |
+| `country_distances` | `…-3333-7000-8000-…` | `…0001` |
+| `impact_config` | `…-4444-7000-8000-…` | `…0001`–`…0002` |
+| `category_baselines` | `…-5555-7000-8000-…` | `…0001`–`…0005` |
+| `categories` | `…-8888-7000-8000-…` | `…0001`–`…0005` |
+
+- Los `category_id` de `category_baselines` referencian los `id` de `categories`; los `code` de `emission_factors` referencian los `code` de `materials`.
+- Un `id` publicado no se reutiliza ni se reasigna entre versiones del set.
+
+### 2.2 Orden de carga e idempotencia
+
+Orden de carga obligatorio (respeta las claves foráneas del esquema):
+
+1. `emission_factor_sets`
+2. `categories`
+3. `materials`
+4. `emission_factors`
+5. `country_distances`
+6. `impact_config`
+7. `category_baselines`
+
+Regla de idempotencia: la carga es **upsert por clave natural** (`ON CONFLICT … DO UPDATE`) usando la clave única de cada tabla, de modo que reaplicar el paquete no duplica registros:
+
+| Tabla | Clave natural (`UNIQUE`) |
+| --- | --- |
+| `emission_factor_sets` | `version` |
+| `categories` | `slug` |
+| `materials` | `code` |
+| `emission_factors` | `(set_version, code, kind)` |
+| `country_distances` | `(origin_country, destination_country, mode)` |
+| `impact_config` | `key` |
+| `category_baselines` | `(category_id, factor_set_version)` |
+
+Verificación de no-duplicación: tras aplicar el paquete dos veces, el conteo por tabla debe ser estable (`18` materiales, `22` factores, `1` distancia, `2` filas de `impact_config`, `5` líneas base, `5` categorías).
 
 ## 3. Fórmulas (§9.2, sin cambios)
 
@@ -47,9 +101,13 @@ E_total(c)   = E_materiales + E_empaque + E_transporte(c)
 | Fuente | Se usa para | Licencia | ¿Redistribuible? |
 | --- | --- | --- | --- |
 | DEFRA/DESNZ GHG Conversion Factors 2026 (Reino Unido) | Materiales, embalaje y transporte | Open Government Licence v3.0 (OGL) | Sí, con atribución |
-| European Aluminium EPR 2024 (V2.0) | Aluminio primario y reciclado | Uso libre con atribución | Sí, con atribución |
+| European Aluminium EPR 2024 V2.0 (EU) | Aluminio primario y reciclado | Publicación del editor con uso libre y atribución; sin licencia abierta explícita | Sí, con atribución (condición documentada) |
 
 Ningún factor se publica sin fuente registrada. Las fuentes descartadas por licencia no redistribuible se listan en `missing-data.md`.
+
+**Evidencia de reutilización — European Aluminium EPR 2024 V2.0.** El dato se toma del *Environmental Profile Report 2024 V2.0* (European Aluminium, Bruselas), cuyo Executive Summary es de acceso público en `https://european-aluminium.eu/wp-content/uploads/2025/07/Environmental-Profile-Report_2024-V20.pdf`. El editor no publica una licencia abierta (tipo OGL/CC); declara uso libre con atribución y el informe completo se obtiene tras registro. La condición de reutilización se registra de forma explícita y la atribución exigida se incorpora en el campo `attribution` del paquete. Si en una revisión de licencia se determina que la redistribución no está permitida, los dos factores de aluminio se retiran del set y sus líneas base se recalculan en una versión nueva.
+
+**Advertencia de representatividad geográfica.** Los factores de materiales, embalaje y transporte provienen de fuentes que **no** son de México: DEFRA/DESNZ es del Reino Unido y European Aluminium es de la Unión Europea. Se usan como **aproximaciones** para una demostración con país `MX`, no como mediciones específicas de México. La distancia (`MX → MX`, `ROAD = 1000 km`) sí es de alcance mexicano, pero es un escenario sintético. En consecuencia, `E_total` no debe presentarse como la huella real de operaciones mexicanas, sino como una **estimación** con incertidumbre por traslado geográfico. Backend y Frontend deben acompañar cada cifra con su `quality` y su metodología (§9.6), sin afirmar representatividad local.
 
 **Sobre la EPA (§9.5).** §9.5 indica DEFRA/DESNZ como fuente base y la EPA de EE. UU. como respaldo cuando falta un material. En este set **no fue necesario** recurrir a la EPA: DEFRA 2026 cubre todos los materiales plásticos, film, vidrio y papel/cartón del alcance; el aluminio se toma de European Aluminium. Los materiales sin factor trazable (fibras naturales: algodón, yute, bambú; y **acero inoxidable**) se declaran **faltantes** en `missing-data.md` en lugar de estimarse con una fuente no verificada.
 
@@ -83,7 +141,7 @@ La API pública consultada de DEFRA 2026 no expone esta tabla; los valores se tr
 | --- | --- | --- |
 | Materiales DEFRA 2026 | GHG Conversion Factors 2026 ("Material use"), publicada el 11 de junio de 2026 | https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting |
 | Transporte DEFRA 2026 | GHG Conversion Factors 2026 ("Freighting goods") | https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026 |
-| Aluminio | European Aluminium, Environmental Profile Report 2024 (V2.0) | https://european-aluminium.eu/ |
+| Aluminio | European Aluminium, Environmental Profile Report 2024 V2.0 | https://european-aluminium.eu/wp-content/uploads/2025/07/Environmental-Profile-Report_2024-V20.pdf |
 
 La trazabilidad ampliada por factor (indicador de origen, variante, unidad original, valor original, conversión y región) está en [factor-sources.md](factor-sources.md).
 
