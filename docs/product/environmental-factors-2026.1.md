@@ -22,7 +22,7 @@ Este set fija **México (`MX`)**, moneda **`MXN`**, como país y moneda del úni
 
 ## 2. Correspondencia con el esquema (`V1__baseline_schema.sql`, §15.2 y §15.3)
 
-Todas las tablas destino exigen `id uuid PRIMARY KEY`. El paquete entrega un `id` **determinista y versionado** para cada registro, de modo que la carga sea reproducible e idempotente sin depender de generación aleatoria en tiempo de ejecución.
+Todas las tablas destino exigen `id uuid PRIMARY KEY`. Los UUID deterministas del paquete son los IDs canónicos para instalaciones nuevas. En bases existentes, cada UPSERT conserva el ID encontrado por clave natural; las relaciones dependientes (por ejemplo `category_baselines.category_id`) se resuelven contra la clave natural efectiva. Así, el ID lógico del paquete puede diferir del ID efectivo de PostgreSQL sin perder integridad referencial.
 
 | Artefacto `test-data/` | Tabla destino | Campos |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Los códigos de transporte (`ROAD`, `SEA`, `AIR`, `RAIL`) coinciden con los valo
 
 ### 2.1 Estrategia de identificadores
 
-- Cada `id` es un UUID **fijo y determinista** definido en el paquete (no se genera al cargar). El prefijo `0192f3a1-` es un **bloque centinela de demo** (el mismo que usan los ejemplos de `ARCHITECTURE.md`) y el bloque identificador agrupa por tabla:
+- Cada `id` es un UUID **fijo y determinista** definido en el paquete (no se genera al cargar). El prefijo `01a27c26-1400-` fija el timestamp Unix en milisegundos de 2026-12-16T00:00:00Z conforme a UUIDv7 y el bloque identificador agrupa por tabla:
 
 | Tabla | Bloque identificador | Rango |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ Los códigos de transporte (`ROAD`, `SEA`, `AIR`, `RAIL`) coinciden con los valo
 
 - Los `category_id` de `category_baselines` referencian los `id` de `categories`; los `code` de `emission_factors` referencian los `code` de `materials`.
 - Un `id` publicado no se reutiliza ni se reasigna entre versiones del set.
-- **Contrato del timestamp v7.** Los `id` se emiten con la forma de UUID v7, pero el bloque temporal de 48 bits (`0192f3a1-…`) es un **prefijo fijo de demo**, **no** la fecha de `published_at`. No debe leerse como marca de generación: la identidad es determinista a propósito (el mismo `id` en JSON, CSV y SQL) y la fecha autoritativa del set es `emission_factor_sets.published_at` (`2026-12-16T00:00:00Z`). Por eso no se regeneran estos `id` entre versiones.
+- **Contrato UUIDv7.** El bloque temporal de 48 bits (`01a27c261400`) representa 2026-12-16T00:00:00Z, instante de publicación del set. El resto de bits UUIDv7 se fija determinísticamente en el snapshot para que los mismos IDs aparezcan en JSON, CSV y SQL.
 
 ### 2.2 Orden de carga e idempotencia
 
@@ -169,7 +169,7 @@ Se usa la regla **"producto de referencia por categoría"**: la huella `E_total`
 | `cuidado-personal` | 0.326 |
 | `cocina-sostenible` | 0.841 |
 
-*Nota de representatividad (H-04).* La línea base de `textiles-hogar` se calcula con un producto de referencia de `PET_RECYCLED`; **no** representa a todos los textiles del hogar (faltan algodón, yute y bambú, ver `missing-data.md`). Backend y Frontend deben conservar esta limitación al clasificar productos y no presentar la línea base como promedio de la categoría.
+*Nota de representatividad (H-04).* La línea base de `textiles-hogar` usa `PET_RECYCLED` como **proxy de material** para un producto textil sintético: el factor DEFRA corresponde a PET, no a fibra textil, y no cuantifica procesos específicos de transformación textil. **No** representa a todos los textiles del hogar (faltan algodón, yute y bambú, ver `missing-data.md`). Backend y Frontend deben conservar esta limitación al clasificar productos y no presentar la línea base como promedio de la categoría.
 
 ### 9.1 Ficha de los productos de referencia
 

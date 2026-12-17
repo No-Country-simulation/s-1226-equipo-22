@@ -29,6 +29,7 @@ import json
 import re
 import sys
 import unicodedata
+import uuid
 from decimal import Decimal
 from pathlib import Path
 
@@ -271,6 +272,31 @@ def validate_sql(data: dict) -> None:
 # --- Integridad interna del JSON ------------------------------------------------
 
 def validate_integrity(data: dict) -> None:
+    # UUID del paquete: UUIDv7 válido con timestamp de publicación del set.
+    expected_timestamp_ms = 0x01A27C261400
+
+    def check_package_ids(records: list[dict], label: str) -> None:
+        for record in records:
+            identifier = record.get("id")
+            try:
+                parsed = uuid.UUID(identifier)
+            except (ValueError, AttributeError, TypeError):
+                check(False, f"{label}: UUID inválido {identifier!r}")
+                continue
+            check(
+                parsed.version == 7
+                and parsed.variant == uuid.RFC_4122
+                and parsed.int >> 80 == expected_timestamp_ms,
+                f"{label}: se esperaba UUIDv7 con timestamp 2026-12-16T00:00:00Z: {identifier}",
+            )
+
+    check_package_ids([data["factor_set"]], "factor_set.id")
+    for collection in (
+        "impact_config", "materials", "emission_factors", "categories",
+        "category_baselines", "country_distances",
+    ):
+        check_package_ids(data[collection], f"{collection}.id")
+
     # Unicidad de IDs y claves naturales en el JSON canonico.
     check_unique("JSON materials: id", [m["id"] for m in data["materials"]])
     check_unique("JSON materials: code", [m["code"] for m in data["materials"]])

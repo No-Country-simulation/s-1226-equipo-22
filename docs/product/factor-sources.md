@@ -94,3 +94,14 @@ célula-a-célula, pero no es un dato faltante para la aceptación ni bloquea es
 3. Unidad declarada y transformación anotada.
 4. **Indicador exacto, variante, unidad original, valor original y región** documentados en esta tabla.
 5. Publicación consultada identificable; registrar coordenadas de celda cuando la fuente las haga estables y fácilmente localizables.
+
+
+## Atribución y licencia
+
+Contains public sector information licensed under the Open Government Licence v3.0.
+
+Source: UK Government GHG Conversion Factors 2026, Department for Energy Security and Net Zero (DESNZ). © Crown copyright 2026.
+
+Adapted values: converted from the original published units as documented in this repository.
+
+Licence: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/

@@ -25,63 +25,63 @@ UPDATE emission_factor_sets
  WHERE status = 'ACTIVE' AND version <> '2026.1';
 
 INSERT INTO emission_factor_sets (id, version, status, published_at) VALUES
-  ('0192f3a1-0000-7000-8000-000000000001', '2026.1', 'ACTIVE', '2026-12-16T00:00:00Z'::timestamptz)
+  ('01a27c26-1400-7000-8000-000000000001', '2026.1', 'ACTIVE', '2026-12-16T00:00:00Z'::timestamptz)
 ON CONFLICT (version) DO UPDATE
   SET status = EXCLUDED.status, published_at = EXCLUDED.published_at;
 
 -- 2) Categorias (clave natural: slug)
 INSERT INTO categories (id, slug, name, parent_id) VALUES
-  ('0192f3a1-8888-7000-8000-000000000001', 'botellas-termos', 'Botellas y termos', NULL),
-  ('0192f3a1-8888-7000-8000-000000000002', 'bolsas-reutilizables', 'Bolsas reutilizables', NULL),
-  ('0192f3a1-8888-7000-8000-000000000003', 'textiles-hogar', 'Textiles para el hogar', NULL),
-  ('0192f3a1-8888-7000-8000-000000000004', 'cuidado-personal', 'Cuidado personal', NULL),
-  ('0192f3a1-8888-7000-8000-000000000005', 'cocina-sostenible', 'Cocina sostenible', NULL)
+  ('01a27c26-1400-7888-8000-000000000001', 'botellas-termos', 'Botellas y termos', NULL),
+  ('01a27c26-1400-7888-8000-000000000002', 'bolsas-reutilizables', 'Bolsas reutilizables', NULL),
+  ('01a27c26-1400-7888-8000-000000000003', 'textiles-hogar', 'Textiles para el hogar', NULL),
+  ('01a27c26-1400-7888-8000-000000000004', 'cuidado-personal', 'Cuidado personal', NULL),
+  ('01a27c26-1400-7888-8000-000000000005', 'cocina-sostenible', 'Cocina sostenible', NULL)
 ON CONFLICT (slug) DO UPDATE
   SET name = EXCLUDED.name, parent_id = EXCLUDED.parent_id;
 
 -- 3) Materiales (clave natural: code). El aluminio (0017, 0018) se retiro del set.
 INSERT INTO materials (id, code, name_es, kind) VALUES
-  ('0192f3a1-1111-7000-8000-000000000001', 'HDPE_VIRGIN', 'Polietileno de alta densidad (virgen)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000002', 'HDPE_RECYCLED', 'Polietileno de alta densidad (reciclado)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000003', 'PET_VIRGIN', 'Polietileno tereftalato (virgen)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000004', 'PET_RECYCLED', 'Polietileno tereftalato (reciclado)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000005', 'PP_VIRGIN', 'Polipropileno (virgen)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000006', 'PP_RECYCLED', 'Polipropileno (reciclado)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000007', 'PLASTIC_MIX_VIRGIN', 'Mezcla de plasticos (virgen)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000008', 'PLASTIC_MIX_RECYCLED', 'Mezcla de plasticos (reciclado)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000009', 'FILM_MIX_VIRGIN', 'Film plastico promedio (virgen)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000010', 'FILM_MIX_RECYCLED', 'Film plastico promedio (reciclado)', 'PLASTIC'),
-  ('0192f3a1-1111-7000-8000-000000000011', 'GLASS_CONTAINER_VIRGIN', 'Vidrio para envases (virgen)', 'GLASS'),
-  ('0192f3a1-1111-7000-8000-000000000012', 'GLASS_CONTAINER_RECYCLED', 'Vidrio para envases (reciclado)', 'GLASS'),
-  ('0192f3a1-1111-7000-8000-000000000013', 'PAPER_MIXED_VIRGIN', 'Papel y carton mixto (virgen)', 'PAPER'),
-  ('0192f3a1-1111-7000-8000-000000000014', 'PAPER_MIXED_RECYCLED', 'Papel y carton mixto (reciclado)', 'PAPER'),
-  ('0192f3a1-1111-7000-8000-000000000015', 'CARDBOARD_VIRGIN', 'Carton para embalaje (virgen)', 'PAPER'),
-  ('0192f3a1-1111-7000-8000-000000000016', 'CARDBOARD_RECYCLED', 'Carton para embalaje (reciclado)', 'PAPER')
+  ('01a27c26-1400-7111-8000-000000000001', 'HDPE_VIRGIN', 'Polietileno de alta densidad (virgen)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000002', 'HDPE_RECYCLED', 'Polietileno de alta densidad (reciclado)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000003', 'PET_VIRGIN', 'Polietileno tereftalato (virgen)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000004', 'PET_RECYCLED', 'Polietileno tereftalato (reciclado)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000005', 'PP_VIRGIN', 'Polipropileno (virgen)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000006', 'PP_RECYCLED', 'Polipropileno (reciclado)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000007', 'PLASTIC_MIX_VIRGIN', 'Mezcla de plasticos (virgen)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000008', 'PLASTIC_MIX_RECYCLED', 'Mezcla de plasticos (reciclado)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000009', 'FILM_MIX_VIRGIN', 'Film plastico promedio (virgen)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000010', 'FILM_MIX_RECYCLED', 'Film plastico promedio (reciclado)', 'PLASTIC'),
+  ('01a27c26-1400-7111-8000-000000000011', 'GLASS_CONTAINER_VIRGIN', 'Vidrio para envases (virgen)', 'GLASS'),
+  ('01a27c26-1400-7111-8000-000000000012', 'GLASS_CONTAINER_RECYCLED', 'Vidrio para envases (reciclado)', 'GLASS'),
+  ('01a27c26-1400-7111-8000-000000000013', 'PAPER_MIXED_VIRGIN', 'Papel y carton mixto (virgen)', 'PAPER'),
+  ('01a27c26-1400-7111-8000-000000000014', 'PAPER_MIXED_RECYCLED', 'Papel y carton mixto (reciclado)', 'PAPER'),
+  ('01a27c26-1400-7111-8000-000000000015', 'CARDBOARD_VIRGIN', 'Carton para embalaje (virgen)', 'PAPER'),
+  ('01a27c26-1400-7111-8000-000000000016', 'CARDBOARD_RECYCLED', 'Carton para embalaje (reciclado)', 'PAPER')
 ON CONFLICT (code) DO UPDATE
   SET name_es = EXCLUDED.name_es, kind = EXCLUDED.kind;
 
 -- 4) Factores de emision (clave natural: set_version, code, kind)
 INSERT INTO emission_factors (id, set_version, code, kind, unit, value, source_name, source_year, notes) VALUES
-  ('0192f3a1-2222-7000-8000-000000000001','2026.1','HDPE_VIRGIN','MATERIAL','kg CO2e/kg',3.092893,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000002','2026.1','HDPE_RECYCLED','MATERIAL','kg CO2e/kg',1.768472,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000003','2026.1','PET_VIRGIN','MATERIAL','kg CO2e/kg',3.861583,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000004','2026.1','PET_RECYCLED','MATERIAL','kg CO2e/kg',2.211583,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000005','2026.1','PP_VIRGIN','MATERIAL','kg CO2e/kg',2.575253,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000006','2026.1','PP_RECYCLED','MATERIAL','kg CO2e/kg',1.310253,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000007','2026.1','PLASTIC_MIX_VIRGIN','MATERIAL','kg CO2e/kg',3.170507,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Plastics average, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000008','2026.1','PLASTIC_MIX_RECYCLED','MATERIAL','kg CO2e/kg',1.573067,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Plastics average, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000009','2026.1','FILM_MIX_VIRGIN','MATERIAL','kg CO2e/kg',2.914946,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Film average, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000010','2026.1','FILM_MIX_RECYCLED','MATERIAL','kg CO2e/kg',1.101247,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Film average, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000011','2026.1','GLASS_CONTAINER_VIRGIN','MATERIAL','kg CO2e/kg',1.402767,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Glass (container, Other), Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000012','2026.1','GLASS_CONTAINER_RECYCLED','MATERIAL','kg CO2e/kg',0.823190,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Glass (container), Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000013','2026.1','PAPER_MIXED_VIRGIN','MATERIAL','kg CO2e/kg',1.287017,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Paper and board mixed, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000014','2026.1','PAPER_MIXED_RECYCLED','MATERIAL','kg CO2e/kg',1.067288,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Paper and board mixed, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000015','2026.1','CARDBOARD_VIRGIN','MATERIAL','kg CO2e/kg',1.198239,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Board, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000016','2026.1','CARDBOARD_RECYCLED','MATERIAL','kg CO2e/kg',1.096628,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Board, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000019','2026.1','ROAD','TRANSPORT','kg CO2e/t-km',0.097490,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, road HGV average laden. WTW = TTW + WTT. Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000020','2026.1','RAIL','TRANSPORT','kg CO2e/t-km',0.032740,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, rail freight UK. WTW = TTW + WTT. Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000021','2026.1','SEA','TRANSPORT','kg CO2e/t-km',0.019770,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, container ship average. WTW = TTW + WTT. Licencia OGL v3.0.'),
-  ('0192f3a1-2222-7000-8000-000000000022','2026.1','AIR','TRANSPORT','kg CO2e/t-km',0.666460,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, air freight international (non-UK), without radiative forcing. WTW = TTW + WTT. Licencia OGL v3.0.')
+  ('01a27c26-1400-7222-8000-000000000001','2026.1','HDPE_VIRGIN','MATERIAL','kg CO2e/kg',3.092893,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000002','2026.1','HDPE_RECYCLED','MATERIAL','kg CO2e/kg',1.768472,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000003','2026.1','PET_VIRGIN','MATERIAL','kg CO2e/kg',3.861583,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000004','2026.1','PET_RECYCLED','MATERIAL','kg CO2e/kg',2.211583,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000005','2026.1','PP_VIRGIN','MATERIAL','kg CO2e/kg',2.575253,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000006','2026.1','PP_RECYCLED','MATERIAL','kg CO2e/kg',1.310253,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Material use, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000007','2026.1','PLASTIC_MIX_VIRGIN','MATERIAL','kg CO2e/kg',3.170507,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Plastics average, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000008','2026.1','PLASTIC_MIX_RECYCLED','MATERIAL','kg CO2e/kg',1.573067,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Plastics average, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000009','2026.1','FILM_MIX_VIRGIN','MATERIAL','kg CO2e/kg',2.914946,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Film average, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000010','2026.1','FILM_MIX_RECYCLED','MATERIAL','kg CO2e/kg',1.101247,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Film average, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000011','2026.1','GLASS_CONTAINER_VIRGIN','MATERIAL','kg CO2e/kg',1.402767,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Glass (container, Other), Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000012','2026.1','GLASS_CONTAINER_RECYCLED','MATERIAL','kg CO2e/kg',0.823190,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Glass (container), Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000013','2026.1','PAPER_MIXED_VIRGIN','MATERIAL','kg CO2e/kg',1.287017,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Paper and board mixed, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000014','2026.1','PAPER_MIXED_RECYCLED','MATERIAL','kg CO2e/kg',1.067288,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Paper and board mixed, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000015','2026.1','CARDBOARD_VIRGIN','MATERIAL','kg CO2e/kg',1.198239,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Board, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000016','2026.1','CARDBOARD_RECYCLED','MATERIAL','kg CO2e/kg',1.096628,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Board, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000019','2026.1','ROAD','TRANSPORT','kg CO2e/t-km',0.097490,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, road HGV average laden. WTW = TTW + WTT. Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000020','2026.1','RAIL','TRANSPORT','kg CO2e/t-km',0.032740,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, rail freight UK. WTW = TTW + WTT. Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000021','2026.1','SEA','TRANSPORT','kg CO2e/t-km',0.019770,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, container ship average. WTW = TTW + WTT. Licencia OGL v3.0.'),
+  ('01a27c26-1400-7222-8000-000000000022','2026.1','AIR','TRANSPORT','kg CO2e/t-km',0.666460,'DEFRA/DESNZ GHG Conversion Factors 2026',2026,'Freighting goods, air freight international (non-UK), without radiative forcing. WTW = TTW + WTT. Licencia OGL v3.0.')
 ON CONFLICT (set_version, code, kind) DO UPDATE
   SET unit = EXCLUDED.unit, value = EXCLUDED.value,
       source_name = EXCLUDED.source_name, source_year = EXCLUDED.source_year, notes = EXCLUDED.notes;
@@ -89,14 +89,14 @@ ON CONFLICT (set_version, code, kind) DO UPDATE
 -- 5) Distancias (clave natural: origin_country, destination_country, mode).
 --    MX -> MX ROAD 1000.00 es un ESCENARIO SINTETICO de demo, no una ruta real (ver missing-data.md).
 INSERT INTO country_distances (id, origin_country, destination_country, mode, distance_km) VALUES
-  ('0192f3a1-3333-7000-8000-000000000001','MX','MX','ROAD',1000.00)
+  ('01a27c26-1400-7333-8000-000000000001','MX','MX','ROAD',1000.00)
 ON CONFLICT (origin_country, destination_country, mode) DO UPDATE
   SET distance_km = EXCLUDED.distance_km;
 
 -- 6) Configuracion de impacto (clave natural: key)
 INSERT INTO impact_config (id, key, value) VALUES
-  ('0192f3a1-4444-7000-8000-000000000001','LOW_MAX_RATIO','0.75'),
-  ('0192f3a1-4444-7000-8000-000000000002','MEDIUM_MAX_RATIO','1.25')
+  ('01a27c26-1400-7444-8000-000000000001','LOW_MAX_RATIO','0.75'),
+  ('01a27c26-1400-7444-8000-000000000002','MEDIUM_MAX_RATIO','1.25')
 ON CONFLICT (key) DO UPDATE
   SET value = EXCLUDED.value;
 
@@ -107,11 +107,11 @@ ON CONFLICT (key) DO UPDATE
 INSERT INTO category_baselines (id, category_id, factor_set_version, kg_co2e_per_unit, source_name, source_year)
 SELECT v.baseline_id, c.id, '2026.1', v.kg_co2e_per_unit, 'Producto de referencia EcoShop (cálculo propio)', 2026
 FROM (VALUES
-  ('0192f3a1-5555-7000-8000-000000000001'::uuid, 'botellas-termos',      0.513::numeric),
-  ('0192f3a1-5555-7000-8000-000000000002'::uuid, 'bolsas-reutilizables', 0.113::numeric),
-  ('0192f3a1-5555-7000-8000-000000000003'::uuid, 'textiles-hogar',       2.143::numeric),
-  ('0192f3a1-5555-7000-8000-000000000004'::uuid, 'cuidado-personal',     0.326::numeric),
-  ('0192f3a1-5555-7000-8000-000000000005'::uuid, 'cocina-sostenible',    0.841::numeric)
+  ('01a27c26-1400-7555-8000-000000000001'::uuid, 'botellas-termos',      0.513::numeric),
+  ('01a27c26-1400-7555-8000-000000000002'::uuid, 'bolsas-reutilizables', 0.113::numeric),
+  ('01a27c26-1400-7555-8000-000000000003'::uuid, 'textiles-hogar',       2.143::numeric),
+  ('01a27c26-1400-7555-8000-000000000004'::uuid, 'cuidado-personal',     0.326::numeric),
+  ('01a27c26-1400-7555-8000-000000000005'::uuid, 'cocina-sostenible',    0.841::numeric)
 ) AS v (baseline_id, slug, kg_co2e_per_unit)
 JOIN categories c ON c.slug = v.slug
 ON CONFLICT (category_id, factor_set_version) DO UPDATE

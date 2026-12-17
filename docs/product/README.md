@@ -14,6 +14,7 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 | [calculation-examples.md](calculation-examples.md) | Ejemplos numéricos alineados a `ARCHITECTURE.md` §9.2 y a las líneas base. |
 | [missing-data.md](missing-data.md) | Datos faltantes identificados sin inventar cifras. |
 | [factor-sources.md](factor-sources.md) | Trazabilidad ampliada por factor (indicador, variante, unidad y valor originales, conversión, región). |
+| [postgres-validation-2026.1.md](postgres-validation-2026.1.md) | Salidas y códigos de terminación de las cargas repetidas, preexistentes y negativas en PostgreSQL 16. |
 
 | Archivo en `test-data/` | Contenido |
 | --- | --- |
@@ -24,7 +25,7 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 | `test-data/country-distances.csv` | Distancias (`country_distances`). |
 | `test-data/category-baselines-2026.1.csv` | Líneas base por categoría. |
 | `test-data/load-and-verify-2026.1.sql` | Procedimiento reproducible de carga (upsert) y verificación de consistencia interna contra PostgreSQL (conteos, FKs y valores esperados). |
-| `test-data/validate-2026.1.py` | Validador canónico de correspondencia: lee el JSON y compara JSON ↔ CSV ↔ SQL (id, code, kind, unit, value). Termina con exit code ≠ 0 ante cualquier discrepancia. |
+| `test-data/validate-2026.1.py` | Validador canónico de correspondencia: lee el JSON, verifica UUIDv7 y compara JSON ↔ CSV ↔ SQL (IDs, códigos, unidades, valores, fuentes y notas). Termina con exit code ≠ 0 ante cualquier discrepancia. |
 
 ## Reglas
 
