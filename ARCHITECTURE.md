@@ -1,6 +1,6 @@
 # EcoShop — Arquitectura Base y Contratos de Integración
 
-**Versión 1.4** · 14 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
+**Versión 1.6** · 16 de diciembre de 2026 · Documento técnico · Repositorio `No-Country-simulation/s-1226-equipo-22`
 
 > **Alcance.** Esta versión describe la entrega de demo de cuatro semanas. Las decisiones de producto y los cambios de alcance se registran en los issues del backlog; no se dejan como decisiones pendientes en este documento. Los contratos OpenAPI se mantienen junto a la implementación y se actualizan con los issues que los cambian. Esta arquitectura define un prototipo funcional de hackathon, no una autorización para operar una tienda comercial.
 
@@ -8,7 +8,7 @@
 
 EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada producto muestra su impacto ambiental estimado (huella de carbono, materiales, origen y transporte), con transparencia sobre cómo se calculó. EcoShop cobra y mantiene el catálogo de demo; un agente de IA en español responde preguntas frecuentes, explica la huella y sugiere alternativas de menor impacto.
 
-**País de demo:** se habilita un solo país, elegido por la disponibilidad de credenciales de prueba y datos reproducibles. Esta entrega no define reglas fiscales, legales ni validaciones locales específicas; las direcciones usan un formato común y el dato ambiental se muestra con fuente y calidad.
+**País de demo:** se habilita un solo país: **México (`MX`)**, con moneda **`MXN`** (decisión de Producto; set ambiental `2026.1`). Esta entrega no define reglas fiscales, legales ni validaciones locales específicas; las direcciones usan un formato común y el dato ambiental se muestra con fuente y calidad. La verificación operativa de credenciales de prueba, precios y tarifas de envío se registra en #30.
 
 ### 0.1 Convenciones
 
@@ -47,7 +47,7 @@ Este perfil define el trabajo ejecutable desde el lunes 14 de diciembre de 2026 
 
 **Incluido en la demo:**
 
-- Un solo país habilitado, el que tenga credenciales de prueba, precios, tarifa de envío y datos ambientales preparados. La demo no implementa requisitos locales específicos.
+- Un solo país habilitado para la demo: **México (`MX`)**, moneda **`MXN`**, seleccionado por disponibilidad de credenciales de prueba, precios, tarifa de envío y datos ambientales preparados (set `2026.1`). La verificación operativa de credenciales y precios se registra en #30. La demo no implementa requisitos locales específicos.
 - Un catálogo pequeño de productos y una marca cargados como datos de demo; no se requiere completar las pantallas de administración para poblarlos.
 - Catálogo, fichas, alternativas de menor huella y precios/stock en vivo; el impacto usa factores con fuente y unidad documentadas.
 - Inicio de sesión CUSTOMER, cotización previa, checkout idempotente, reserva de stock y confirmación del pago consultada a Mercado Pago mediante webhook o sincronización bajo demanda.
@@ -55,7 +55,7 @@ Este perfil define el trabajo ejecutable desde el lunes 14 de diciembre de 2026 
 - Contenido informativo y FAQ suficientes para el recorrido de demo; acceso al canal externo de contacto cuando corresponda.
 - Prueba de extremo a extremo con credenciales de prueba y datos sintéticos. Nunca se marca un pedido como pagado por el retorno del navegador.
 
-**Fuera de esta entrega:** revisión de certificaciones (#14); soporte persistido y correo (#21); paneles de marca y operación (#25 y #26); segundo país y preparación de datos correspondiente (#5 y #30); reembolsos administrativos y reconciliación programada (#19); y eco-wallet o comparación independiente (#9 y #22). La reconstrucción de contenido se hace manualmente según #29. La protección de pago tardío sin stock descrita en §10.4 sí forma parte de la demo. El backlog conserva el resto del alcance sin convertirlo en decisiones abiertas de esta arquitectura. Los datos de demo no usan certificaciones ni comparaciones ambientales sin fuente verificable.
+**Fuera de esta entrega:** revisión de certificaciones (#14); soporte persistido y correo (#21); paneles de marca y operación (#25 y #26); ampliación a un segundo país y preparación de sus datos ambientales adicionales (#5 y #30; el paquete inicial de factores para México forma parte de esta demo); reembolsos administrativos y reconciliación programada (#19); y eco-wallet o comparación independiente (#9 y #22). La reconstrucción de contenido se hace manualmente según #29. La protección de pago tardío sin stock descrita en §10.4 sí forma parte de la demo. El backlog conserva el resto del alcance sin convertirlo en decisiones abiertas de esta arquitectura. Los datos de demo no usan certificaciones ni comparaciones ambientales sin fuente verificable.
 
 ---
 
@@ -208,7 +208,7 @@ Las tablas describen los contratos del sistema. La demo implementa las rutas nec
 
 ### 3.5 Ejemplos
 
-Los códigos de país, moneda, direcciones e importes de los ejemplos son ilustrativos; se sustituyen por la configuración del único país seleccionado para la demo. No definen requisitos locales.
+Los ejemplos usan el único país de la demo (**México, `MX`**) y la moneda **`MXN`** (§0.3). Las direcciones e importes son ilustrativos y no definen requisitos locales.
 
 **`POST /api/v1/checkout`**
 
@@ -216,7 +216,7 @@ Cabeceras: `Authorization: Bearer <jwt>`, `Idempotency-Key: 0192f3a0-7c11-7d2e-9
 
 ```json
 {
-  "country": "DEMO_COUNTRY",
+  "country": "MX",
   "items": [
     { "sku_id": "0192f3a1-1111-7000-8000-000000000001", "quantity": 2 }
   ],
@@ -226,7 +226,7 @@ Cabeceras: `Authorization: Bearer <jwt>`, `Idempotency-Key: 0192f3a0-7c11-7d2e-9
     { "sku_id": "0192f3a1-1111-7000-8000-000000000001", "quantity": 2, "unit_price": "349.00", "line_total": "698.00" }
   ],
   "expected_shipping": "80.00",
-  "expected_total": { "amount": "778.00", "currency": "DEMO_CURRENCY" }
+  "expected_total": { "amount": "778.00", "currency": "MXN" }
 }
 ```
 
@@ -299,8 +299,8 @@ El Backend traduce la petición del Frontend a este DTO. Los precios del cliente
 ```json
 {
   "user_id": "0192f3a1-5555-7000-8000-000000000005",
-  "country": "DEMO_COUNTRY",
-  "currency": "DEMO_CURRENCY",
+  "country": "MX",
+  "currency": "MXN",
   "idempotency_key": "0192f3a0-7c11-7d2e-9a4b-3f6c1d2e8a10",
   "shipping_address_id": "0192f3a1-2222-7000-8000-000000000002",
   "lines": [
@@ -310,9 +310,9 @@ El Backend traduce la petición del Frontend a este DTO. Los precios del cliente
       "brand_id": "0192f3a1-7777-7000-8000-000000000007",
       "quantity": 2,
       "unit_price": "349.00",
-      "footprint_kg_co2e_unit": "1.84",
+      "footprint_kg_co2e_unit": "0.29",
       "impact_level": "LOW_IMPACT",
-      "category_baseline_kg_co2e": "3.10"
+      "category_baseline_kg_co2e": "0.51"
     }
   ],
   "expected_items": [
@@ -337,7 +337,7 @@ El Backend traduce la petición del Frontend a este DTO. Los precios del cliente
 {
   "session_token": null,
   "turnstile_token": "0.abcdef...",
-  "country": "DEMO_COUNTRY",
+  "country": "MX",
   "message": "¿Cómo calculan la huella de carbono de un producto?",
   "history": [
     { "role": "user", "text": "Hola" },
@@ -371,7 +371,7 @@ El agente de IA es una capacidad central de la v1 y tiene un squad y servicio pr
 {
   "request_id": "0192f3a2-0001-7000-8000-000000000010",
   "locale": "es",
-  "country": "DEMO_COUNTRY",
+  "country": "MX",
   "message": "¿Cómo calculan la huella de carbono de un producto?",
   "history": [
     { "role": "user", "text": "Hola" },
@@ -388,13 +388,13 @@ El agente de IA es una capacidad central de la v1 y tiene un squad y servicio pr
     {
       "id": "prd_ab12",
       "type": "PRODUCT_IMPACT",
-      "title": "Botella de acero reciclado 750 ml",
-      "text": "Huella estimada de 1.84 kg CO2e por unidad en el país de demo.",
+      "title": "Botella reutilizable de polipropileno 750 ml",
+      "text": "Huella estimada de 0.29 kg CO2e por unidad en México.",
       "data": {
-        "footprint_kg_co2e": "1.84",
+        "footprint_kg_co2e": "0.29",
         "quality": "ESTIMATED",
         "level": "LOW_IMPACT",
-        "category_baseline_kg_co2e": "3.10"
+        "category_baseline_kg_co2e": "0.51"
       }
     }
   ]
@@ -458,9 +458,9 @@ El Backend traduce estos resultados según la sección 18.1.
 ```json
 {
   "id": "0192f3a1-6666-7000-8000-000000000006",
-  "slug": "botella-acero-reciclado-750",
-  "name": "Botella de acero reciclado 750 ml",
-  "description": "Botella térmica fabricada con acero inoxidable reciclado.",
+  "slug": "botella-pp-reutilizable-750",
+  "name": "Botella reutilizable de polipropileno 750 ml",
+  "description": "Botella reutilizable fabricada con polipropileno reciclado y virgen.",
   "status": "ACTIVE",
   "brand": {
     "id": "0192f3a1-7777-7000-8000-000000000007",
@@ -468,13 +468,13 @@ El Backend traduce estos resultados según la sección 18.1.
     "name": "Agua Viva",
     "logo_path": "/brands/0192f3a1-7777-7000-8000-000000000007/logo.png"
   },
-  "category": { "id": "0192f3a1-8888-7000-8000-000000000008", "slug": "botellas", "name": "Botellas" },
+  "category": { "id": "0192f3a1-8888-7000-8000-000000000001", "slug": "botellas-termos", "name": "Botellas y termos" },
   "images": [
     {
       "file_path": "/products/0192f3a1-6666-7000-8000-000000000006/1.jpg",
       "width": 1200,
       "height": 1200,
-      "alt": "Botella azul de acero sobre fondo blanco"
+      "alt": "Botella azul de polipropileno sobre fondo blanco"
     }
   ],
   "skus": [
@@ -482,23 +482,27 @@ El Backend traduce estos resultados según la sección 18.1.
       "id": "0192f3a1-1111-7000-8000-000000000001",
       "sku_code": "BOT-750-AZ",
       "attributes": { "color": "Azul" },
-      "price": { "amount": "349.00", "currency": "DEMO_CURRENCY" },
+      "price": { "amount": "349.00", "currency": "MXN" },
       "in_stock": true,
       "available_quantity": 12
     }
   ],
   "materials": [
-    { "code": "STAINLESS_STEEL_RECYCLED", "name": "Acero inoxidable reciclado", "mass_kg": "0.280" }
+    { "code": "PP_RECYCLED", "name": "Polipropileno (reciclado)", "mass_kg": "0.150", "is_packaging": false },
+    { "code": "PP_VIRGIN", "name": "Polipropileno (virgen)", "mass_kg": "0.020", "is_packaging": false },
+    { "code": "CARDBOARD_VIRGIN", "name": "Cartón para embalaje (virgen)", "mass_kg": "0.020", "is_packaging": true }
   ],
-  "origin_country": "DEMO_COUNTRY",
+  "origin_country": "MX",
+  "transport_mode": "ROAD",
+  "no_packaging": false,
   "impact": {
-    "country": "DEMO_COUNTRY",
-    "footprint_kg_co2e": "1.84",
-    "breakdown": { "materials": "1.20", "packaging": "0.18", "transport": "0.46" },
+    "country": "MX",
+    "footprint_kg_co2e": "0.29",
+    "breakdown": { "materials": "0.25", "packaging": "0.02", "transport": "0.02" },
     "quality": "ESTIMATED",
     "level": "LOW_IMPACT",
-    "category_baseline_kg_co2e": "3.10",
-    "avoided_vs_baseline_kg_co2e": "1.26",
+    "category_baseline_kg_co2e": "0.51",
+    "avoided_vs_baseline_kg_co2e": "0.22",
     "factor_set_version": "2026.1",
     "computed_at": "2026-12-09T12:00:00Z"
   },
@@ -513,6 +517,7 @@ El Backend traduce estos resultados según la sección 18.1.
 **Reglas**
 
 - El Frontend construye la URL de la imagen con `file_path` y el `IMAGEKIT_URL_ENDPOINT` público. El Backend **no** devuelve URLs completas.
+- `materials[]` publica la composición declarada, producto y embalaje, en una sola colección. `is_packaging` distingue el embalaje y tiene la misma semántica que `product_materials.is_packaging`. La entrada de la marca sigue usando `materials[]` y `packaging[]` por separado (§9.1); el Backend los aplana aquí. `impact.breakdown` son cifras de presentación a 2 decimales (`HALF_UP`); el cálculo a 3 decimales de este ejemplo está en `docs/product/calculation-examples.md`.
 - `certifications` solo incluye las `VERIFIED` y no vencidas.
 - Si el producto no tiene línea base de categoría, `category_baseline_kg_co2e` y `avoided_vs_baseline_kg_co2e` son `null` y `level` es `UNRATED`.
 - Todo número de huella se muestra junto a `quality` y a su metodología (sección 9.6).
@@ -524,19 +529,19 @@ El Backend traduce estos resultados según la sección 18.1.
   "id": "0192f3a3-0001-7000-8000-000000000020",
   "order_number": "ECO-000123",
   "status": "PAID",
-  "country": "DEMO_COUNTRY",
-  "currency": "DEMO_CURRENCY",
+  "country": "MX",
+  "currency": "MXN",
   "items": [
     {
       "sku_id": "0192f3a1-1111-7000-8000-000000000001",
       "product_id": "0192f3a1-6666-7000-8000-000000000006",
       "brand_id": "0192f3a1-7777-7000-8000-000000000007",
-      "name": "Botella de acero reciclado 750 ml",
+      "name": "Botella reutilizable de polipropileno 750 ml",
       "sku_attributes": { "color": "Azul" },
       "quantity": 2,
       "unit_price": "349.00",
       "line_total": "698.00",
-      "footprint_kg_co2e_unit": "1.84",
+      "footprint_kg_co2e_unit": "0.29",
       "impact_level": "LOW_IMPACT"
     }
   ],
@@ -559,9 +564,9 @@ El Backend traduce estos resultados según la sección 18.1.
     }
   ],
   "impact_summary": {
-    "footprint_kg_co2e": "3.68",
-    "avoided_vs_baseline_kg_co2e": "2.52",
-    "method_note": "Estimado frente al promedio de la categoría",
+    "footprint_kg_co2e": "0.58",
+    "avoided_vs_baseline_kg_co2e": "0.44",
+    "method_note": "Estimado frente a un producto de referencia de la categoría",
     "factor_set_version": "2026.1"
   },
   "shipping_address": {
@@ -570,7 +575,7 @@ El Backend traduce estos resultados según la sección 18.1.
     "line2": null,
     "city": "Puebla",
     "state_region": "Puebla",
-    "postal_code": "DEMO_CODE",
+    "postal_code": "72000",
     "phone": "2220000000"
   },
   "reservation_expires_at": null,
@@ -585,6 +590,7 @@ El Backend traduce estos resultados según la sección 18.1.
 - `impact_summary` es un **snapshot** tomado al crear el pedido; nunca cambia aunque se actualicen factores o líneas base. Si ninguna línea tiene línea base, `avoided_vs_baseline_kg_co2e` es `null`.
 - `payment.redirect_url` solo existe mientras el pedido está en `PENDING_PAYMENT`. `reservation_expires_at` es `null` si el pedido ya no tiene reserva viva.
 - El Frontend no recibe llaves, tokens ni datos internos de Mercado Pago.
+- `shipping_address` es un ejemplo. `postal_code` `72000` ilustra un código de 5 dígitos junto a la ciudad de Puebla; no es un código postal verificado.
 
 ### 6.3 Chat: contrato público Backend → Frontend
 
@@ -798,14 +804,17 @@ E_total(c)   = E_materiales + E_empaque + E_transporte(c)
 ### 9.5 Factores de emisión y líneas base
 
 - Los factores viven en **conjuntos versionados** (`emission_factor_sets`, p. ej. `2026.1`). Solo uno está activo. Cada factor guarda `source_name`, `source_year` y `notes`.
-- **Fuente base:** datos públicos abiertos de factores de conversión de gases de efecto invernadero (DEFRA/DESNZ del Reino Unido) y, si falta un material, de la EPA de EE. UU. Producto verifica la licencia de uso al cargar el conjunto y deja constancia en el issue de carga; ningún factor se publica sin fuente registrada.
+- **Fuente base:** datos públicos abiertos de factores de conversión de gases de efecto invernadero (DEFRA/DESNZ del Reino Unido). La EPA de EE. UU. es un **fallback planificado para una fase posterior**; no forma parte del set `2026.1`, que se documenta con DEFRA. Producto verifica la licencia de uso al cargar el conjunto y deja constancia en el issue de carga; ningún factor se publica sin fuente registrada.
 - Activar un conjunto nuevo (`POST /admin/emission-factor-sets/{version}/activate`) dispara el **recálculo de todo el catálogo** en una tarea del Backend. Los pedidos existentes **no cambian** (snapshot).
 - Las líneas base por categoría (`category_baselines`) se versionan con el conjunto de factores y guardan su fuente y año.
+- Cada línea base es la `E_total` de un **producto de referencia** de la categoría (calidad `ESTIMATED`), **no** el promedio del mercado. El set `2026.1` define un producto de referencia por categoría (`docs/product/environmental-factors-2026.1.md` §9).
+- Cada producto de referencia se documenta con su **ficha** (descripción, unidad funcional, materiales/masa y condición de comparabilidad) en `docs/product/environmental-factors-2026.1.md` §9.1. La comparación de impacto solo es válida entre productos **funcionalmente comparables** dentro de la categoría.
+- **Política de versionado (demo).** Factores, materiales, categorías y líneas base se versionan con el set. `country_distances` e `impact_config` son **datos globales de la demo** (clave natural única, sin `factor_set_version`): un cambio los sobrescribe. La reproducibilidad garantizada es la del **snapshot** (`product_impact`, `orders.impact_*`, `order_items`), no la del recálculo histórico. Versionar distancias y umbrales por set queda para una fase posterior (#11).
 
 ### 9.6 Reglas anti-greenwashing (obligatorias para el Frontend)
 
 1. Toda cifra de huella muestra su `quality` y un enlace a la metodología. Para `DECLARED`, se identifica con claridad que la cifra fue declarada por la marca; para `ESTIMATED`, se identifica como estimación del MVP.
-2. Se usa la expresión **"estimado frente al promedio de la categoría"** cada vez que se muestre ahorro (`avoided_vs_baseline_kg_co2e`). No se muestra ahorro sin línea base.
+2. Se usa la expresión **"estimado frente a un producto de referencia de la categoría"** cada vez que se muestre ahorro (`avoided_vs_baseline_kg_co2e`). No se muestra ahorro sin línea base, y **no** se describe la línea base como "el promedio de la categoría" (§9.5).
 3. Prohibido el lenguaje de ausencia total de emisiones ("libre de CO2", "cero emisiones"). `NEUTRAL` se describe como "compensado, según certificación verificada".
 4. Los sellos solo se muestran en estado `VERIFIED` y no vencidos.
 5. Un producto `HIGH_IMPACT` se muestra con la misma transparencia; no se oculta.
@@ -1048,7 +1057,7 @@ La demo comunica estado de compra en pantalla y en “Mi cuenta”; no depende d
 
 ### 17.1 Configuración para la demo
 
-La configuración activa un solo país de demo que tenga credenciales de prueba, precios, tarifas de envío y datos ambientales reproducibles. El país y su moneda se leen de configuración; no se implementan reglas legales, fiscales, de idioma ni validaciones postales específicas. La activación y prueba del país elegido se registra en #30.
+La configuración activa un solo país de demo: **México (`MX`)**, moneda **`MXN`** (decisión de Producto, set ambiental `2026.1`). El país y su moneda se leen de configuración; no se implementan reglas legales, fiscales, de idioma ni validaciones postales específicas. La verificación operativa de credenciales de prueba, precios y tarifas se registra en #30.
 
 ### 17.2 Precios, impuestos y envíos
 

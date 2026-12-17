@@ -1,0 +1,81 @@
+{
+  "factor_set": {
+    "id": "01a27c26-1400-7000-8000-000000000001",
+    "version": "2026.1",
+    "status": "ACTIVE",
+    "published_at": "2026-12-16T00:00:00Z",
+    "country": "MX",
+    "notes": "Set inicial para el único país de demo (México, ISO 3166-1 alfa-2 MX). Cálculo con 3 decimales (HALF_UP); presentación con 2. Factores de aluminio retirados por falta de licencia de redistribución verificable; botellas-termos y cuidado-personal recalculadas con materiales verificados."
+  },
+  "impact_config": [
+    { "id": "01a27c26-1400-7444-8000-000000000001", "key": "LOW_MAX_RATIO", "value": "0.75" },
+    { "id": "01a27c26-1400-7444-8000-000000000002", "key": "MEDIUM_MAX_RATIO", "value": "1.25" }
+  ],
+  "sources": [
+    {
+      "name": "DEFRA/DESNZ GHG Conversion Factors 2026",
+      "year": 2026,
+      "license": "Open Government Licence v3.0 (OGL)",
+      "redistributable": true,
+      "url": "https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting",
+      "attribution": "Department for Environment, Food & Rural Affairs (DEFRA) / DESNZ, GHG Conversion Factors 2026."
+    }
+  ],
+  "materials": [
+    { "id": "01a27c26-1400-7111-8000-000000000001", "code": "HDPE_VIRGIN", "name_es": "Polietileno de alta densidad (virgen)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000002", "code": "HDPE_RECYCLED", "name_es": "Polietileno de alta densidad (reciclado)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000003", "code": "PET_VIRGIN", "name_es": "Polietileno tereftalato (virgen)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000004", "code": "PET_RECYCLED", "name_es": "Polietileno tereftalato (reciclado)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000005", "code": "PP_VIRGIN", "name_es": "Polipropileno (virgen)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000006", "code": "PP_RECYCLED", "name_es": "Polipropileno (reciclado)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000007", "code": "PLASTIC_MIX_VIRGIN", "name_es": "Mezcla de plásticos (virgen)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000008", "code": "PLASTIC_MIX_RECYCLED", "name_es": "Mezcla de plásticos (reciclado)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000009", "code": "FILM_MIX_VIRGIN", "name_es": "Film plástico promedio (virgen)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000010", "code": "FILM_MIX_RECYCLED", "name_es": "Film plástico promedio (reciclado)", "kind": "PLASTIC" },
+    { "id": "01a27c26-1400-7111-8000-000000000011", "code": "GLASS_CONTAINER_VIRGIN", "name_es": "Vidrio para envases (virgen)", "kind": "GLASS" },
+    { "id": "01a27c26-1400-7111-8000-000000000012", "code": "GLASS_CONTAINER_RECYCLED", "name_es": "Vidrio para envases (reciclado)", "kind": "GLASS" },
+    { "id": "01a27c26-1400-7111-8000-000000000013", "code": "PAPER_MIXED_VIRGIN", "name_es": "Papel y cartón mixto (virgen)", "kind": "PAPER" },
+    { "id": "01a27c26-1400-7111-8000-000000000014", "code": "PAPER_MIXED_RECYCLED", "name_es": "Papel y cartón mixto (reciclado)", "kind": "PAPER" },
+    { "id": "01a27c26-1400-7111-8000-000000000015", "code": "CARDBOARD_VIRGIN", "name_es": "Cartón para embalaje (virgen)", "kind": "PAPER" },
+    { "id": "01a27c26-1400-7111-8000-000000000016", "code": "CARDBOARD_RECYCLED", "name_es": "Cartón para embalaje (reciclado)", "kind": "PAPER" }
+  ],
+  "emission_factors": [
+    { "id": "01a27c26-1400-7222-8000-000000000001", "set_version": "2026.1", "code": "HDPE_VIRGIN", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 3.092893, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000002", "set_version": "2026.1", "code": "HDPE_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.768472, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Material use, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000003", "set_version": "2026.1", "code": "PET_VIRGIN", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 3.861583, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000004", "set_version": "2026.1", "code": "PET_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 2.211583, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Material use, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000005", "set_version": "2026.1", "code": "PP_VIRGIN", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 2.575253, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Material use, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000006", "set_version": "2026.1", "code": "PP_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.310253, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Material use, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000007", "set_version": "2026.1", "code": "PLASTIC_MIX_VIRGIN", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 3.170507, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Plastics average, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000008", "set_version": "2026.1", "code": "PLASTIC_MIX_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.573067, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Plastics average, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000009", "set_version": "2026.1", "code": "FILM_MIX_VIRGIN", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 2.914946, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Film average, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000010", "set_version": "2026.1", "code": "FILM_MIX_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.101247, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Film average, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000011", "set_version": "2026.1", "code": "GLASS_CONTAINER_VIRGIN", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.402767, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Glass (container, Other), Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000012", "set_version": "2026.1", "code": "GLASS_CONTAINER_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 0.823190, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Glass (container), Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000013", "set_version": "2026.1", "code": "PAPER_MIXED_VIRGIN", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.287017, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Paper and board mixed, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000014", "set_version": "2026.1", "code": "PAPER_MIXED_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.067288, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Paper and board mixed, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000015", "set_version": "2026.1", "code": "CARDBOARD_VIRGIN", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.198239, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Board, Primary. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000016", "set_version": "2026.1", "code": "CARDBOARD_RECYCLED", "kind": "MATERIAL", "unit": "kg CO2e/kg", "value": 1.096628, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Board, Closed-loop. Convertido de kg CO2e/tonne a kg CO2e/kg (dividido entre 1000). Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000019", "set_version": "2026.1", "code": "ROAD", "kind": "TRANSPORT", "unit": "kg CO2e/t-km", "value": 0.097490, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Freighting goods, road HGV average laden. WTW = TTW + WTT. Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000020", "set_version": "2026.1", "code": "RAIL", "kind": "TRANSPORT", "unit": "kg CO2e/t-km", "value": 0.032740, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Freighting goods, rail freight UK. WTW = TTW + WTT. Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000021", "set_version": "2026.1", "code": "SEA", "kind": "TRANSPORT", "unit": "kg CO2e/t-km", "value": 0.019770, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Freighting goods, container ship average. WTW = TTW + WTT. Licencia OGL v3.0." },
+    { "id": "01a27c26-1400-7222-8000-000000000022", "set_version": "2026.1", "code": "AIR", "kind": "TRANSPORT", "unit": "kg CO2e/t-km", "value": 0.666460, "source_name": "DEFRA/DESNZ GHG Conversion Factors 2026", "source_year": 2026, "notes": "Freighting goods, air freight international (non-UK), without radiative forcing. WTW = TTW + WTT. Licencia OGL v3.0." }
+  ],
+  "country_distances": [
+    { "id": "01a27c26-1400-7333-8000-000000000001", "origin_country": "MX", "destination_country": "MX", "mode": "ROAD", "distance_km": 1000.00 }
+  ],
+  "categories": [
+    { "id": "01a27c26-1400-7888-8000-000000000001", "slug": "botellas-termos", "name": "Botellas y termos", "parent_id": null },
+    { "id": "01a27c26-1400-7888-8000-000000000002", "slug": "bolsas-reutilizables", "name": "Bolsas reutilizables", "parent_id": null },
+    { "id": "01a27c26-1400-7888-8000-000000000003", "slug": "textiles-hogar", "name": "Textiles para el hogar", "parent_id": null },
+    { "id": "01a27c26-1400-7888-8000-000000000004", "slug": "cuidado-personal", "name": "Cuidado personal", "parent_id": null },
+    { "id": "01a27c26-1400-7888-8000-000000000005", "slug": "cocina-sostenible", "name": "Cocina sostenible", "parent_id": null }
+  ],
+  "category_baselines": [
+    { "id": "01a27c26-1400-7555-8000-000000000001", "category_id": "01a27c26-1400-7888-8000-000000000001", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.513, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
+    { "id": "01a27c26-1400-7555-8000-000000000002", "category_id": "01a27c26-1400-7888-8000-000000000002", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.113, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
+    { "id": "01a27c26-1400-7555-8000-000000000003", "category_id": "01a27c26-1400-7888-8000-000000000003", "factor_set_version": "2026.1", "kg_co2e_per_unit": 2.143, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
+    { "id": "01a27c26-1400-7555-8000-000000000004", "category_id": "01a27c26-1400-7888-8000-000000000004", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.326, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 },
+    { "id": "01a27c26-1400-7555-8000-000000000005", "category_id": "01a27c26-1400-7888-8000-000000000005", "factor_set_version": "2026.1", "kg_co2e_per_unit": 0.841, "source_name": "Producto de referencia EcoShop (cálculo propio)", "source_year": 2026 }
+  ]
+}
