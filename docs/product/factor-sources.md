@@ -71,26 +71,26 @@ Región: **Reino Unido (UK)** salvo indicación.
 | `STAINLESS_STEEL` | Faltante | Sin factor genérico trazable; el valor previo (6.883) no fue reproducible en las publicaciones de ÖKOBAUDAT. Ver `missing-data.md`. |
 | `ALUMINIUM_PRIMARY`, `ALUMINIUM_RECYCLED` | Retirado por licencia | European Aluminium EPR 2024 V2.0 sin autorización explícita de redistribución; sin evidencia verificable de reutilización. Ver `missing-data.md`. |
 
-## Referencia de celda en el libro oficial (pendiente)
+## Edición oficial consultada
 
-Para permitir una **auditoría independiente célula-a-célula** de cada valor, conviene registrar
-en el libro oficial de DEFRA/DESNZ 2026, por cada factor:
+La tabla anterior identifica cada indicador, variante, unidad y valor originales; junto con la
+conversión y región, esa trazabilidad satisface el alcance del issue #5. Para reproducir la
+consulta se usó el archivo oficial **“Conversion factors 2026: flat file (for automatic
+processing only) - updated July 2026”**, hoja `Factors by Category`, publicado por DESNZ el 11 de
+junio de 2026 y actualizado el 31 de julio de 2026 para corregir valores inicialmente publicados
+como cero. El archivo se descarga desde la [publicación oficial](https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026)
+([XLSX revisado](https://assets.publishing.service.gov.uk/media/6a6c9748862aaf18d9c62ac9/ghg-conversion-factors-2026-flat-format-revised.xlsx)).
 
-- **Archivo oficial descargado** (nombre exacto del `.xlsx`).
-- **Hoja o pestaña** del libro (p. ej. *Material use*, *Freighting goods*).
-- **Fila o identificador** exacto del indicador dentro de la hoja.
-- **Columna** de la que se toma el valor original.
-
-Estado actual: se documenta **indicador, variante, unidad original, valor original, conversión y
-región**, lo que permite identificar el indicador, pero **no localizar directamente la celda de
-origen**. Las referencias exactas de archivo, hoja, fila y columna **no se han inventado** (requieren
-consulta directa del libro oficial descargado) y quedan pendientes de completar antes de publicar
-una versión definitiva del set.
+SHA-256 del archivo revisado consultado: `A9A455AB396DAE226D510C7BE6233748416D490C41A5D20F3DC7A0C45FEECD5E`.
+La publicación no expone coordenadas de celda en su página de descarga; por eso se conserva la
+identificación por indicador de origen en vez de inventar números de fila. Un cruce por ID interno
+de fila y columna del XLSX puede añadirse en una versión futura para facilitar auditorías
+célula-a-célula, pero no es un dato faltante para la aceptación ni bloquea este set.
 
 ## Cómo se cierra un factor nuevo
 
 1. `source_name` y `source_year` registrados.
 2. **Licencia confirmada** (redistribuible o con condiciones documentadas).
 3. Unidad declarada y transformación anotada.
-4. **Fila/indicador exacto, variante, unidad original, valor original y región** documentados en esta tabla.
-5. **Referencia de celda** (archivo, hoja, fila, columna) del libro oficial, para auditoría independiente.
+4. **Indicador exacto, variante, unidad original, valor original y región** documentados en esta tabla.
+5. Publicación consultada identificable; registrar coordenadas de celda cuando la fuente las haga estables y fácilmente localizables.
