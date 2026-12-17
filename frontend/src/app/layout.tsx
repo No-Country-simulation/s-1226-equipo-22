@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AppProviders from "@/providers/AppProviders";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
+import Navbar from "@/components/layout/Navbar/Navbar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <InitColorSchemeScript attribute="class" />
         <AppProviders>
+          <Navbar />
           <main>{children}</main>
         </AppProviders>
       </body>

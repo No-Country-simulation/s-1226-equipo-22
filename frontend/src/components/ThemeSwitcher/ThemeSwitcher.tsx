@@ -13,7 +13,12 @@ export default function ThemeSwitcher() {
   }
 
   return (
-    <FormControl>
+    <FormControl
+      size="small"
+      sx={{
+        minWidth: "120px",
+      }}
+    >
       <InputLabel id="theme-select-label">Apariencia</InputLabel>
       <Select
         id="theme-select"
