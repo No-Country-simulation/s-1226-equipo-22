@@ -1,4 +1,4 @@
-# Producto — datos ambientales (issue #5)
+# Producto — datos ambientales y catálogo demo (issues #5 y #10)
 
 Conjunto versionado **2026.1** de factores ambientales para el único país de demo (**México, ISO 3166-1 alfa-2 `MX`**).
 
@@ -26,6 +26,15 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 | `test-data/category-baselines-2026.1.csv` | Líneas base por categoría. |
 | `test-data/load-and-verify-2026.1.sql` | Procedimiento reproducible de carga (upsert) y verificación de consistencia interna contra PostgreSQL (conteos, FKs y valores esperados). |
 | `test-data/validate-2026.1.py` | Validador canónico de correspondencia: lee el JSON, verifica UUIDv7 y compara JSON ↔ CSV ↔ SQL (IDs, códigos, unidades, valores, fuentes y notas). Termina con exit code ≠ 0 ante cualquier discrepancia. |
+| `test-data/load-demo-catalog.sql` | Carga idempotente de una marca y seis productos sintéticos con materiales, SKUs, precios MXN, stock, envío e imágenes con texto alternativo. Verifica la carga y no escribe `product_impact`. |
+
+## Carga reproducible del demo
+
+En una base inicializada con `backend/src/main/resources/db/migration/V1__baseline_schema.sql`, ejecutar primero `test-data/load-and-verify-2026.1.sql` y después `test-data/load-demo-catalog.sql`. La segunda carga usa las categorías y materiales del set `2026.1` y falla con una excepción explícita si falta alguno de sus prerrequisitos.
+
+El catálogo es sintético y está limitado a `MX`/`MXN`. La botella Agua Viva conserva la ficha canónica de `ARCHITECTURE.md` §6.1. Los otros productos se alinean con materiales y categorías documentados; el producto textil señala el uso de PET reciclado como proxy. Los `file_path` son rutas de demostración, no credenciales ni referencias a documentos privados. Cada imagen incluye texto alternativo. En recargas, la carga conserva el stock existente para no restaurar inventario ya vendido o reservado. El endpoint público debe exponer productos `ACTIVE`; la carga no añade operaciones de edición de marca ni endpoints.
+
+Los registros de `product_materials` son **insumos**. No se precargan cifras en `product_impact`: el cálculo y su publicación corresponden exclusivamente a `ImpactService` del issue #11.
 
 ## Reglas
 
