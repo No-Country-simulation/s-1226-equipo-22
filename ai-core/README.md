@@ -54,7 +54,7 @@ pytest -q
 - `message`: texto de 1 a 500 caracteres
 - `history`: lista de hasta 6 mensajes (`user` o `assistant`)
 - `context_blocks`: lista de hasta 8 bloques (`FAQ`, `PRODUCT_IMPACT`, `ALTERNATIVES` o `POLICY`) con identificadores únicos
-- Tamaño máximo serializado: 20 KB
+- Tamaño máximo del cuerpo HTTP: 20 KB (20 480 bytes UTF-8, medidos sobre los bytes recibidos antes de parsear el JSON)
 
 El mock determinista no consulta base de datos, no calcula huellas ambientales ni llama a Gemini:
 
@@ -91,7 +91,7 @@ El mock determinista no consulta base de datos, no calcula huellas ambientales n
 | 502 | `AI_OUTPUT_INVALID` | La salida no cumple el contrato (simulable con `MOCK_FAILURE=AI_OUTPUT_INVALID`). |
 | 503 | `AI_PROVIDER_UNAVAILABLE` | Indisponibilidad del proveedor (simulable con `MOCK_FAILURE=AI_PROVIDER_UNAVAILABLE`). |
 
-Tras modificar `.env`, reinicia el proceso para cargar la nueva configuración. Todas las respuestas incluyen la cabecera `X-Request-Id`.
+Tras modificar `.env`, reinicia el proceso para cargar la nueva configuración. Todas las respuestas incluyen la cabecera `X-Request-Id`: reutiliza el `request_id` (UUID v7) del cuerpo cuando este se pudo leer; si el error ocurre antes de conocerlo (401, cuerpo > 20 KB, JSON mal formado o `request_id` inválido) se genera un UUID v4 nuevo.
 
 ## Privacidad y límites
 

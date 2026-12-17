@@ -1,9 +1,11 @@
+import json
+from uuid import UUID
+
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-import pytest
 
 from app import main
-
 
 client = TestClient(main.app)
 API_KEY = "test-only-secret"
@@ -118,16 +120,127 @@ def test_request_requires_history_and_context_blocks(monkeypatch, missing_field:
     assert response.json()["error"]["code"] == "INVALID_REQUEST"
 
 
-def test_oversized_request_returns_contract_error(monkeypatch) -> None:
-    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
-    payload = valid_payload()
-    payload["context_blocks"][0]["text"] = "a" * (20 * 1024)
+MAX_BODY_BYTES = 20 * 1024
 
-    response = client.post("/api/v1/ai/chat", json=payload, headers=headers())
+
+def post_raw(body: bytes):
+    return client.post(
+        "/api/v1/ai/chat",
+        content=body,
+        headers={**headers(), "Content-Type": "application/json"},
+    )
+
+
+def body_with_size(size: int, *, text: str = "a") -> bytes:
+    """Valid JSON body of exactly `size` bytes, padded with trailing whitespace."""
+    payload = valid_payload()
+    payload["context_blocks"][0]["text"] = text
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    assert len(raw) <= size
+    return raw + b" " * (size - len(raw))
+
+
+def test_body_of_exactly_20_kb_is_accepted(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+    monkeypatch.delenv("MOCK_FAILURE", raising=False)
+
+    response = post_raw(body_with_size(MAX_BODY_BYTES))
+
+    assert response.status_code == 200
+
+
+def test_body_of_20_kb_plus_one_byte_is_rejected(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+
+    response = post_raw(body_with_size(MAX_BODY_BYTES + 1))
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "INVALID_REQUEST"
 
+
+def test_whitespace_padding_cannot_bypass_the_limit(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+    # Small once parsed and serialized, but far above 20 KB on the wire.
+    response = post_raw(body_with_size(MAX_BODY_BYTES * 5))
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_REQUEST"
+
+
+def test_limit_counts_utf8_bytes_not_characters(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+    monkeypatch.delenv("MOCK_FAILURE", raising=False)
+    # "ñ" is 2 bytes in UTF-8: the text is short in characters but long in bytes.
+    text = "ñ" * 9000
+
+    ok = post_raw(body_with_size(MAX_BODY_BYTES, text=text))
+    too_big = post_raw(body_with_size(MAX_BODY_BYTES + 1, text=text))
+
+    assert ok.status_code == 200
+    assert too_big.status_code == 400
+    assert too_big.json()["error"]["code"] == "INVALID_REQUEST"
+
+
+def test_oversized_body_without_valid_json_is_rejected(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+
+    response = post_raw(b"x" * (MAX_BODY_BYTES + 1))
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_REQUEST"
+
+
+def test_malformed_json_returns_contract_error(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+
+    response = post_raw(b"{not json")
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_REQUEST"
+
+
+def test_deeply_nested_json_returns_contract_error(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+
+    response = post_raw(b"[" * 15000)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_REQUEST"
+
+
+def test_x_request_id_reuses_body_request_id_on_success(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+    monkeypatch.delenv("MOCK_FAILURE", raising=False)
+
+    response = client.post("/api/v1/ai/chat", json=valid_payload(), headers=headers())
+
+    assert response.headers["X-Request-Id"] == valid_payload()["request_id"]
+
+
+def test_x_request_id_reuses_body_request_id_on_contract_error(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+    payload = valid_payload()
+    payload["history"] = [{"role": "system", "text": "no admitido"}]
+
+    response = client.post("/api/v1/ai/chat", json=payload, headers=headers())
+
+    assert response.status_code == 400
+    assert response.headers["X-Request-Id"] == payload["request_id"]
+
+
+def test_x_request_id_is_generated_when_body_id_is_unavailable(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+
+    unauthorized = client.post("/api/v1/ai/chat", json=valid_payload())
+    malformed = post_raw(b"{not json")
+    bad_id = valid_payload()
+    bad_id["request_id"] = "not-a-uuid"
+    invalid_id = client.post("/api/v1/ai/chat", json=bad_id, headers=headers())
+
+    for response in (unauthorized, malformed, invalid_id):
+        generated = response.headers["X-Request-Id"]
+        assert generated != valid_payload()["request_id"]
+        assert UUID(generated)
 
 def test_simulated_invalid_provider_output_returns_502(monkeypatch) -> None:
     monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)

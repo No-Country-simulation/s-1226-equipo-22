@@ -22,7 +22,6 @@ from pydantic import (
     model_validator,
 )
 
-
 load_dotenv()
 
 app = FastAPI(title="EcoShop AI Core", version="0.2.0")
@@ -42,12 +41,50 @@ if not 0 <= AGENT_CONFIDENCE_THRESHOLD <= 1:
     raise RuntimeError("AGENT_CONFIDENCE_THRESHOLD must be a number between 0 and 1")
 
 
+MAX_BODY_BYTES = 20 * 1024
+
+
+class InvalidRequestError(Exception):
+    """The HTTP request does not satisfy the shared AI Core contract."""
+
+
+def _is_uuid_v7(value: Any) -> bool:
+    try:
+        return isinstance(value, str) and UUID(value).version == 7
+    except ValueError:
+        return False
+
+
 @app.middleware("http")
 async def add_request_id_header(request: Request, call_next: Any):
-    """Add the correlation header required by the shared HTTP error contract."""
+    """Add X-Request-Id, correlated with the body request_id whenever it is known.
+
+    The route stores the body `request_id` in `request.state` once the raw body is
+    available. Errors raised before that point (401, oversized body, malformed JSON,
+    invalid UUID) have no trustworthy body id, so a new UUID v4 is generated.
+    """
     response = await call_next(request)
-    response.headers.setdefault("X-Request-Id", str(uuid4()))
+    request_id = getattr(request.state, "request_id", None) or str(uuid4())
+    response.headers["X-Request-Id"] = request_id
     return response
+
+
+async def read_limited_body(request: Request) -> bytes:
+    """Read the raw HTTP body, rejecting anything above 20 KB before parsing it."""
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            if int(content_length) > MAX_BODY_BYTES:
+                raise InvalidRequestError
+        except ValueError as exc:
+            raise InvalidRequestError from exc
+
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > MAX_BODY_BYTES:
+            raise InvalidRequestError
+    return bytes(body)
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
@@ -137,15 +174,6 @@ class AiChatRequest(BaseModel):
             raise ValueError("context block ids must be unique")
         return self
 
-    @model_validator(mode="after")
-    def enforce_serialized_size(self) -> AiChatRequest:
-        serialized = json.dumps(
-            self.model_dump(mode="json"), ensure_ascii=False, separators=(",", ":")
-        )
-        if len(serialized.encode("utf-8")) > 20 * 1024:
-            raise ValueError("request payload exceeds 20 KB")
-        return self
-
 
 class Confidence(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
@@ -199,10 +227,9 @@ def require_internal_key(
         )
 
 
+@app.exception_handler(InvalidRequestError)
 @app.exception_handler(RequestValidationError)
-async def request_validation_error_handler(
-    _: Request, exc: RequestValidationError
-) -> JSONResponse:
+async def request_validation_error_handler(_: Request, __: Exception) -> JSONResponse:
     # Do not return the submitted body or validation values to the caller.
     return JSONResponse(
         status_code=400,
@@ -318,6 +345,19 @@ async def health_live() -> dict[str, str]:
     response_model=AiChatResponse,
     dependencies=[Depends(require_internal_key)],
 )
-async def ai_chat(payload: AiChatRequest) -> AiChatResponse:
+async def ai_chat(request: Request) -> AiChatResponse:
+    body = await read_limited_body(request)
+    try:
+        raw = json.loads(body)
+    except (ValueError, RecursionError) as exc:
+        # Malformed JSON, invalid UTF-8, or nesting deep enough to exhaust the parser.
+        raise InvalidRequestError from exc
+    candidate_id = raw.get("request_id") if isinstance(raw, dict) else None
+    if _is_uuid_v7(candidate_id):
+        request.state.request_id = candidate_id
+    try:
+        payload = AiChatRequest.model_validate(raw)
+    except ValidationError as exc:
+        raise InvalidRequestError from exc
     # Issue #8 demo scope: deterministic mock only. A Gemini adapter is not implemented here.
     return deterministic_mock(payload)
