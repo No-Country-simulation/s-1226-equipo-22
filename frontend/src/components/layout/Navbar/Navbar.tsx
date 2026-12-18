@@ -3,6 +3,8 @@ import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import ThemeSwitcher from "@/components/ThemeSwitcher/ThemeSwitcher";
+import { DesktopNavigation } from "./DesktopNavigation";
+import { MobileNavigation } from "./MobileNavigation";
 
 export default function Navbar() {
   return (
@@ -35,6 +37,8 @@ export default function Navbar() {
         >
           EcoShop
         </Typography>
+        <DesktopNavigation />
+        <MobileNavigation />
         <Box sx={{ flex: 1 }} />
         <ThemeSwitcher />
       </Toolbar>
