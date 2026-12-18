@@ -1,4 +1,4 @@
-# Producto — datos ambientales (issue #5)
+# Producto — datos ambientales y contenido de demo (issues #5 y #9)
 
 Conjunto versionado **2026.1** de factores ambientales para el único país de demo (**México, ISO 3166-1 alfa-2 `MX`**).
 
@@ -15,6 +15,7 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 | [missing-data.md](missing-data.md) | Datos faltantes identificados sin inventar cifras. |
 | [factor-sources.md](factor-sources.md) | Trazabilidad ampliada por factor (indicador, variante, unidad y valor originales, conversión, región). |
 | [postgres-validation-2026.1.md](postgres-validation-2026.1.md) | Salidas y códigos de terminación de las cargas repetidas, preexistentes y negativas en PostgreSQL 16. |
+| [demo-faq-and-notices.md](demo-faq-and-notices.md) | FAQ de la demo, aviso breve de prototipo (`MX`/`MXN`), fuentes y checklist de Producto (issue #9). |
 
 | Archivo en `test-data/` | Contenido |
 | --- | --- |
@@ -26,6 +27,9 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 | `test-data/category-baselines-2026.1.csv` | Líneas base por categoría. |
 | `test-data/load-and-verify-2026.1.sql` | Procedimiento reproducible de carga (upsert) y verificación de consistencia interna contra PostgreSQL (conteos, FKs y valores esperados). |
 | `test-data/validate-2026.1.py` | Validador canónico de correspondencia: lee el JSON, verifica UUIDv7 y compara JSON ↔ CSV ↔ SQL (IDs, códigos, unidades, valores, fuentes y notas). Termina con exit code ≠ 0 ante cualquier discrepancia. |
+| `test-data/demo-faq-and-notices.json` | Paquete estructurado de FAQ y avisos de prototipo para la demo (`MX`/`MXN`, issue #9). |
+| `test-data/load-demo-faq.sql` | Carga idempotente (upsert) y verificación de las FAQ de demo en `faq_entries` (issue #9). |
+| `test-data/validate-demo-faq.py` | Validador de correspondencia JSON ↔ SQL, UUIDv7 y reglas anti-greenwashing/alcance del issue #9. |
 
 ## Reglas
 
