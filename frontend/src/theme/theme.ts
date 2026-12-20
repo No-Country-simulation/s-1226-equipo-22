@@ -48,4 +48,7 @@ export const theme = createTheme({
   cssVariables: {
     colorSchemeSelector: "class",
   },
+  motion: {
+    reducedMotion: "system",
+  },
 });
