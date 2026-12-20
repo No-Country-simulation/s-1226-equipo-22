@@ -1,0 +1,45 @@
+.mobile {
+  display: flex;
+}
+.mobile button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 2rem;
+  cursor: pointer;
+}
+.mobile dialog {
+  margin: 0;
+  border: 0;
+  height: 100dvh;
+  max-height: none;
+  width: min(18rem, 85vw);
+  background: var(--mui-palette-background-paper);
+  color: inherit;
+}
+.mobile dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.mobile nav {
+  padding: 1rem;
+  min-height: 100%;
+}
+.mobile a {
+  display: block;
+  padding: 0.875rem;
+}
+.mobile a[aria-current],
+.mobile a:hover {
+  color: var(--mui-palette-primary-main);
+  text-decoration: underline;
+  font-weight: 700;
+}
+@media (min-width: 900px) {
+  .mobile {
+    display: none;
+  }
+}
