@@ -1,0 +1,12 @@
+.frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--mui-palette-background-paper);
+  color: var(--mui-palette-text-secondary);
+  text-align: center;
+}
+.frame img {
+  object-fit: contain;
+}

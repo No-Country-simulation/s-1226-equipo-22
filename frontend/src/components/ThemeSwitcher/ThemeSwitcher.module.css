@@ -1,0 +1,15 @@
+.control {
+  display: grid;
+  font-size: 0.8125rem;
+  gap: 2px;
+}
+
+.control select {
+  font: inherit;
+  font-size: 1rem;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--mui-palette-background-paper);
+  color: inherit;
+  border: 1px solid currentColor;
+}
