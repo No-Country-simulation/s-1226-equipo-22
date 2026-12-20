@@ -1,34 +1,44 @@
 html {
   height: 100%;
 }
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
-
 body {
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
-
 main {
   display: flex;
   flex-direction: column;
   flex: 1;
 }
-
 * {
   box-sizing: border-box;
   padding: 0;
   margin: 0;
 }
-
 a {
   color: inherit;
   text-decoration: none;
+}
+.catalog {
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding: 2rem 1rem;
+}
+.catalog h1 {
+  color: var(--mui-palette-primary-main);
+}
+:focus-visible,
+.MuiButtonBase-root.Mui-focusVisible {
+  outline: 3px solid var(--mui-palette-primary-main) !important;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
