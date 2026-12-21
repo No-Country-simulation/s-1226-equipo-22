@@ -9,7 +9,7 @@ VALUES
   (
     '01a27c26-1400-7ccc-8000-000000000001'::uuid,
     '¿Qué es EcoShop y qué incluye este catálogo de demostración?',
-    'EcoShop es un prototipo de tienda en línea multimarca de productos sostenibles habilitado únicamente para México (MX), con precios en MXN con impuestos incluidos. El catálogo de esta demo utiliza una marca y productos sintéticos repartidos en cinco categorías (botellas y termos, bolsas reutilizables, textiles del hogar, cuidado personal y cocina sostenible) para mostrar cómo se presentan los productos y su impacto ambiental estimado. No opera como una tienda comercial real.',
+    'EcoShop es un prototipo de tienda en línea multimarca de productos sostenibles habilitado únicamente para México (MX), con precios expresados en MXN. El catálogo de esta demo utiliza una marca y productos sintéticos repartidos en cinco categorías (botellas y termos, bolsas reutilizables, textiles del hogar, cuidado personal y cocina sostenible) para mostrar cómo se presentan los productos y su impacto ambiental estimado. No opera como una tienda comercial real.',
     'MX',
     true
   ),
@@ -65,7 +65,7 @@ VALUES
   (
     '01a27c26-1400-7ccc-8000-000000000009'::uuid,
     '¿Cómo funciona el asistente de EcoShop y cómo puedo contactar a una persona?',
-    'El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona para enviar tu consulta mediante el formulario de contacto.',
+    'El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado.',
     'MX',
     true
   )

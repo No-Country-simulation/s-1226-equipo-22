@@ -28,7 +28,7 @@ Textos aprobados por Producto para consumo directo de Frontend (issue #23).
 > **Prototipo de demostración (México — MXN):** EcoShop es un prototipo funcional y no opera como tienda comercial. Las compras usan credenciales de prueba y las cifras de impacto ambiental son estimaciones basadas en el set 2026.1, no mediciones exactas ni certificaciones.
 
 ### 2.2 Aviso extendido (pie de página o sección informativa)
-> EcoShop es un prototipo funcional de demostración habilitado únicamente para **México (`MX`)** con precios en **MXN** (impuestos incluidos). El flujo de compra utiliza un entorno de pruebas de Mercado Pago y datos de catálogo sintéticos; no representa una operación comercial real. Todas las cifras de huella ambiental (`kg CO2e`) son **estimaciones del MVP** calculadas con factores públicos versionados (`2026.1`, DEFRA/DESNZ 2026 bajo Open Government Licence v3.0) y comparadas frente a un **producto de referencia de la categoría**, no frente a un promedio de mercado. Consulta la metodología y sus límites en la documentación del proyecto.
+> EcoShop es un prototipo funcional de demostración habilitado únicamente para **México (`MX`)** con precios expresados en **MXN**. El flujo de compra utiliza un entorno de pruebas de Mercado Pago y datos de catálogo sintéticos; no representa una operación comercial real. Todas las cifras de huella ambiental (`kg CO2e`) son **estimaciones del MVP** calculadas con factores públicos versionados (`2026.1`, DEFRA/DESNZ 2026 bajo Open Government Licence v3.0) y comparadas frente a un **producto de referencia de la categoría**, no frente a un promedio de mercado. Consulta la metodología y sus límites en la documentación del proyecto.
 
 ### 2.3 Aviso del widget de chat (privacidad)
 > Asistente de demostración: responde solo con información pública de EcoShop. No compartas datos personales, direcciones ni datos de pago.
@@ -43,7 +43,7 @@ Todas las entradas se publican con `country_scope = 'MX'` y `published = true` e
 
 #### 1. `01a27c26-1400-7ccc-8000-000000000001`
 - **Pregunta:** ¿Qué es EcoShop y qué incluye este catálogo de demostración?
-- **Respuesta:** EcoShop es un prototipo de tienda en línea multimarca de productos sostenibles habilitado únicamente para México (MX), con precios en MXN con impuestos incluidos. El catálogo de esta demo utiliza una marca y productos sintéticos repartidos en cinco categorías (botellas y termos, bolsas reutilizables, textiles del hogar, cuidado personal y cocina sostenible) para mostrar cómo se presentan los productos y su impacto ambiental estimado. No opera como una tienda comercial real.
+- **Respuesta:** EcoShop es un prototipo de tienda en línea multimarca de productos sostenibles habilitado únicamente para México (MX), con precios expresados en MXN. El catálogo de esta demo utiliza una marca y productos sintéticos repartidos en cinco categorías (botellas y termos, bolsas reutilizables, textiles del hogar, cuidado personal y cocina sostenible) para mostrar cómo se presentan los productos y su impacto ambiental estimado. No opera como una tienda comercial real.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §0.3 y §17.1; `docs/product/environmental-factors-2026.1.md` §1.1 y §9.
 
 #### 2. `01a27c26-1400-7ccc-8000-000000000002`
@@ -95,7 +95,7 @@ Todas las entradas se publican con `country_scope = 'MX'` y `published = true` e
 
 #### 9. `01a27c26-1400-7ccc-8000-000000000009`
 - **Pregunta:** ¿Cómo funciona el asistente de EcoShop y cómo puedo contactar a una persona?
-- **Respuesta:** El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona para enviar tu consulta mediante el formulario de contacto.
+- **Respuesta:** El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §4.2, §5.2, §6.3 y §12.2.
 
 ---
