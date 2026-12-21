@@ -1,0 +1,157 @@
+{
+  "version": "2026.1-demo",
+  "issue": 9,
+  "country": "MX",
+  "currency": "MXN",
+  "locale": "es-MX",
+  "factor_set_version": "2026.1",
+  "prototype_notice": {
+    "banner": "Prototipo de demostración (México — MXN): EcoShop es un prototipo funcional y no opera como tienda comercial. Las compras usan credenciales de prueba y las cifras de impacto ambiental son estimaciones basadas en el set 2026.1, no mediciones exactas ni certificaciones.",
+    "footer": "EcoShop es un prototipo funcional de demostración habilitado únicamente para México (MX) con precios expresados en MXN. El flujo de compra utiliza un entorno de pruebas de Mercado Pago y datos de catálogo sintéticos; no representa una operación comercial real. Todas las cifras de huella ambiental (kg CO2e) son estimaciones del MVP calculadas con factores públicos versionados (2026.1, DEFRA/DESNZ 2026 bajo Open Government Licence v3.0) y comparadas frente a un producto de referencia de la categoría, no frente a un promedio de mercado. Consulta la metodología y sus límites en la documentación del proyecto.",
+    "chat_privacy": "Asistente de demostración: responde solo con información pública de EcoShop. No compartas datos personales, direcciones ni datos de pago."
+  },
+  "sources": [
+    {
+      "id": "defra_2026_collection",
+      "name": "DEFRA/DESNZ UK Government GHG Conversion Factors for Company Reporting 2026 (Material use)",
+      "year": 2026,
+      "license": "Open Government Licence v3.0 (OGL v3.0)",
+      "url": "https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting"
+    },
+    {
+      "id": "defra_2026_freight",
+      "name": "DEFRA/DESNZ UK Government GHG Conversion Factors for Company Reporting 2026 (Freighting goods)",
+      "year": 2026,
+      "license": "Open Government Licence v3.0 (OGL v3.0)",
+      "url": "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026"
+    },
+    {
+      "id": "product_factors_2026_1",
+      "name": "EcoShop Factores ambientales 2026.1 (issue #5)",
+      "year": 2026,
+      "license": "Internal project documentation",
+      "path": "docs/product/environmental-factors-2026.1.md"
+    },
+    {
+      "id": "product_missing_data_2026_1",
+      "name": "EcoShop Datos faltantes y límites conocidos 2026.1 (issue #5)",
+      "year": 2026,
+      "license": "Internal project documentation",
+      "path": "docs/product/missing-data.md"
+    },
+    {
+      "id": "architecture_v1_6",
+      "name": "EcoShop Arquitectura Base y Contratos de Integración v1.6",
+      "year": 2026,
+      "license": "Internal project documentation",
+      "path": "ARCHITECTURE.md"
+    }
+  ],
+  "faq_entries": [
+    {
+      "id": "01a27c26-1400-7ccc-8000-000000000001",
+      "topic": "catalog",
+      "country_scope": "MX",
+      "published": true,
+      "question": "¿Qué es EcoShop y qué incluye este catálogo de demostración?",
+      "answer": "EcoShop es un prototipo de tienda en línea multimarca de productos sostenibles habilitado únicamente para México (MX), con precios expresados en MXN. El catálogo de esta demo utiliza una marca y productos sintéticos repartidos en cinco categorías (botellas y termos, bolsas reutilizables, textiles del hogar, cuidado personal y cocina sostenible) para mostrar cómo se presentan los productos y su impacto ambiental estimado. No opera como una tienda comercial real.",
+      "source_ids": [
+        "architecture_v1_6",
+        "product_factors_2026_1"
+      ]
+    },
+    {
+      "id": "01a27c26-1400-7ccc-8000-000000000002",
+      "topic": "catalog",
+      "country_scope": "MX",
+      "published": true,
+      "question": "¿Cómo se eligen las alternativas de menor huella que aparecen en un producto?",
+      "answer": "El sistema muestra hasta tres alternativas activas de la misma categoría que tengan stock disponible en México y una huella ambiental estimada menor que la del producto que estás viendo. Se ordenan primero por menor huella estimada y, en caso de empate, por precio. Se calculan mediante reglas directas sobre el catálogo, sin aprendizaje automático, y siempre como valores estimados.",
+      "source_ids": [
+        "architecture_v1_6"
+      ]
+    },
+    {
+      "id": "01a27c26-1400-7ccc-8000-000000000003",
+      "topic": "methodology_impact",
+      "country_scope": "MX",
+      "published": true,
+      "question": "¿Cómo se calcula la huella ambiental estimada de un producto?",
+      "answer": "La huella se expresa en kg CO2e por unidad y suma tres componentes: los materiales del producto, su embalaje y el transporte estimado hasta México. El cálculo lo realiza únicamente el Backend con factores de emisión públicos del conjunto versionado 2026.1, redondeando el resultado interno a tres decimales y mostrando dos decimales en pantalla. Si un producto no tiene datos completos o su material no cuenta con factor verificado, no se inventa una cifra.",
+      "source_ids": [
+        "architecture_v1_6",
+        "product_factors_2026_1"
+      ]
+    },
+    {
+      "id": "01a27c26-1400-7ccc-8000-000000000004",
+      "topic": "methodology_impact",
+      "country_scope": "MX",
+      "published": true,
+      "question": "¿Qué fuentes respaldan los datos ambientales y qué límites tienen estas estimaciones?",
+      "answer": "Los factores de materiales, embalaje y transporte del conjunto 2026.1 provienen de la publicación oficial UK Government GHG Conversion Factors for Company Reporting 2026 de DEFRA/DESNZ (Reino Unido, licencia Open Government Licence v3.0). Estas cifras son estimaciones del prototipo y no sustituyen un análisis de ciclo de vida certificado. Sus límites principales son: la distancia doméstica en México usa un valor sintético de referencia de 1000 km por carretera (no calcula rutas reales por código postal), la categoría de textiles del hogar utiliza PET reciclado como aproximación y no representa fibras naturales, y materiales sin factor abierto verificable (como acero inoxidable o aluminio) no forman parte de este conjunto.",
+      "source_ids": [
+        "defra_2026_collection",
+        "defra_2026_freight",
+        "product_factors_2026_1",
+        "product_missing_data_2026_1"
+      ]
+    },
+    {
+      "id": "01a27c26-1400-7ccc-8000-000000000005",
+      "topic": "methodology_impact",
+      "country_scope": "MX",
+      "published": true,
+      "question": "¿Qué significan la calidad del dato, el nivel de impacto y el ahorro estimado?",
+      "answer": "Cada huella se muestra acompañada de su calidad: ESTIMATED cuando la calcula la plataforma con el conjunto 2026.1, DECLARED si la aporta la marca sin verificación externa, o VERIFIED si cuenta con un informe LCA verificado. Para asignar el nivel de impacto (LOW_IMPACT, MEDIUM_IMPACT o HIGH_IMPACT) se compara la huella del producto contra un producto de referencia de la misma categoría (no un promedio de mercado). Por eso, cuando se muestra un ahorro, siempre se indica que es estimado frente a un producto de referencia de la categoría, y la comparación solo aplica entre productos funcionalmente comparables. Si la categoría no tiene referencia, el producto queda como UNRATED y no se muestra ahorro; los productos HIGH_IMPACT se muestran con la misma transparencia.",
+      "source_ids": [
+        "architecture_v1_6",
+        "product_factors_2026_1"
+      ]
+    },
+    {
+      "id": "01a27c26-1400-7ccc-8000-000000000006",
+      "topic": "methodology_impact",
+      "country_scope": "MX",
+      "published": true,
+      "question": "¿Cuándo se muestran sellos ambientales y qué significa el nivel NEUTRAL?",
+      "answer": "Los sellos o certificaciones solo se muestran si fueron verificados (estado VERIFIED) y siguen vigentes; en la demo no se exhibe ninguna certificación sin respaldo. El nivel NEUTRAL solo se asigna cuando existe una certificación de carbono neutral verificada y vigente, se describe como compensado según certificación verificada y siempre se muestra junto con la huella bruta del producto, porque ningún producto se presenta como exento de emisiones.",
+      "source_ids": [
+        "architecture_v1_6"
+      ]
+    },
+    {
+      "id": "01a27c26-1400-7ccc-8000-000000000007",
+      "topic": "test_checkout",
+      "country_scope": "MX",
+      "published": true,
+      "question": "¿Cómo funciona la compra de prueba en esta demo?",
+      "answer": "Puedes armar el carrito sin iniciar sesión, pero para pasar al checkout debes iniciar sesión con una cuenta de prueba. El pago se realiza mediante Mercado Pago (Checkout Pro) en modo de pruebas para México (MXN): EcoShop redirige a Mercado Pago, nunca recibe datos de tarjeta y confirma el estado del pago directamente contra Mercado Pago. Al ser un prototipo de demostración, no se realizan cobros comerciales reales ni envíos físicos.",
+      "source_ids": [
+        "architecture_v1_6"
+      ]
+    },
+    {
+      "id": "01a27c26-1400-7ccc-8000-000000000008",
+      "topic": "test_checkout",
+      "country_scope": "MX",
+      "published": true,
+      "question": "¿Qué ocurre con el stock y los precios durante el checkout de prueba?",
+      "answer": "Antes de crear el pedido, el Backend cotiza y revalida cada SKU, el precio vigente en MXN, la tarifa de envío, la dirección y el stock disponible. Al confirmar el checkout, el stock se reserva de forma temporal durante 30 minutos mientras el pedido permanece pendiente de pago, y el impacto ambiental estimado queda guardado como instantánea del pedido. Si el precio cambió respecto al carrito, el sistema avisa para revisar el nuevo total antes de pagar.",
+      "source_ids": [
+        "architecture_v1_6"
+      ]
+    },
+    {
+      "id": "01a27c26-1400-7ccc-8000-000000000009",
+      "topic": "contact_assistant",
+      "country_scope": "MX",
+      "published": true,
+      "question": "¿Cómo funciona el asistente de EcoShop y cómo puedo contactar a una persona?",
+      "answer": "El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado.",
+      "source_ids": [
+        "architecture_v1_6"
+      ]
+    }
+  ]
+}
