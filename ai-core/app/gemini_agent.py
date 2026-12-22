@@ -1,0 +1,255 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import unicodedata
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from app.main import (
+    AGENT_CONFIDENCE_THRESHOLD,
+    AgentIntent,
+    AiChatRequest,
+    AiChatResponse,
+    AiOutputInvalidError,
+    AiProviderUnavailableError,
+    Confidence,
+    EscalationReason,
+)
+
+PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "agent.v1.md"
+PROVIDER_TIMEOUT_SECONDS = 7
+GEMINI_HTTP_TIMEOUT_MS = 10_000
+TEMPERATURE = 0.1
+
+
+class ProviderConfidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    intent: float = Field(ge=0, le=1, allow_inf_nan=False)
+    grounding: float = Field(ge=0, le=1, allow_inf_nan=False)
+
+
+class ProviderOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str = Field(min_length=1, max_length=1200)
+    intent: AgentIntent
+    confidence: ProviderConfidence
+    used_context_ids: list[str]
+    escalation_reasons: list[EscalationReason]
+
+
+# An inline schema keeps the provider schema independent of the HTTP contract.
+PROVIDER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "answer": {"type": "string"},
+        "intent": {"type": "string", "enum": [item.value for item in AgentIntent]},
+        "confidence": {
+            "type": "object",
+            "properties": {
+                "intent": {"type": "number"},
+                "grounding": {"type": "number"},
+            },
+            "required": ["intent", "grounding"],
+        },
+        "used_context_ids": {"type": "array", "items": {"type": "string"}},
+        "escalation_reasons": {
+            "type": "array",
+            "items": {"type": "string", "enum": [item.value for item in EscalationReason]},
+        },
+    },
+    "required": ["answer", "intent", "confidence", "used_context_ids", "escalation_reasons"],
+}
+
+
+async def generate_with_gemini(payload: AiChatRequest) -> str:
+    from google import genai
+    from google.genai import types
+
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    model = os.getenv("GEMINI_MODEL", "").strip()
+    if not key or not model:
+        raise AiProviderUnavailableError
+
+    try:
+        instructions = PROMPT_PATH.read_text(encoding="utf-8")
+        options = types.HttpOptions(
+            timeout=GEMINI_HTTP_TIMEOUT_MS,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        )
+        async with asyncio.timeout(PROVIDER_TIMEOUT_SECONDS):
+            async with genai.Client(api_key=key, http_options=options).aio as client:
+                result = await client.models.generate_content(
+                    model=model,
+                    contents=json.dumps(
+                        payload.model_dump(mode="json", exclude={"request_id"}),
+                        ensure_ascii=False,
+                    ),
+                    config=types.GenerateContentConfig(
+                        system_instruction=instructions,
+                        temperature=TEMPERATURE,
+                        response_mime_type="application/json",
+                        response_json_schema=PROVIDER_SCHEMA,
+                    ),
+                )
+    except Exception:  # noqa: BLE001
+        # Provider exceptions can contain request details. Do not expose or log them.
+        raise AiProviderUnavailableError from None
+    try:
+        return result.text or ""
+    except (AttributeError, ValueError):
+        raise AiOutputInvalidError from None
+
+
+_NUMBER_PATTERN = r"[-+]?\d+(?:[.,]\d+)*"
+_NUMBER = re.compile(rf"(?<![\w.,])({_NUMBER_PATTERN})(?!\d|[.,]\d)")
+_FOOTPRINT = re.compile(
+    rf"(?<![\w.,])({_NUMBER_PATTERN})\s*(?:kg|kilogramos?)\s*(?:de\s+)?co2\s*e\b",
+    re.IGNORECASE,
+)
+_FOOTPRINT_CLAIM = re.compile(
+    rf"\bhuella(?:\s+(?:ambiental|estimada|total|de carbono))*\s*"
+    rf"(?:(?:es|de|aproximadamente|:|=)\s*)+({_NUMBER_PATTERN})",
+    re.IGNORECASE,
+)
+_SPELLED_NUMBER = re.compile(
+    r"\b(?:cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|"
+    r"trece|catorce|quince|diecis[eé]is|diecisiete|dieciocho|diecinueve|veinte|"
+    r"veinti\w+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|"
+    r"cien|ciento|doscientos|trescientos|cuatrocientos|quinientos|seiscientos|"
+    r"setecientos|ochocientos|novecientos|mil|mill[oó]n(?:es)?)\b",
+    re.IGNORECASE,
+)
+_SPELLED_UNIT = re.compile(
+    r"\b(?:un|una|uno)\s+(?:kg|kilogramos?)\s*(?:de\s+)?co2\s*e\b", re.IGNORECASE
+)
+_FOOTPRINT_CUE = re.compile(
+    r"\b(?:huella|co2\s*e|carbono|emisiones|emite|emiten)\b", re.IGNORECASE
+)
+
+
+def _normalized(text: str) -> str:
+    return unicodedata.normalize("NFKC", text).replace("−", "-")
+
+
+def _decimal(token: str) -> Decimal:
+    # Mixed or repeated separators are ambiguous in Spanish and English.
+    if token.count(",") + token.count(".") > 1:
+        raise ValueError("Ambiguous number")
+    return Decimal(token.replace(",", "."))
+
+
+def _numbers_in_data(value: Any) -> set[Decimal]:
+    if isinstance(value, bool) or value is None:
+        return set()
+    if isinstance(value, (str, int, float)):
+        return {_decimal(n) for n in _NUMBER.findall(_normalized(str(value)))}
+    if isinstance(value, dict):
+        return set().union(*(_numbers_in_data(item) for item in value.values()))
+    if isinstance(value, list):
+        return set().union(*(_numbers_in_data(item) for item in value))
+    return set()
+
+
+def _footprints_in_data(value: Any) -> set[Decimal]:
+    numbers: set[Decimal] = set()
+    if isinstance(value, dict):
+        for key, item in value.items():
+            normalized_key = re.sub(r"[^a-z0-9]", "", str(key).lower())
+            if (
+                normalized_key.endswith("kgco2e")
+                and isinstance(item, (str, int, float))
+                and not isinstance(item, bool)
+            ):
+                token = _normalized(str(item)).strip()
+                if re.fullmatch(_NUMBER_PATTERN, token):
+                    numbers.add(_decimal(token))
+            numbers.update(_footprints_in_data(item))
+    elif isinstance(value, list):
+        for item in value:
+            numbers.update(_footprints_in_data(item))
+    elif isinstance(value, str):
+        numbers.update(_decimal(n) for n in _FOOTPRINT.findall(_normalized(value)))
+    return numbers
+
+
+def _validate_figures(answer: str, blocks: list[Any]) -> None:
+    text = _normalized(answer)
+    numbers: set[Decimal] = set()
+    footprints: set[Decimal] = set()
+    for block in blocks:
+        source_text = _normalized(block.text)
+        numbers.update(_decimal(n) for n in _NUMBER.findall(source_text))
+        numbers.update(_numbers_in_data(block.data))
+        footprints.update(_decimal(n) for n in _FOOTPRINT.findall(source_text))
+        footprints.update(_footprints_in_data(block.data))
+
+    # Every numeric literal must occur in cited evidence, even when the unit is omitted.
+    answer_numbers = {_decimal(n) for n in _NUMBER.findall(text)}
+    if not answer_numbers.issubset(numbers):
+        raise ValueError("Unsupported number")
+    # A volume, year or other number in a block cannot support a footprint claim.
+    # Be conservative when a response mixes footprint and other quantities.
+    if _FOOTPRINT_CUE.search(text) and not answer_numbers.issubset(footprints):
+        raise ValueError("Unsupported footprint number")
+    # A number elsewhere in the context cannot justify a footprint claim.
+    claims = _FOOTPRINT.findall(text) + _FOOTPRINT_CLAIM.findall(text)
+    if any(_decimal(n) not in footprints for n in claims):
+        raise ValueError("Unsupported footprint")
+    if _SPELLED_UNIT.search(text) or (
+        _SPELLED_NUMBER.search(text)
+        and _FOOTPRINT_CUE.search(text)
+    ):
+        raise ValueError("Spell out no quantities in footprint answers")
+
+
+def validate_provider_output(raw: str, payload: AiChatRequest) -> AiChatResponse:
+    try:
+        output = ProviderOutput.model_validate_json(raw)
+        blocks = {block.id: block for block in payload.context_blocks}
+        ids = output.used_context_ids
+        if len(ids) != len(set(ids)) or any(item not in blocks for item in ids):
+            raise ValueError("Invalid context references")
+        _validate_figures(output.answer, [blocks[item] for item in ids])
+        if re.search(r"\b[a-z0-9-]+\.[a-z]{2,}\b", output.answer, re.IGNORECASE):
+            raise ValueError("Links are not permitted")
+        if output.intent == AgentIntent.OUT_OF_SCOPE and (
+            EscalationReason.OUT_OF_SCOPE not in output.escalation_reasons
+        ):
+            raise ValueError("Missing out of scope reason")
+        if not ids and output.intent != AgentIntent.OUT_OF_SCOPE and (
+            EscalationReason.NO_CONTEXT_FOUND not in output.escalation_reasons
+        ):
+            raise ValueError("Missing context reason")
+        confidence = min(output.confidence.intent, output.confidence.grounding)
+        reasons = [reason for reason in dict.fromkeys(output.escalation_reasons)
+                   if reason != EscalationReason.LOW_CONFIDENCE]
+        if confidence < AGENT_CONFIDENCE_THRESHOLD and EscalationReason.LOW_CONFIDENCE not in reasons:
+            reasons.append(EscalationReason.LOW_CONFIDENCE)
+        return AiChatResponse(
+            request_id=payload.request_id,
+            answer=output.answer,
+            intent=output.intent,
+            confidence=Confidence(
+                intent=output.confidence.intent,
+                grounding=output.confidence.grounding,
+                **{"global": confidence},
+            ),
+            used_context_ids=ids,
+            escalation_reasons=reasons,
+        )
+    except (ValidationError, ValueError, ArithmeticError):
+        raise AiOutputInvalidError from None
+
+
+async def grounded_chat(payload: AiChatRequest) -> AiChatResponse:
+    raw = await generate_with_gemini(payload)
+    return validate_provider_output(raw, payload)
+

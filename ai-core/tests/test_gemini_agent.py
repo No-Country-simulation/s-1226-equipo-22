@@ -1,0 +1,164 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import gemini_agent
+from app.gemini_main import app
+from app.main import AiChatRequest, AiOutputInvalidError
+
+
+def request_body() -> dict:
+    return {
+        "request_id": "0192f3a2-0001-7000-8000-000000000010",
+        "locale": "es",
+        "country": "MX",
+        "message": "¿Cuál es la huella?",
+        "history": [],
+        "context_blocks": [
+            {
+                "id": "prd_1",
+                "type": "PRODUCT_IMPACT",
+                "title": "Botella",
+                "text": "Huella estimada de 0.29 kg CO2e.",
+                "data": None,
+            }
+        ],
+    }
+
+
+def provider_body() -> dict:
+    return {
+        "answer": "La huella estimada es de 0.29 kg CO2e.",
+        "intent": "PRODUCT_IMPACT",
+        "confidence": {"intent": 0.9, "grounding": 0.85},
+        "used_context_ids": ["prd_1"],
+        "escalation_reasons": [],
+    }
+
+
+@pytest.fixture(autouse=True)
+def config(monkeypatch):
+    monkeypatch.setenv("DEMO_COUNTRY", "MX")
+    monkeypatch.setenv("INTERNAL_API_KEY", "test-key")
+
+
+def test_grounded_response_and_minimum_confidence():
+    result = gemini_agent.validate_provider_output(
+        json.dumps(provider_body()), AiChatRequest.model_validate(request_body())
+    )
+    assert result.confidence.global_ == 0.85
+    assert result.used_context_ids == ["prd_1"]
+
+
+@pytest.mark.parametrize("change", [
+    {"used_context_ids": ["unknown"]},
+    {"answer": "La huella es de 9.99 kg CO2e."},
+    {"answer": "Consulta https://example.com"},
+    {"status": "ANSWERED"},
+    {"confidence": {"intent": 1.1, "grounding": 0.8}},
+    {"intent": "OUT_OF_SCOPE", "escalation_reasons": []},
+])
+def test_rejects_invalid_provider_output(change):
+    body = provider_body() | change
+    with pytest.raises(AiOutputInvalidError):
+        gemini_agent.validate_provider_output(
+            json.dumps(body), AiChatRequest.model_validate(request_body())
+        )
+
+
+def test_no_context_and_low_confidence():
+    body = request_body()
+    body["context_blocks"] = []
+    output = {
+        "answer": "No tengo información suficiente.",
+        "intent": "PRODUCT_IMPACT",
+        "confidence": {"intent": 0.9, "grounding": 0.1},
+        "used_context_ids": [],
+        "escalation_reasons": ["NO_CONTEXT_FOUND"],
+    }
+    result = gemini_agent.validate_provider_output(
+        json.dumps(output), AiChatRequest.model_validate(body)
+    )
+    assert {reason.value for reason in result.escalation_reasons} == {
+        "NO_CONTEXT_FOUND", "LOW_CONFIDENCE"
+    }
+
+
+def test_endpoint_maps_invalid_output_to_502(monkeypatch):
+    async def invalid_provider(_):
+        return "not json"
+
+    monkeypatch.setattr(gemini_agent, "generate_with_gemini", invalid_provider)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/ai/chat", json=request_body(), headers={"X-Internal-Key": "test-key"}
+        )
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "AI_OUTPUT_INVALID"
+
+
+def test_endpoint_maps_unavailable_to_503(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/ai/chat", json=request_body(), headers={"X-Internal-Key": "test-key"}
+        )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "AI_PROVIDER_UNAVAILABLE"
+
+
+def test_endpoint_requires_internal_key():
+    with TestClient(app) as client:
+        response = client.post("/api/v1/ai/chat", json=request_body())
+    assert response.status_code == 401
+def test_sdk_configuration_without_network(monkeypatch):
+    from types import SimpleNamespace
+
+    from google import genai
+
+    captured = {}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            captured["client"] = kwargs
+            self.aio = self
+            self.models = self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def generate_content(self, **kwargs):
+            captured["request"] = kwargs
+            return SimpleNamespace(text=json.dumps(provider_body()))
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+    monkeypatch.setenv("GEMINI_MODEL", "test-flash")
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    import asyncio
+
+    raw = asyncio.run(gemini_agent.generate_with_gemini(AiChatRequest.model_validate(request_body())))
+    assert json.loads(raw) == provider_body()
+    assert captured["request"]["model"] == "test-flash"
+    assert captured["request"]["config"].temperature == 0.1
+    assert "request_id" not in json.loads(captured["request"]["contents"])
+    assert captured["client"]["http_options"].timeout == 10000
+
+
+def test_raw_body_limit_and_correlation(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/ai/chat", json=request_body(), headers={"X-Internal-Key": "test-key"}
+        )
+        assert response.status_code == 503
+        assert response.headers["X-Request-Id"] == request_body()["request_id"]
+        oversized = client.post(
+            "/api/v1/ai/chat", content=b" " * (20 * 1024 + 1),
+            headers={"X-Internal-Key": "test-key"},
+        )
+        assert oversized.status_code == 400
+
