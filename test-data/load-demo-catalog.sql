@@ -21,16 +21,13 @@ BEGIN
   END IF;
 END $$;
 
--- Agua Viva y su primer SKU conservan los valores canónicos de ARCHITECTURE.md §6.1.
+-- Agua Viva y su primer SKU se basan en los datos principales de ARCHITECTURE.md §6.1.
 INSERT INTO brands (id, slug, name, description, logo_file_id, logo_path, status)
 VALUES (
   '0192f3a1-7777-7000-8000-000000000007', 'agua-viva', 'Agua Viva',
   'Marca de demostración para el catálogo sintético EcoShop.', NULL, NULL, 'ACTIVE'
 )
-ON CONFLICT (slug) DO UPDATE SET
-  name = EXCLUDED.name,
-  description = EXCLUDED.description,
-  status = EXCLUDED.status;
+ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO products (
   id, brand_id, category_id, slug, name, description, status,
@@ -59,16 +56,7 @@ SELECT v.id, b.id, c.id, v.slug, v.name, v.description, 'ACTIVE', 'MX', 'ROAD', 
   ) AS v (id, slug, category_slug, name, description, no_packaging)
   JOIN brands b ON b.slug = 'agua-viva'
   JOIN categories c ON c.slug = v.category_slug
-ON CONFLICT (slug) DO UPDATE SET
-  brand_id = EXCLUDED.brand_id,
-  category_id = EXCLUDED.category_id,
-  name = EXCLUDED.name,
-  description = EXCLUDED.description,
-  status = EXCLUDED.status,
-  origin_country = EXCLUDED.origin_country,
-  transport_mode = EXCLUDED.transport_mode,
-  no_packaging = EXCLUDED.no_packaging,
-  declared_footprint_kg_co2e = EXCLUDED.declared_footprint_kg_co2e;
+ON CONFLICT (slug) DO NOTHING;
 
 -- Son insumos de impacto, no resultados. ImpactService (#11) es el único escritor
 -- de product_impact y calculará/publicará los resultados.
@@ -91,11 +79,7 @@ SELECT v.id, p.id, v.material_code, v.mass_kg, v.is_packaging
     ('01a27c26-1400-7bbb-8000-000000000014'::uuid, 'recipiente-cocina-vidrio', 'CARDBOARD_VIRGIN', 0.120::numeric, true)
   ) AS v (id, product_slug, material_code, mass_kg, is_packaging)
   JOIN products p ON p.slug = v.product_slug
-ON CONFLICT (id) DO UPDATE SET
-  product_id = EXCLUDED.product_id,
-  material_code = EXCLUDED.material_code,
-  mass_kg = EXCLUDED.mass_kg,
-  is_packaging = EXCLUDED.is_packaging;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO product_skus (id, product_id, sku_code, attributes, stock_on_hand, stock_reserved, active)
 SELECT v.id, p.id, v.sku_code, v.attributes::jsonb, v.stock_on_hand, 0, true
@@ -108,10 +92,7 @@ SELECT v.id, p.id, v.sku_code, v.attributes::jsonb, v.stock_on_hand, 0, true
     ('01a27c26-1400-7ccc-8000-000000000005'::uuid, 'recipiente-cocina-vidrio', 'REC-VID-750', '{"capacity_ml":750}', 7)
   ) AS v (id, product_slug, sku_code, attributes, stock_on_hand)
   JOIN products p ON p.slug = v.product_slug
-ON CONFLICT (sku_code) DO UPDATE SET
-  product_id = EXCLUDED.product_id,
-  attributes = EXCLUDED.attributes,
-  active = EXCLUDED.active;
+ON CONFLICT (sku_code) DO NOTHING;
 
 INSERT INTO product_prices (id, sku_id, country, currency, amount)
 SELECT v.id, s.id, 'MX', 'MXN', v.amount
@@ -124,19 +105,14 @@ SELECT v.id, s.id, 'MX', 'MXN', v.amount
     ('01a27c26-1400-7ddd-8000-000000000005'::uuid, 'REC-VID-750', 279.00::numeric)
   ) AS v (id, sku_code, amount)
   JOIN product_skus s ON s.sku_code = v.sku_code
-ON CONFLICT (sku_id, country) DO UPDATE SET
-  currency = EXCLUDED.currency,
-  amount = EXCLUDED.amount;
+ON CONFLICT (sku_id, country) DO NOTHING;
 
 INSERT INTO shipping_rates (id, brand_id, country, amount, free_over)
 SELECT '0192f3a1-3333-7000-8000-000000000003'::uuid, id, 'MX', 80.00, NULL
   FROM brands WHERE slug = 'agua-viva'
-ON CONFLICT (brand_id, country) DO UPDATE SET
-  amount = EXCLUDED.amount,
-  free_over = EXCLUDED.free_over;
+ON CONFLICT (brand_id, country) DO NOTHING;
 
--- Reemplaza solo las filas de este fixture para que las recargas no dupliquen imágenes.
-DELETE FROM product_images WHERE file_id LIKE 'demo-catalog:%';
+-- Conserva las imágenes existentes y sus metadatos en las recargas.
 INSERT INTO product_images (id, product_id, file_id, file_path, width, height, alt, position)
 SELECT v.id, p.id, 'demo-catalog:' || v.product_slug,
        '/products/' || p.id::text || '/1.jpg', 1200, 1200, v.alt, 0
@@ -148,7 +124,8 @@ SELECT v.id, p.id, 'demo-catalog:' || v.product_slug,
     ('01a27c26-1400-7eee-8000-000000000005'::uuid, 'envase-cuidado-personal-vidrio', 'Envase de vidrio de cuidado personal con tapa de polipropileno sobre fondo blanco'),
     ('01a27c26-1400-7eee-8000-000000000006'::uuid, 'recipiente-cocina-vidrio', 'Recipiente de vidrio para cocina con tapa de polipropileno sobre fondo blanco')
   ) AS v (id, product_slug, alt)
-  JOIN products p ON p.slug = v.product_slug;
+  JOIN products p ON p.slug = v.product_slug
+ON CONFLICT (id) DO NOTHING;
 
 DO $$
 DECLARE
@@ -165,26 +142,28 @@ BEGIN
   SELECT count(*) INTO v_skus FROM product_skus s JOIN products p ON p.id = s.product_id
    WHERE p.slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
                     'manta-textil-reciclada', 'envase-cuidado-personal-vidrio', 'recipiente-cocina-vidrio')
-     AND s.active AND s.stock_on_hand > 0;
+     AND s.sku_code IN ('BOT-750-AZ', 'BOT-750-TR', 'BOL-PP-NA', 'MAN-PET-GR', 'ENV-VID-200', 'REC-VID-750')
+     AND s.active;
   SELECT count(*) INTO v_prices FROM product_prices pr JOIN product_skus s ON s.id = pr.sku_id
    WHERE s.sku_code IN ('BOT-750-AZ', 'BOT-750-TR', 'BOL-PP-NA', 'MAN-PET-GR', 'ENV-VID-200', 'REC-VID-750')
      AND pr.country = 'MX' AND pr.currency = 'MXN';
   SELECT count(*) INTO v_images FROM product_images i JOIN products p ON p.id = i.product_id
    WHERE p.slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
                     'manta-textil-reciclada', 'envase-cuidado-personal-vidrio', 'recipiente-cocina-vidrio')
+     AND i.file_id = 'demo-catalog:' || p.slug
      AND i.alt <> '' AND i.file_path <> '';
   SELECT count(*) INTO v_bad FROM products p
-   LEFT JOIN product_skus s ON s.product_id = p.id AND s.active
-   LEFT JOIN product_prices pr ON pr.sku_id = s.id AND pr.country = 'MX'
-   LEFT JOIN product_images i ON i.product_id = p.id
-   LEFT JOIN product_materials pm ON pm.product_id = p.id
-   LEFT JOIN materials m ON m.code = pm.material_code
    WHERE p.slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
                     'manta-textil-reciclada', 'envase-cuidado-personal-vidrio', 'recipiente-cocina-vidrio')
-     AND (s.id IS NULL OR pr.currency <> 'MXN' OR i.alt IS NULL OR i.alt = '' OR m.code IS NULL);
+     AND (NOT EXISTS (SELECT 1 FROM product_skus s JOIN product_prices pr ON pr.sku_id = s.id
+                       WHERE s.product_id = p.id AND s.active AND pr.country = 'MX' AND pr.currency = 'MXN')
+       OR NOT EXISTS (SELECT 1 FROM product_images i WHERE i.product_id = p.id
+                       AND i.file_id = 'demo-catalog:' || p.slug AND i.alt <> '' AND i.file_path <> '')
+       OR NOT EXISTS (SELECT 1 FROM product_materials pm JOIN materials m ON m.code = pm.material_code
+                       WHERE pm.product_id = p.id));
 
   IF v_products <> 6 THEN RAISE EXCEPTION 'Productos activos esperados: 6; obtenidos: %', v_products; END IF;
-  IF v_skus <> 6 THEN RAISE EXCEPTION 'SKUs activos con stock esperados: 6; obtenidos: %', v_skus; END IF;
+  IF v_skus <> 6 THEN RAISE EXCEPTION 'SKUs activos esperados: 6; obtenidos: %', v_skus; END IF;
   IF v_prices <> 6 THEN RAISE EXCEPTION 'Precios MXN esperados: 6; obtenidos: %', v_prices; END IF;
   IF v_images <> 6 THEN RAISE EXCEPTION 'Imágenes con texto alternativo esperadas: 6; obtenidas: %', v_images; END IF;
   IF v_bad <> 0 THEN RAISE EXCEPTION 'Productos demo con SKU/precio/imagen/material incompletos: %', v_bad; END IF;

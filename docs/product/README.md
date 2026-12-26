@@ -27,14 +27,21 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 | `test-data/load-and-verify-2026.1.sql` | Procedimiento reproducible de carga (upsert) y verificación de consistencia interna contra PostgreSQL (conteos, FKs y valores esperados). |
 | `test-data/validate-2026.1.py` | Validador canónico de correspondencia: lee el JSON, verifica UUIDv7 y compara JSON ↔ CSV ↔ SQL (IDs, códigos, unidades, valores, fuentes y notas). Termina con exit code ≠ 0 ante cualquier discrepancia. |
 | `test-data/load-demo-catalog.sql` | Carga idempotente de una marca y seis productos sintéticos con materiales, SKUs, precios MXN, stock, envío e imágenes con texto alternativo. Verifica la carga y no escribe `product_impact`. |
+| `test-data/test-demo-catalog.sql` | Prueba de regresión en PostgreSQL con una base vacía y desechable. Verifica recargas con stock agotado, reservas e imágenes adicionales. |
 
 ## Carga reproducible del demo
 
 En una base inicializada con `backend/src/main/resources/db/migration/V1__baseline_schema.sql`, ejecutar primero `test-data/load-and-verify-2026.1.sql` y después `test-data/load-demo-catalog.sql`. La segunda carga usa las categorías y materiales del set `2026.1` y falla con una excepción explícita si falta alguno de sus prerrequisitos.
 
-El catálogo es sintético y está limitado a `MX`/`MXN`. La botella Agua Viva conserva la ficha canónica de `ARCHITECTURE.md` §6.1. Los otros productos se alinean con materiales y categorías documentados; el producto textil señala el uso de PET reciclado como proxy. Los `file_path` son rutas de demostración, no credenciales ni referencias a documentos privados. Cada imagen incluye texto alternativo. En recargas, la carga conserva el stock existente para no restaurar inventario ya vendido o reservado. El endpoint público debe exponer productos `ACTIVE`; la carga no añade operaciones de edición de marca ni endpoints.
+El catálogo es sintético y está limitado a `MX`/`MXN`. La botella Agua Viva conserva los principales datos comerciales y materiales del ejemplo de `ARCHITECTURE.md` §6.1 y utiliza las referencias del conjunto ambiental `2026.1`; no reproduce todos los campos de presentación de ese ejemplo. Los otros productos se alinean con materiales y categorías documentados; el producto textil señala el uso de PET reciclado como proxy. Los `file_path` son rutas de demostración, no credenciales ni referencias a documentos privados. Cada imagen incluye texto alternativo. En recargas, la carga conserva el stock existente para no restaurar inventario ya vendido o reservado. El endpoint público debe exponer productos `ACTIVE`; la carga no añade operaciones de edición de marca ni endpoints.
 
 Los registros de `product_materials` son **insumos**. No se precargan cifras en `product_impact`: el cálculo y su publicación corresponden exclusivamente a `ImpactService` del issue #11.
+
+Para ejecutar la regresión, usar `psql -v ON_ERROR_STOP=1 -f test-data/test-demo-catalog.sql` con la conexión configurada hacia una base vacía y desechable. El script inicializa el esquema y carga los datos de prueba.
+
+La carga inserta registros faltantes y conserva los existentes ante conflictos. Si los datos existentes dejan de cumplir las condiciones del fixture, la validación informa el problema y revierte esa carga. No restablece precios, descripciones, inventario ni metadatos editados.
+
+Las rutas `demo-catalog` son referencias sintéticas y no acreditan archivos disponibles en ImageKit. Antes de la demo se debe comprobar la entrega de las imágenes utilizadas con el endpoint configurado. El panel permitirá registrar imágenes existentes o subir las elegidas por la marca y publicar el producto desde la aplicación.
 
 ## Reglas
 
