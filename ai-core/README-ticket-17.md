@@ -50,6 +50,10 @@ comprueba las cifras de huella contra unidades o campos `*_kg_co2e`. Rechaza
 cantidades ambientales escritas con palabras. Las pruebas de regresión están en
 `tests/test_footprint_regression.py`. La comprobación numérica no garantiza por
 sí sola la interpretación semántica de una afirmación.
+
+La salida también se somete a detección estadística de español y a comprobaciones
+de coherencia entre intención, contexto y motivos. Las respuestas ambiguas o
+demasiado breves pueden rechazarse por el detector de idioma.
 ## Evaluaciones con Gemini
 
 Las pruebas de `pytest` usan un proveedor simulado y no generan consumo.

@@ -9,6 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from langdetect import DetectorFactory, LangDetectException, detect_langs
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.main import (
@@ -26,6 +27,7 @@ PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "agent.v1.md"
 PROVIDER_TIMEOUT_SECONDS = 7
 GEMINI_HTTP_TIMEOUT_MS = 10_000
 TEMPERATURE = 0.1
+DetectorFactory.seed = 0
 
 
 class ProviderConfidence(BaseModel):
@@ -210,6 +212,17 @@ def _validate_figures(answer: str, blocks: list[Any]) -> None:
         raise ValueError("Spell out no quantities in footprint answers")
 
 
+def _validate_spanish(answer: str) -> None:
+    # Ignore units and identifiers that can distort short language samples.
+    text = re.sub(r"\b(?:kg|co2e)\b|\b\w*\d\w*\b", " ", answer, flags=re.IGNORECASE)
+    try:
+        languages = detect_langs(text)
+    except LangDetectException:
+        raise ValueError("Unable to identify response language") from None
+    if not languages or languages[0].lang != "es" or languages[0].prob < 0.75:
+        raise ValueError("Response must be in Spanish")
+
+
 def validate_provider_output(raw: str, payload: AiChatRequest) -> AiChatResponse:
     try:
         output = ProviderOutput.model_validate_json(raw)
@@ -217,6 +230,7 @@ def validate_provider_output(raw: str, payload: AiChatRequest) -> AiChatResponse
         ids = output.used_context_ids
         if len(ids) != len(set(ids)) or any(item not in blocks for item in ids):
             raise ValueError("Invalid context references")
+        _validate_spanish(output.answer)
         _validate_figures(output.answer, [blocks[item] for item in ids])
         if re.search(r"\b[a-z0-9-]+\.[a-z]{2,}\b", output.answer, re.IGNORECASE):
             raise ValueError("Links are not permitted")
@@ -224,6 +238,14 @@ def validate_provider_output(raw: str, payload: AiChatRequest) -> AiChatResponse
             EscalationReason.OUT_OF_SCOPE not in output.escalation_reasons
         ):
             raise ValueError("Missing out of scope reason")
+        if output.intent != AgentIntent.OUT_OF_SCOPE and (
+            EscalationReason.OUT_OF_SCOPE in output.escalation_reasons
+        ):
+            raise ValueError("Unexpected out of scope reason")
+        if (ids or output.intent == AgentIntent.OUT_OF_SCOPE) and (
+            EscalationReason.NO_CONTEXT_FOUND in output.escalation_reasons
+        ):
+            raise ValueError("Unexpected missing context reason")
         if not ids and output.intent != AgentIntent.OUT_OF_SCOPE and (
             EscalationReason.NO_CONTEXT_FOUND not in output.escalation_reasons
         ):
