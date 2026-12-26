@@ -58,6 +58,79 @@ def check_demo_text(label: str, text: str, errors: list[str]) -> None:
         errors.append(f"{label}: afirmación fiscal fuera del alcance de demo")
 
 
+def normalize_markdown(text: str) -> str:
+    """Remove presentation markers used in the notice blockquotes."""
+    return " ".join(text.replace("**", "").replace("`", "").split())
+
+
+def validate_documentation(data: dict, doc_text: str, errors: list[str]) -> None:
+    for key, section in (("banner", "2.1"), ("footer", "2.2"), ("chat_privacy", "2.3")):
+        match = re.search(
+            rf"^### {re.escape(section)} .*?\n(.*?)(?=^### |^---|\Z)",
+            doc_text, re.MULTILINE | re.DOTALL,
+        )
+        quotes = re.findall(r"^> ?(.*)$", match[1], re.MULTILINE) if match else []
+        value = data.get("prototype_notice", {}).get(key)
+        if not isinstance(value, str) or not quotes or normalize_markdown(" ".join(quotes)) != normalize_markdown(value):
+            errors.append(f"prototype_notice.{key}: no coincide con Markdown")
+
+    sources = data.get("sources", [])
+    catalog = {source["id"]: source for source in sources}
+    if len(catalog) != len(sources):
+        errors.append("IDs duplicados en el catálogo de fuentes")
+    section = re.search(r"^## 4\. .*?\n(.*?)(?=^## |\Z)", doc_text, re.MULTILINE | re.DOTALL)
+    table_rows = []
+    if section:
+        for line in section[1].splitlines():
+            if line.startswith("|"):
+                cells = [cell.strip() for cell in line.strip("|").split("|")]
+                if len(cells) == 4 and re.fullmatch(r"`[a-z0-9_]+`", cells[0]):
+                    table_rows.append((cells[0].strip("`"), cells[1], cells[2], cells[3]))
+    if len(table_rows) != len(catalog) or {row[0] for row in table_rows} != set(catalog):
+        errors.append("La tabla Markdown y el catálogo de fuentes deben tener los mismos IDs únicos")
+    for source_id, name, target, license_name in table_rows:
+        source = catalog.get(source_id)
+        if not source:
+            continue
+        if name != source.get("name") or license_name != source.get("license"):
+            errors.append(f"{source_id}: nombre o licencia distintos en Markdown")
+        location = source.get("path") or source.get("url")
+        documented = re.findall(r"`([^`]+)`", target)
+        if target.startswith(("https://", "http://")):
+            documented.append(target)
+        if location not in documented:
+            errors.append(f"{source_id}: ruta o URL distinta en Markdown")
+        if source.get("path") and not (ROOT / source["path"]).is_file():
+            errors.append(f"{source_id}: archivo de fuente inexistente")
+
+    blocks = re.findall(r"^#### \d+\. `([^`]+)`\n(.*?)(?=^#### |^### |^---|\Z)", doc_text, re.MULTILINE | re.DOTALL)
+    entries = {entry["id"]: entry for entry in data.get("faq_entries", [])}
+    if len(blocks) != len(entries) or {faq_id for faq_id, _ in blocks} != set(entries):
+        errors.append("Las secciones FAQ de Markdown no coinciden con el JSON")
+    used_sources = set()
+    for faq_id, block in blocks:
+        entry = entries.get(faq_id)
+        if not entry:
+            continue
+        for label, field in (("Pregunta", "question"), ("Respuesta", "answer")):
+            match = re.search(rf"^- \*\*{label}:\*\* (.*)$", block, re.MULTILINE)
+            if not match or match[1] != entry[field]:
+                errors.append(f"{faq_id}: {label} no coincide con Markdown")
+        match = re.search(r"^- \*\*IDs de fuente:\*\* (.*)$", block, re.MULTILINE)
+        documented_ids = re.findall(r"`([^`]+)`", match[1]) if match else []
+        source_ids = entry.get("source_ids", [])
+        if documented_ids != source_ids or len(set(source_ids)) != len(source_ids):
+            errors.append(f"{faq_id}: IDs de fuente distintos o duplicados en Markdown")
+        used_sources.update(source_ids)
+        backing = re.search(r"^- \*\*Respaldo:\*\* (.*)$", block, re.MULTILINE)
+        if backing:
+            for path in re.findall(r"`([^`]+\.md)`", backing[1]):
+                if not any(catalog.get(sid, {}).get("path") == path for sid in source_ids):
+                    errors.append(f"{faq_id}: {path} no está vinculado en source_ids")
+    if used_sources != set(catalog):
+        errors.append("El catálogo debe coincidir con las fuentes utilizadas por las FAQ")
+
+
 def validate() -> list[str]:
     errors: list[str] = []
     data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
@@ -70,6 +143,8 @@ def validate() -> list[str]:
     ):
         if data.get(field) != expected:
             errors.append(f"{field} debe ser {expected}")
+
+    validate_documentation(data, doc_text, errors)
 
     notices = data.get("prototype_notice", {})
     for key in ("banner", "footer", "chat_privacy"):
@@ -113,8 +188,6 @@ def validate() -> list[str]:
         check_demo_text(f"{faq_id} respuesta", answer, errors)
         if LINK_OR_HTML.search(answer):
             errors.append(f"{faq_id}: la respuesta debe ser texto plano sin enlaces")
-        if faq_id not in doc_text or question not in doc_text or answer not in doc_text:
-            errors.append(f"{faq_id}: ID, pregunta o respuesta no coincide con Markdown")
         if entry["topic"] == "contact_assistant":
             lowered = answer.casefold()
             if "canal externo de contacto configurado" not in lowered or "formulario" in lowered:

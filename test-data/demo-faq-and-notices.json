@@ -45,6 +45,20 @@
       "year": 2026,
       "license": "Internal project documentation",
       "path": "ARCHITECTURE.md"
+    },
+    {
+      "id": "product_factor_sources_2026_1",
+      "name": "EcoShop Trazabilidad de factores 2026.1 (issue #5)",
+      "year": 2026,
+      "license": "Internal project documentation",
+      "path": "docs/product/factor-sources.md"
+    },
+    {
+      "id": "product_calculation_examples_2026_1",
+      "name": "EcoShop Ejemplos de cálculo 2026.1 (issue #5)",
+      "year": 2026,
+      "license": "Internal project documentation",
+      "path": "docs/product/calculation-examples.md"
     }
   ],
   "faq_entries": [
@@ -80,7 +94,8 @@
       "answer": "La huella se expresa en kg CO2e por unidad y suma tres componentes: los materiales del producto, su embalaje y el transporte estimado hasta México. El cálculo lo realiza únicamente el Backend con factores de emisión públicos del conjunto versionado 2026.1, redondeando el resultado interno a tres decimales y mostrando dos decimales en pantalla. Si un producto no tiene datos completos o su material no cuenta con factor verificado, no se inventa una cifra.",
       "source_ids": [
         "architecture_v1_6",
-        "product_factors_2026_1"
+        "product_factors_2026_1",
+        "product_calculation_examples_2026_1"
       ]
     },
     {
@@ -94,7 +109,8 @@
         "defra_2026_collection",
         "defra_2026_freight",
         "product_factors_2026_1",
-        "product_missing_data_2026_1"
+        "product_missing_data_2026_1",
+        "product_factor_sources_2026_1"
       ]
     },
     {
@@ -148,7 +164,7 @@
       "country_scope": "MX",
       "published": true,
       "question": "¿Cómo funciona el asistente de EcoShop y cómo puedo contactar a una persona?",
-      "answer": "El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado.",
+      "answer": "El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado. En esta demo se muestra ecoshopatencion@example.com como correo ilustrativo no operativo; no recibe solicitudes.",
       "source_ids": [
         "architecture_v1_6"
       ]

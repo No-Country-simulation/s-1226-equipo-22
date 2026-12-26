@@ -45,11 +45,13 @@ Todas las entradas se publican con `country_scope = 'MX'` y `published = true` e
 - **Pregunta:** ¿Qué es EcoShop y qué incluye este catálogo de demostración?
 - **Respuesta:** EcoShop es un prototipo de tienda en línea multimarca de productos sostenibles habilitado únicamente para México (MX), con precios expresados en MXN. El catálogo de esta demo utiliza una marca y productos sintéticos repartidos en cinco categorías (botellas y termos, bolsas reutilizables, textiles del hogar, cuidado personal y cocina sostenible) para mostrar cómo se presentan los productos y su impacto ambiental estimado. No opera como una tienda comercial real.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §0.3 y §17.1; `docs/product/environmental-factors-2026.1.md` §1.1 y §9.
+- **IDs de fuente:** `architecture_v1_6`, `product_factors_2026_1`.
 
 #### 2. `01a27c26-1400-7ccc-8000-000000000002`
 - **Pregunta:** ¿Cómo se eligen las alternativas de menor huella que aparecen en un producto?
 - **Respuesta:** El sistema muestra hasta tres alternativas activas de la misma categoría que tengan stock disponible en México y una huella ambiental estimada menor que la del producto que estás viendo. Se ordenan primero por menor huella estimada y, en caso de empate, por precio. Se calculan mediante reglas directas sobre el catálogo, sin aprendizaje automático, y siempre como valores estimados.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §9.8.
+- **IDs de fuente:** `architecture_v1_6`.
 
 ---
 
@@ -59,21 +61,25 @@ Todas las entradas se publican con `country_scope = 'MX'` y `published = true` e
 - **Pregunta:** ¿Cómo se calcula la huella ambiental estimada de un producto?
 - **Respuesta:** La huella se expresa en kg CO2e por unidad y suma tres componentes: los materiales del producto, su embalaje y el transporte estimado hasta México. El cálculo lo realiza únicamente el Backend con factores de emisión públicos del conjunto versionado 2026.1, redondeando el resultado interno a tres decimales y mostrando dos decimales en pantalla. Si un producto no tiene datos completos o su material no cuenta con factor verificado, no se inventa una cifra.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §9.2; `docs/product/environmental-factors-2026.1.md` §1 y §7; `docs/product/calculation-examples.md`.
+- **IDs de fuente:** `architecture_v1_6`, `product_factors_2026_1`, `product_calculation_examples_2026_1`.
 
 #### 4. `01a27c26-1400-7ccc-8000-000000000004`
 - **Pregunta:** ¿Qué fuentes respaldan los datos ambientales y qué límites tienen estas estimaciones?
 - **Respuesta:** Los factores de materiales, embalaje y transporte del conjunto 2026.1 provienen de la publicación oficial UK Government GHG Conversion Factors for Company Reporting 2026 de DEFRA/DESNZ (Reino Unido, licencia Open Government Licence v3.0). Estas cifras son estimaciones del prototipo y no sustituyen un análisis de ciclo de vida certificado. Sus límites principales son: la distancia doméstica en México usa un valor sintético de referencia de 1000 km por carretera (no calcula rutas reales por código postal), la categoría de textiles del hogar utiliza PET reciclado como aproximación y no representa fibras naturales, y materiales sin factor abierto verificable (como acero inoxidable o aluminio) no forman parte de este conjunto.
 - **Respaldo:** DEFRA/DESNZ GHG Conversion Factors 2026 (OGL v3.0); `docs/product/environmental-factors-2026.1.md` §7–§10; `docs/product/factor-sources.md`; `docs/product/missing-data.md`.
+- **IDs de fuente:** `defra_2026_collection`, `defra_2026_freight`, `product_factors_2026_1`, `product_missing_data_2026_1`, `product_factor_sources_2026_1`.
 
 #### 5. `01a27c26-1400-7ccc-8000-000000000005`
 - **Pregunta:** ¿Qué significan la calidad del dato, el nivel de impacto y el ahorro estimado?
 - **Respuesta:** Cada huella se muestra acompañada de su calidad: ESTIMATED cuando la calcula la plataforma con el conjunto 2026.1, DECLARED si la aporta la marca sin verificación externa, o VERIFIED si cuenta con un informe LCA verificado. Para asignar el nivel de impacto (LOW_IMPACT, MEDIUM_IMPACT o HIGH_IMPACT) se compara la huella del producto contra un producto de referencia de la misma categoría (no un promedio de mercado). Por eso, cuando se muestra un ahorro, siempre se indica que es estimado frente a un producto de referencia de la categoría, y la comparación solo aplica entre productos funcionalmente comparables. Si la categoría no tiene referencia, el producto queda como UNRATED y no se muestra ahorro; los productos HIGH_IMPACT se muestran con la misma transparencia.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §9.3, §9.4 y §9.6; `docs/product/environmental-factors-2026.1.md` §9 y §9.1.
+- **IDs de fuente:** `architecture_v1_6`, `product_factors_2026_1`.
 
 #### 6. `01a27c26-1400-7ccc-8000-000000000006`
 - **Pregunta:** ¿Cuándo se muestran sellos ambientales y qué significa el nivel NEUTRAL?
 - **Respuesta:** Los sellos o certificaciones solo se muestran si fueron verificados (estado VERIFIED) y siguen vigentes; en la demo no se exhibe ninguna certificación sin respaldo. El nivel NEUTRAL solo se asigna cuando existe una certificación de carbono neutral verificada y vigente, se describe como compensado según certificación verificada y siempre se muestra junto con la huella bruta del producto, porque ningún producto se presenta como exento de emisiones.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §9.4 y §9.6 (reglas 3 y 4).
+- **IDs de fuente:** `architecture_v1_6`.
 
 ---
 
@@ -83,11 +89,13 @@ Todas las entradas se publican con `country_scope = 'MX'` y `published = true` e
 - **Pregunta:** ¿Cómo funciona la compra de prueba en esta demo?
 - **Respuesta:** Puedes armar el carrito sin iniciar sesión, pero para pasar al checkout debes iniciar sesión con una cuenta de prueba. El pago se realiza mediante Mercado Pago (Checkout Pro) en modo de pruebas para México (MXN): EcoShop redirige a Mercado Pago, nunca recibe datos de tarjeta y confirma el estado del pago directamente contra Mercado Pago. Al ser un prototipo de demostración, no se realizan cobros comerciales reales ni envíos físicos.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §1.1.B, §10.1, §10.2 y §13.1.
+- **IDs de fuente:** `architecture_v1_6`.
 
 #### 8. `01a27c26-1400-7ccc-8000-000000000008`
 - **Pregunta:** ¿Qué ocurre con el stock y los precios durante el checkout de prueba?
 - **Respuesta:** Antes de crear el pedido, el Backend cotiza y revalida cada SKU, el precio vigente en MXN, la tarifa de envío, la dirección y el stock disponible. Al confirmar el checkout, el stock se reserva de forma temporal durante 30 minutos mientras el pedido permanece pendiente de pago, y el impacto ambiental estimado queda guardado como instantánea del pedido. Si el precio cambió respecto al carrito, el sistema avisa para revisar el nuevo total antes de pagar.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §4.1, §6.2, §9.7 y §11.2–§11.3.
+- **IDs de fuente:** `architecture_v1_6`.
 
 ---
 
@@ -95,22 +103,23 @@ Todas las entradas se publican con `country_scope = 'MX'` y `published = true` e
 
 #### 9. `01a27c26-1400-7ccc-8000-000000000009`
 - **Pregunta:** ¿Cómo funciona el asistente de EcoShop y cómo puedo contactar a una persona?
-- **Respuesta:** El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado.
+- **Respuesta:** El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado. En esta demo se muestra ecoshopatencion@example.com como correo ilustrativo no operativo; no recibe solicitudes.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §4.2, §5.2, §6.3 y §12.2.
+- **IDs de fuente:** `architecture_v1_6`.
 
 ---
 
 ## 4. Fuentes oficiales y enlaces de respaldo
 
-| Referencia | URL / Ruta | Licencia / Tipo |
-| --- | --- | --- |
-| DEFRA/DESNZ GHG Conversion Factors 2026 — colección ("Material use") | https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting | Open Government Licence v3.0 (OGL v3.0) |
-| DEFRA/DESNZ GHG Conversion Factors 2026 — publicación ("Freighting goods") | https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026 | Open Government Licence v3.0 (OGL v3.0) |
-| Metodología y set versionado `2026.1` | `docs/product/environmental-factors-2026.1.md` | Documentación interna (issue #5) |
-| Trazabilidad ampliada por factor | `docs/product/factor-sources.md` | Documentación interna (issue #5) |
-| Datos faltantes y límites conocidos | `docs/product/missing-data.md` | Documentación interna (issue #5) |
-| Ejemplos de cálculo | `docs/product/calculation-examples.md` | Documentación interna (issue #5) |
-| Arquitectura y contratos vigentes | `ARCHITECTURE.md` (v1.6) | Fuente de verdad técnica |
+| ID | Referencia | URL / Ruta | Licencia / Tipo |
+| --- | --- | --- | --- |
+| `defra_2026_collection` | DEFRA/DESNZ UK Government GHG Conversion Factors for Company Reporting 2026 (Material use) | https://www.gov.uk/government/collections/government-conversion-factors-for-company-reporting | Open Government Licence v3.0 (OGL v3.0) |
+| `defra_2026_freight` | DEFRA/DESNZ UK Government GHG Conversion Factors for Company Reporting 2026 (Freighting goods) | https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026 | Open Government Licence v3.0 (OGL v3.0) |
+| `product_factors_2026_1` | EcoShop Factores ambientales 2026.1 (issue #5) | `docs/product/environmental-factors-2026.1.md` | Internal project documentation |
+| `product_missing_data_2026_1` | EcoShop Datos faltantes y límites conocidos 2026.1 (issue #5) | `docs/product/missing-data.md` | Internal project documentation |
+| `architecture_v1_6` | EcoShop Arquitectura Base y Contratos de Integración v1.6 | `ARCHITECTURE.md` | Internal project documentation |
+| `product_factor_sources_2026_1` | EcoShop Trazabilidad de factores 2026.1 (issue #5) | `docs/product/factor-sources.md` | Internal project documentation |
+| `product_calculation_examples_2026_1` | EcoShop Ejemplos de cálculo 2026.1 (issue #5) | `docs/product/calculation-examples.md` | Internal project documentation |
 
 ---
 
@@ -121,3 +130,5 @@ Todas las entradas se publican con `country_scope = 'MX'` y `published = true` e
 - [x] **Anti-greenwashing (`ARCHITECTURE.md` §9.6):** usa *"estimado frente a un producto de referencia de la categoría"* (nunca "promedio de la categoría"); evita "libre de CO2" / "cero emisiones"; aclara que `NEUTRAL` requiere certificación verificada y vigente junto con huella bruta.
 - [x] **Aviso de prototipo:** identifica la experiencia como prototipo de demostración para `MX` / `MXN` y aclara que las cifras ambientales son estimaciones y los pagos son de prueba.
 - [x] **Sin contenido fuera de alcance:** no incluye políticas legales, fiscales ni de devoluciones, no habilita ni describe países distintos de México (`MX`), y no inventa cifras ni certificaciones.
+
+Para reproducir las comprobaciones desde la raíz del repositorio, ejecuta `python test-data/validate-demo-faq.py` y `python -m unittest discover -s test-data -p test_validate_demo_faq.py`.
