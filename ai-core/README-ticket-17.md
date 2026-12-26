@@ -48,12 +48,21 @@ El prompt versionado está en `prompts/agent.v1.md`.
 El validador contrasta los números de la respuesta con los bloques citados y
 comprueba las cifras de huella contra unidades o campos `*_kg_co2e`. Rechaza
 cantidades ambientales escritas con palabras. Las pruebas de regresión están en
-`tests/test_footprint_regression.py`. La comprobación numérica no garantiza por
-sí sola la interpretación semántica de una afirmación.
+`tests/test_footprint_regression.py`. La comprobación numérica no garantiza que
+las afirmaciones no numéricas estén respaldadas ni que una cifra se atribuya
+al producto correcto. El prompt exige usar solo los bloques recibidos, pero
+no existe una validación semántica determinista de todas las afirmaciones.
 
 La salida también se somete a detección estadística de español y a comprobaciones
 de coherencia entre intención, contexto y motivos. Las respuestas ambiguas o
 demasiado breves pueden rechazarse por el detector de idioma.
+Para falta de contexto y fuera de alcance se exige el mensaje fijo indicado
+en el prompt. Una respuesta distinta produce 502, incluso si incluye el motivo
+correcto. Esta restricción permite verificar explícitamente ambos escenarios.
+
+El cierre de #17 requiere verificar la integración con #16, que sigue siendo
+un prerrequisito del ticket. Las pruebas locales con proveedor simulado cubren
+el contrato de IA Core y permiten avanzar de forma independiente.
 ## Evaluaciones con Gemini
 
 Las pruebas de `pytest` usan un proveedor simulado y no generan consumo.

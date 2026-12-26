@@ -29,6 +29,10 @@ GEMINI_HTTP_TIMEOUT_MS = 10_000
 TEMPERATURE = 0.1
 DetectorFactory.seed = 0
 
+# Fixed messages make the acceptance criteria verifiable without guessing at semantics.
+NO_CONTEXT_ANSWER = "No tengo información suficiente para responder esta consulta sobre EcoShop."
+OUT_OF_SCOPE_ANSWER = "Esta solicitud está fuera del alcance de EcoShop."
+
 
 class ProviderConfidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -250,6 +254,11 @@ def validate_provider_output(raw: str, payload: AiChatRequest) -> AiChatResponse
             EscalationReason.NO_CONTEXT_FOUND not in output.escalation_reasons
         ):
             raise ValueError("Missing context reason")
+        if output.intent == AgentIntent.OUT_OF_SCOPE:
+            if output.answer.strip() != OUT_OF_SCOPE_ANSWER:
+                raise ValueError("Missing out of scope message")
+        elif not ids and output.answer.strip() != NO_CONTEXT_ANSWER:
+            raise ValueError("Missing insufficient context message")
         confidence = min(output.confidence.intent, output.confidence.grounding)
         reasons = [reason for reason in dict.fromkeys(output.escalation_reasons)
                    if reason != EscalationReason.LOW_CONFIDENCE]

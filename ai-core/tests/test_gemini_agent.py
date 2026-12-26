@@ -71,7 +71,7 @@ def test_no_context_and_low_confidence():
     body = request_body()
     body["context_blocks"] = []
     output = {
-        "answer": "No tengo información suficiente.",
+        "answer": gemini_agent.NO_CONTEXT_ANSWER,
         "intent": "PRODUCT_IMPACT",
         "confidence": {"intent": 0.9, "grounding": 0.1},
         "used_context_ids": [],
@@ -96,7 +96,8 @@ def test_no_context_and_low_confidence():
 ])
 def test_semantic_reasons(intent, ids, reasons, valid):
     body = provider_body() | {
-        "answer": "No tengo información suficiente.",
+        "answer": (gemini_agent.OUT_OF_SCOPE_ANSWER if intent == "OUT_OF_SCOPE"
+                   else gemini_agent.NO_CONTEXT_ANSWER),
         "intent": intent,
         "used_context_ids": ids,
         "escalation_reasons": reasons,
@@ -108,6 +109,42 @@ def test_semantic_reasons(intent, ids, reasons, valid):
     else:
         with pytest.raises(AiOutputInvalidError):
             gemini_agent.validate_provider_output(json.dumps(body), payload)
+
+
+@pytest.mark.parametrize(("intent", "reason", "answer"), [
+    ("PRODUCT_IMPACT", "NO_CONTEXT_FOUND", "El producto es muy sostenible."),
+    ("FAQ", "NO_CONTEXT_FOUND", "Puedes consultar los detalles más adelante."),
+    ("OUT_OF_SCOPE", "OUT_OF_SCOPE", "Puedo ayudarte con esa solicitud."),
+    ("OUT_OF_SCOPE", "OUT_OF_SCOPE", "No tengo información suficiente para responder esta consulta sobre EcoShop."),
+])
+def test_rejects_missing_explicit_limitation(intent, reason, answer):
+    body = provider_body() | {
+        "answer": answer,
+        "intent": intent,
+        "used_context_ids": [],
+        "escalation_reasons": [reason],
+    }
+    with pytest.raises(AiOutputInvalidError):
+        gemini_agent.validate_provider_output(
+            json.dumps(body), AiChatRequest.model_validate(request_body())
+        )
+
+
+@pytest.mark.parametrize(("intent", "reason", "answer"), [
+    ("PRODUCT_IMPACT", "NO_CONTEXT_FOUND", gemini_agent.NO_CONTEXT_ANSWER),
+    ("OUT_OF_SCOPE", "OUT_OF_SCOPE", gemini_agent.OUT_OF_SCOPE_ANSWER),
+])
+def test_accepts_explicit_limitation(intent, reason, answer):
+    body = provider_body() | {
+        "answer": answer,
+        "intent": intent,
+        "used_context_ids": [],
+        "escalation_reasons": [reason],
+    }
+    result = gemini_agent.validate_provider_output(
+        json.dumps(body), AiChatRequest.model_validate(request_body())
+    )
+    assert result.answer == answer
 
 
 @pytest.mark.parametrize("answer", [
