@@ -627,7 +627,7 @@ El Backend traduce estos resultados según la sección 18.1.
 }
 ```
 
-En `FALLBACK`, `answer` es el texto de la mejor entrada de FAQ encontrada (copiado tal cual) o, si no hay ninguna, un mensaje fijo que invita a usar el formulario de contacto. Los bloques derivados de IA (`intent`, `confidence`) son `null` cuando no existe una respuesta válida del servicio.
+En `FALLBACK`, `answer` es el texto de la mejor entrada de FAQ encontrada (copiado tal cual) o, si no hay ninguna, un mensaje fijo que ofrece hablar con una persona. Cuando `handoff.offered = true`, el Frontend muestra el canal externo configurado según §12.2, sin formulario interno ni confirmación de recepción. En la demo, `ecoshopatencion@example.com` es un correo ilustrativo no operativo. Los bloques derivados de IA (`intent`, `confidence`) son `null` cuando no existe una respuesta válida del servicio.
 
 
 ## 7. Estados (Máquinas de Estados)
@@ -909,7 +909,7 @@ La demo muestra una certificación solo si la fuente ya fue verificada y está v
 
 ### 12.2 Escalamiento humano del agente
 
-En la demo, cuando `handoff.offered = true`, el Frontend muestra un canal externo configurado sin afirmar que la solicitud fue recibida. El formulario persistido y su cierre administrativo se definen después en #21 y #26; no se crea un sistema de tickets.
+En la demo, cuando `handoff.offered = true`, el Frontend muestra un canal externo configurado sin afirmar que la solicitud fue recibida. El correo `ecoshopatencion@example.com` es ilustrativo y no operativo; no recibe solicitudes. El formulario persistido y su cierre administrativo se definen después en #21 y #26; no se crea un sistema de tickets.
 
 ---
 
