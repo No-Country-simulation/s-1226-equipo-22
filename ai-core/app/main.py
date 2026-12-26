@@ -252,6 +252,16 @@ async def http_error_handler(_: Request, exc: HTTPException) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content={"error": detail}, headers=exc.headers)
 
 
+@app.exception_handler(Exception)
+async def unexpected_error_handler(request: Request, _: Exception) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", None) or str(uuid4())
+    return JSONResponse(
+        status_code=500,
+        content={"error": {"code": "INTERNAL_ERROR", "message": "Error interno del servidor"}},
+        headers={"X-Request-Id": request_id},
+    )
+
+
 @app.exception_handler(AiOutputInvalidError)
 async def ai_output_invalid_handler(_: Request, __: AiOutputInvalidError) -> JSONResponse:
     return JSONResponse(

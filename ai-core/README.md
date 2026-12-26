@@ -5,7 +5,7 @@ Servicio independiente de IA Core con Python 3.12+, FastAPI y Pydantic v2. Imple
 ## Referencias vigentes
 
 - [Issue #8: Servicio IA Core y contrato](https://github.com/No-Country-simulation/s-1226-equipo-22/issues/8)
-- [ARCHITECTURE.md v1.4 en `develop`](https://github.com/No-Country-simulation/s-1226-equipo-22/blob/develop/ARCHITECTURE.md) (§§ 0.1, 0.2, 4.2, 5 y 8.2)
+- [ARCHITECTURE.md v1.6 en `develop`](https://github.com/No-Country-simulation/s-1226-equipo-22/blob/develop/ARCHITECTURE.md) (§§ 0.1, 0.2, 4.2, 5 y 8.2)
 
 La arquitectura vigente fija Python 3.12+, FastAPI y Pydantic v2. El endpoint recibe JSON con nombres de campos en inglés y usa el formato de error `{ "error": { "code", "message" } }`. El país se configura por entorno (`MX` en la configuración de demo).
 
@@ -46,7 +46,7 @@ pytest -q
 
 ## Contrato de chat
 
-`POST /api/v1/ai/chat` requiere la cabecera `X-Internal-Key`. El cuerpo sigue la sección 5 de `ARCHITECTURE.md` v1.4:
+`POST /api/v1/ai/chat` requiere la cabecera `X-Internal-Key`. El cuerpo sigue la sección 5 de `ARCHITECTURE.md` v1.6:
 
 - `request_id`: UUID v7
 - `locale`: español (`es` o `es-XX`)
