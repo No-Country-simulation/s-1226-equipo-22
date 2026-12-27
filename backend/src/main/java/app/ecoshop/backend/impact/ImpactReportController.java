@@ -39,7 +39,7 @@ public class ImpactReportController {
     }
 
     @GetMapping("/api/v1/brand/metrics")
-    public BrandReport brand(@RequestParam java.util.UUID brandId) {
+    public BrandReport brand(@RequestParam("brand_id") java.util.UUID brandId) {
         var user = users.getProfile(current.requireCurrentUser()).id();
         Integer member = db.queryForObject("select count(*) from brand_members where user_id = ? and brand_id = ?",
                 Integer.class, user, brandId);
