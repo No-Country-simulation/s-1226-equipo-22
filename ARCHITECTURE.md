@@ -48,14 +48,14 @@ Este perfil define el trabajo ejecutable desde el lunes 14 de diciembre de 2026 
 **Incluido en la demo:**
 
 - Un solo país habilitado para la demo: **México (`MX`)**, moneda **`MXN`**, seleccionado por disponibilidad de credenciales de prueba, precios, tarifa de envío y datos ambientales preparados (set `2026.1`). La verificación operativa de credenciales y precios se registra en #30. La demo no implementa requisitos locales específicos.
-- Un catálogo pequeño de productos y una marca cargados como datos de demo; no se requiere completar las pantallas de administración para poblarlos.
+- Un catálogo pequeño y una marca sintéticos para pruebas, además del panel funcional de gestión de productos e imágenes. La demo exige crear un producto desde el panel, cargar imágenes a ImageKit, completar sus datos y publicarlo para verlo en el catálogo público (#25, #45, #46 y #30).
 - Catálogo, fichas, alternativas de menor huella y precios/stock en vivo; el impacto usa factores con fuente y unidad documentadas.
 - Inicio de sesión CUSTOMER, cotización previa, checkout idempotente, reserva de stock y confirmación del pago consultada a Mercado Pago mediante webhook o sincronización bajo demanda.
 - Agente en español con contexto limitado a datos disponibles y respuesta de fallback. Si ofrece derivación humana, muestra el canal de contacto configurado; en este perfil no persiste conversaciones ni solicitudes.
 - Contenido informativo y FAQ suficientes para el recorrido de demo; acceso al canal externo de contacto cuando corresponda.
 - Prueba de extremo a extremo con credenciales de prueba y datos sintéticos. Nunca se marca un pedido como pagado por el retorno del navegador.
 
-**Fuera de esta entrega:** revisión de certificaciones (#14); soporte persistido y correo (#21); paneles de marca y operación (#25 y #26); ampliación a un segundo país y preparación de sus datos ambientales adicionales (#5 y #30; el paquete inicial de factores para México forma parte de esta demo); reembolsos administrativos y reconciliación programada (#19); y eco-wallet o comparación independiente (#9 y #22). La reconstrucción de contenido se hace manualmente según #29. La protección de pago tardío sin stock descrita en §10.4 sí forma parte de la demo. El backlog conserva el resto del alcance sin convertirlo en decisiones abiertas de esta arquitectura. Los datos de demo no usan certificaciones ni comparaciones ambientales sin fuente verificable.
+**Fuera de esta entrega:** revisión de certificaciones (#14); soporte persistido y correo (#21); panel de operaciones (#26); ampliación a un segundo país y preparación de sus datos ambientales adicionales (#5 y #30; el paquete inicial de factores para México forma parte de esta demo); reembolsos administrativos y reconciliación programada (#19); y eco-wallet o comparación independiente (#9 y #22). La reconstrucción de contenido se hace manualmente según #29. La protección de pago tardío sin stock descrita en §10.4 sí forma parte de la demo. Los datos de demo no usan certificaciones ni comparaciones ambientales sin fuente verificable.
 
 ---
 
@@ -114,12 +114,12 @@ IA Core (FastAPI, Render cuenta #2) ───► Gemini API
 | Validación de Turnstile, límites de uso y redacción de datos personales | Backend |
 | Validación del contrato de respuesta de IA y motivos técnicos | Backend |
 | Estado final del chat (`ANSWERED`, `NEEDS_HUMAN`, `FALLBACK`) | Backend |
-| Firma de subidas, verificación de archivos y URLs firmadas | Backend (posterior a demo, #25) |
+| Gestión de imágenes públicas de producto | Backend, Frontend e ImageKit, para la demo (#25, #46) |
 | Envío de correo (cola, reintentos) | Backend (posterior a demo, #21) |
 | Reconstrucción automática del sitio | Backend (posterior a demo, #29) |
 | Interpretación del mensaje, redacción en español, intención, confianza y motivos semánticos de escalamiento | IA Core |
 | Verificación de certificaciones (decisión humana) | PLATFORM_ADMIN, con persistencia del Backend (posterior a demo, #14) |
-| Datos de producto, inventario y avance de envíos de su marca | BRAND_ADMIN, con persistencia del Backend (posterior a demo, #25 y #26) |
+| Datos de producto e inventario de su marca | BRAND_ADMIN, con persistencia del Backend (#25); avance de envíos posterior a demo (#26) |
 | Procesamiento del pago | Mercado Pago |
 | Autenticación de identidad | Auth0 |
 | Almacenamiento y entrega de imágenes y documentos | ImageKit |
@@ -139,7 +139,7 @@ IA Core (FastAPI, Render cuenta #2) ───► Gemini API
 
 Todas las rutas usan `/api/v1`. Los roles son: público, `CUSTOMER`, `BRAND_ADMIN` y `PLATFORM_ADMIN` (sección 13).
 
-Las tablas describen los contratos del sistema. La demo implementa las rutas necesarias para el alcance de §0.3; las operaciones de certificación, soporte/correo, marca y administración se trabajan en #14, #21, #25 y #26 después de la demo.
+Las tablas describen los contratos del sistema. La demo implementa las rutas necesarias para el alcance de §0.3, incluidas las operaciones de catálogo e imágenes de marca. Certificación, soporte/correo y operaciones administrativas ajenas al catálogo permanecen en #14, #21 y #26.
 
 ### 3.1 Públicos
 
@@ -196,6 +196,7 @@ Las tablas describen los contratos del sistema. La demo implementa las rutas nec
 | Método y ruta | Descripción |
 | --- | --- |
 | `POST /admin/brands` | Crea una marca e invita a su propietario. |
+| Gestión administrativa de catálogo | Plataforma aprueba empresas registradas y puede gestionar marcas y productos de cualquier empresa. Los contratos se concretan en #45. |
 | `GET /admin/certifications?status=PENDING_REVIEW`, `GET /admin/certifications/{id}` | Cola de verificación. |
 | `GET /admin/certifications/{id}/document` | URL firmada temporal del documento. |
 | `PATCH /admin/certifications/{id}/review` | Decisión humana (sección 12.1). |
@@ -894,9 +895,9 @@ Si alguna actualización no afecta una fila, se revierte toda la transacción y 
 - Cuando Mercado Pago informa un pago `PENDING` con comprobante en efectivo y fecha de expiración, la reserva se **extiende** hasta esa fecha más una hora.
 - Una tarea cada 5 minutos libera reservas vencidas. **Antes de expirar un pedido, consulta a Mercado Pago**: si hay un pago pendiente vigente, extiende en lugar de expirar. Es idempotente y también corre al arrancar.
 
-### 11.4 Edición por la marca — posterior a la demo (#25)
+### 11.4 Edición por la marca (#25)
 
-La demo carga el stock inicial como dato reproducible. El ajuste de inventario por BRAND_ADMIN se define y se prueba en #25.
+La demo carga el stock inicial como dato reproducible y permite ajustes por BRAND_ADMIN desde el panel. El stock no puede quedar por debajo de las reservas existentes.
 
 ---
 
@@ -928,9 +929,11 @@ Auth0 solo identifica a la persona. Los roles viven en la base de datos:
 - `BRAND_ADMIN`: existe una fila en `brand_members` (`OWNER` o `MANAGER`). Solo opera sobre **su** marca; el identificador de marca nunca se acepta del cliente, se resuelve por la pertenencia.
 - `PLATFORM_ADMIN`: `users.is_platform_admin = true`. El primer administrador se crea con la variable `BOOTSTRAP_PLATFORM_ADMIN_EMAILS` en el primer inicio de sesión con correo **verificado**; los demás los promueve otro PLATFORM_ADMIN.
 
+Los paneles se separan por función. La empresa registra su marca y espera la aprobación de plataforma antes de publicar productos. Sus miembros gestionan únicamente su propia marca. Plataforma administra el sitio, aprueba empresas y puede gestionar productos de cualquier marca. El cliente gestiona su cuenta y compras, con sesión obligatoria para comprar, sin funciones administrativas. El recorrido se entrega en #25, #45 y #15.
+
 ### 13.3 Invitaciones de marca
 
-Invitaciones para miembros y administradores de marca se implementan después de la demo en #7 y #25.
+La gestión de miembros e invitaciones para el recorrido de catálogo se entrega en #45 y #25. La demo requiere una cuenta de marca habilitada.
 
 ### 13.4 Seguridad de cuentas
 
@@ -946,7 +949,7 @@ La eliminación durable de cuenta se define en #7 y se implementa como capacidad
 
 ## 14. Imágenes y Documentos (ImageKit)
 
-La demo usa imágenes públicas preparadas en ImageKit. La base de datos solo guarda referencias (`file_id`, `file_path`), nunca binarios ni URLs completas. Firma de subidas, validación, URLs temporales, limpieza de archivos y operación de cuota se definen con #14 y #25.
+La demo permite gestionar imágenes públicas de producto desde el panel, mediante subida a ImageKit o registro de imágenes existentes de ImageKit. Se admiten inicialmente JPEG, PNG, WebP y AVIF, con un límite configurable de 5 MiB por archivo (#46). La base de datos solo guarda referencias (`file_id`, `file_path`), dimensiones, texto alternativo y posición, nunca binarios ni URLs completas. La gestión de documentos privados continúa en #14.
 
 ### 14.2 Entrega
 
@@ -954,7 +957,7 @@ El Frontend arma `IMAGEKIT_URL_ENDPOINT + file_path` y aplica un marcador de pos
 
 ### 14.3 Cuota y huérfanos
 
-El plan gratuito detiene la entrega al agotar el ancho de banda (límites de referencia: 20 GB al mes y 3 GB de almacenamiento). Si ImageKit falla o se agota la cuota, se muestra el marcador de la sección 14.2. La limpieza de huérfanos y las cargas desde paneles quedan para #14 y #25.
+El plan gratuito detiene la entrega al agotar el ancho de banda (límites de referencia: 20 GB al mes y 3 GB de almacenamiento). Si ImageKit falla o se agota la cuota, se muestra el marcador de la sección 14.2. La gestión de imágenes públicas de producto forma parte de la demo; la limpieza de documentos privados queda en #14.
 
 
 ## 15. Modelo Mínimo de Datos (PostgreSQL en Neon)
@@ -1205,7 +1208,7 @@ La recuperación de la base de datos depende de las opciones del proveedor.
 - Demo: API pública de catálogo, precios y stock; perfiles CUSTOMER y direcciones; cotización, checkout idempotente, reserva, Mercado Pago, webhook y sincronización bajo demanda; cálculo de impacto; puerta Backend para IA, límites y fallback.
 - Contrato Backend ↔ IA Core: normalización, validación de la respuesta, política de timeout, reintento y fallback, y la construcción final de `escalation_reasons`.
 - Migraciones, contratos OpenAPI, datos de demo reproducibles, health, secretos y despliegue manual. Trabajos durables para vencer reservas y procesar pagos tardíos de forma idempotente.
-- Email, roles y paneles administrativos, cargas firmadas, certificaciones, reembolsos administrativos y reconciliación programada se implementan únicamente con sus tickets posteriores (#14, #19, #21, #25 y #26).
+- El catálogo administrativo y las imágenes públicas de producto forman parte de la demo (#25). Email, certificaciones, operaciones administrativas ajenas al catálogo, reembolsos administrativos y reconciliación programada conservan sus tickets posteriores (#14, #19, #21 y #26).
 - Configuración de Render, Neon, Cloudflare y UptimeRobot; validación y despliegue manuales.
 
 ### Squad IA Core
@@ -1222,7 +1225,7 @@ La recuperación de la base de datos depende de las opciones del proveedor.
 
 **Stack:** Next.js (exportación estática), React, TypeScript, Material UI, pnpm.
 
-- Para la demo: catálogo, fichas, alternativas de menor huella, filtros, FAQ y contenido, carrito, checkout y autenticación CUSTOMER. Los paneles de marca y administración se difieren según la sección 0.3.
+- Para la demo: catálogo, fichas, alternativas de menor huella, filtros, FAQ y contenido, carrito, checkout, autenticación y panel de gestión de catálogo según §0.3 y #25. El panel de operaciones permanece posterior a la demo.
 - Widget del agente con estados `ANSWERED`, `NEEDS_HUMAN` y `FALLBACK`. En la demo, el contacto humano usa un canal configurado y no persiste solicitudes.
 - Reglas anti-greenwashing de la sección 9.6, modo oscuro, WCAG 2.2 AA, estados de vacío, cargando y error en toda pantalla.
 - *Loader* de imágenes de ImageKit, SDK de Auth0, consumo del cliente tipado generado desde OpenAPI.
