@@ -1,6 +1,5 @@
-import CircularProgress from "@mui/material/CircularProgress";
-import Typography from "@mui/material/Typography";
 import FeedbackContainer from "../FeedbackContainer/FeedbackContainer";
+import styles from "../FeedbackContainer/FeedbackContainer.module.css";
 
 interface LoadingStateProps {
   message?: string;
@@ -9,15 +8,8 @@ interface LoadingStateProps {
 export function LoadingState({ message = "Cargando..." }: LoadingStateProps) {
   return (
     <FeedbackContainer role="status">
-      <CircularProgress
-        color="primary"
-        size={40}
-        variant="indeterminate"
-        aria-hidden
-      />
-      <Typography variant="body1" component="p" color="text.secondary">
-        {message}
-      </Typography>
+      <span className={styles.spinner} aria-hidden="true" />
+      <p>{message}</p>
     </FeedbackContainer>
   );
 }

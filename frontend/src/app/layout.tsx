@@ -1,19 +1,9 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AppProviders from "@/providers/AppProviders";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import Navbar from "@/components/layout/Navbar/Navbar";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import SiteFooter from "@/components/layout/SiteFooter";
 
 export const metadata: Metadata = {
   title: "EcoShop",
@@ -23,16 +13,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="es"
-      className={`${geistSans.variable} ${geistMono.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang="es" suppressHydrationWarning>
       <body>
         <InitColorSchemeScript attribute="class" />
         <AppProviders>
           <Navbar />
           <main>{children}</main>
+          <SiteFooter />
         </AppProviders>
       </body>
     </html>

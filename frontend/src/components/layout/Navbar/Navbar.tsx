@@ -1,47 +1,111 @@
-import AppBar from "@mui/material/AppBar";
-import Toolbar from "@mui/material/Toolbar";
-import Typography from "@mui/material/Typography";
-import Box from "@mui/material/Box";
-import ThemeSwitcher from "@/components/ThemeSwitcher/ThemeSwitcher";
-import { DesktopNavigation } from "./DesktopNavigation";
-import { MobileNavigation } from "./MobileNavigation";
+"use client";
+
+import { useRef } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useDemoCart } from "@/components/cart/DemoCart";
+import SiteIcon from "../SiteIcon";
+import styles from "./Navbar.module.css";
+
+const links = [
+  { href: "/", label: "Inicio" },
+  { href: "/catalog", label: "Catálogo" },
+  { href: "/#categorias", label: "Categorías" },
+  { href: "/#marcas", label: "Marcas" },
+  { href: "/#impacto", label: "Nuestro impacto" },
+];
 
 export default function Navbar() {
+  const pathname = usePathname();
+  const menu = useRef<HTMLDialogElement>(null);
+  const cart = useDemoCart();
   return (
-    <AppBar
-      position="static"
-      component="header"
-      color="default"
-      elevation={0}
-      sx={{
-        color: "text.primary",
-        bgcolor: "background.paper",
-        borderBottom: 1,
-        borderColor: "divider",
-      }}
-    >
-      <Toolbar
-        sx={{
-          py: 1.5,
-          gap: 2,
-        }}
-      >
-        <Typography
-          variant="h6"
-          component="span"
-          sx={{
-            color: "primary.main",
-            fontWeight: 700,
-            letterSpacing: "0.5px",
-          }}
+    <header className={styles.header}>
+      <div className={styles.inner}>
+        <Link className={styles.logo} href="/" aria-label="EcoShop, inicio">
+          <Image
+            src="/home/logo.webp"
+            width={170}
+            height={38}
+            alt=""
+            unoptimized
+          />
+        </Link>
+        <nav className={styles.desktop} aria-label="Navegación principal">
+          {links.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={pathname === href ? "page" : undefined}
+            >
+              {label}
+              {label === "Categorías" && <span aria-hidden="true">⌄</span>}
+            </Link>
+          ))}
+        </nav>
+        <form
+          className={styles.search}
+          action="/catalog"
+          method="get"
+          role="search"
         >
-          EcoShop
-        </Typography>
-        <DesktopNavigation />
-        <MobileNavigation />
-        <Box sx={{ flex: 1 }} />
-        <ThemeSwitcher />
-      </Toolbar>
-    </AppBar>
+          <label className={styles.srOnly} htmlFor="product-search">
+            Buscar productos
+          </label>
+          <button type="submit" aria-label="Buscar">
+            <SiteIcon name="search" />
+          </button>
+          <input
+            id="product-search"
+            name="search"
+            placeholder="Buscar productos..."
+          />
+        </form>
+        <div className={styles.actions}>
+          <Link href="/account" aria-label="Mi cuenta">
+            <SiteIcon name="account" />
+          </Link>
+          <button
+            type="button"
+            onClick={cart.open}
+            aria-label={`Abrir carrito, ${cart.count} productos`}
+          >
+            <SiteIcon name="cart" />
+            <span className={styles.badge}>{cart.count}</span>
+          </button>
+          <button
+            className={styles.menuButton}
+            type="button"
+            aria-label="Abrir menú de navegación"
+            aria-haspopup="dialog"
+            onClick={() => menu.current?.showModal()}
+          >
+            <SiteIcon name="menu" />
+          </button>
+        </div>
+        <dialog
+          ref={menu}
+          className={styles.dialog}
+          aria-label="Menú de navegación"
+        >
+          <button type="button" onClick={() => menu.current?.close()}>
+            Cerrar menú
+          </button>
+          <nav aria-label="Navegación móvil">
+            {links.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => menu.current?.close()}
+                aria-current={pathname === href ? "page" : undefined}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </dialog>
+      </div>
+    </header>
   );
 }

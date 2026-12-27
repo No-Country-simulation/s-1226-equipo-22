@@ -1,5 +1,5 @@
-import Box from "@mui/material/Box";
 import type { ReactNode } from "react";
+import styles from "./FeedbackContainer.module.css";
 
 type FeedbackRole = "status" | "alert";
 interface FeedbackContainerProps {
@@ -12,20 +12,8 @@ export default function FeedbackContainer({
   children,
 }: FeedbackContainerProps) {
   return (
-    <Box
-      role={role}
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 2,
-        py: 6,
-        px: 2,
-        textAlign: "center",
-      }}
-    >
+    <div role={role} className={styles.container}>
       {children}
-    </Box>
+    </div>
   );
 }

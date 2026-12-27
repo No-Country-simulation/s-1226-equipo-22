@@ -8,6 +8,8 @@
     "lint": "eslint",
     "api:generate": "openapi-typescript ../docs/api/openapi.yaml -o src/lib/api/schema.d.ts",
     "api:check": "pnpm api:generate --check",
+    "demo:generate": "node scripts/sync-demo-content.mjs",
+    "demo:check": "node scripts/sync-demo-content.mjs --check",
     "size": "node scripts/size.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs"

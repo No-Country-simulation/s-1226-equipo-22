@@ -10,6 +10,6 @@
   padding: 6px 8px;
   border-radius: 6px;
   background: var(--mui-palette-background-paper);
-  color: inherit;
+  color: var(--mui-palette-text-primary);
   border: 1px solid currentColor;
 }

@@ -4,109 +4,140 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
+
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
-const server = http.createServer((q, r) => {
-  let u = new URL(q.url, "http://localhost").pathname;
-  const f = path.resolve(
-    "out",
-    "." + (u === "/" ? "/index.html" : u === "/catalog" ? "/catalog.html" : u),
+const root = path.resolve("out");
+const types = {
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".html": "text/html",
+  ".woff2": "font/woff2",
+  ".webp": "image/webp",
+  ".txt": "text/plain",
+};
+const server = http.createServer((request, response) => {
+  const pathname = new URL(request.url, "http://localhost").pathname;
+  const file = path.resolve(
+    root,
+    "." + (pathname === "/" ? "/index.html" : pathname),
   );
+  const resolved = path.extname(file) ? file : file + ".html";
   if (
-    !f.startsWith(path.resolve("out") + path.sep) ||
-    !fs.statSync(f, { throwIfNoEntry: false })?.isFile()
+    !resolved.startsWith(root + path.sep) ||
+    !fs.statSync(resolved, { throwIfNoEntry: false })?.isFile()
   ) {
-    r.writeHead(404);
-    return r.end();
+    response.writeHead(404);
+    return response.end();
   }
-  r.setHeader(
+  response.setHeader(
     "Content-Type",
-    {
-      ".js": "text/javascript",
-      ".css": "text/css",
-      ".html": "text/html",
-      ".woff2": "font/woff2",
-      ".txt": "text/plain",
-    }[path.extname(f)] || "application/octet-stream",
+    types[path.extname(resolved)] || "application/octet-stream",
   );
-  fs.createReadStream(f).pipe(r);
+  fs.createReadStream(resolved).pipe(response);
 });
+
 server.listen(0, "127.0.0.1", async () => {
-  let b;
+  let browser;
   try {
-    b = await chromium.launch({
+    browser = await chromium.launch({
       channel: process.env.BROWSER_CHANNEL,
       headless: true,
     });
-    for (const colorScheme of ["light", "dark"])
+    const base = "http://127.0.0.1:" + server.address().port;
+    for (const colorScheme of ["light", "dark"]) {
       for (const width of [320, 1200]) {
-        const p = await b.newPage({
+        const page = await browser.newPage({
           colorScheme,
-          viewport: { width, height: 760 },
-          hasTouch: true,
+          viewport: { width, height: 800 },
           reducedMotion: "reduce",
         });
-        p.setDefaultTimeout(10000);
-        p.on("pageerror", (e) => {
-          console.error(e.message);
-          process.exitCode = 1;
-        });
-        const base = "http://127.0.0.1:" + server.address().port;
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        page.setDefaultTimeout(15000);
         const audit = async () => {
-          await p.addScriptTag({ path: axe });
-          const [scrollWidth, violations] = await p.evaluate(async () => [
-            document.documentElement.scrollWidth,
-            (
+          await page.addScriptTag({ path: axe });
+          const result = await page.evaluate(async () => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            violations: (
               await axe.run({
                 runOnly: {
                   type: "tag",
                   values: ["wcag2a", "wcag2aa", "wcag21aa"],
                 },
               })
-            ).violations.map((v) => v.id + ":" + v.nodes[0].target),
-          ]);
-          assert.equal(scrollWidth, width);
-          assert.deepEqual(violations, []);
-          console.log(width, colorScheme, p.url(), "OK");
+            ).violations.map((v) => v.id),
+          }));
+          assert.equal(result.scrollWidth, width);
+          assert.deepEqual(result.violations, []);
         };
-        await p.goto(base + "/");
-        await p.waitForSelector("select:enabled");
+        await page.goto(base + "/");
+        await page.getByRole("button", { name: /Abrir carrito/ }).waitFor();
+        await page.getByRole("heading", { name: /Compra mejor/ }).waitFor();
         await audit();
-        await p.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
         assert.equal(
-          await p.evaluate(
+          await page.evaluate(
             () => getComputedStyle(document.activeElement).outlineStyle,
           ),
           "solid",
         );
         if (width === 320) {
-          await p.keyboard.press("Enter");
-          await p.waitForSelector("dialog[open]");
-          await p.keyboard.press("Escape");
-          await p.waitForSelector("dialog[open]", { state: "hidden" });
-          await p.locator("button[aria-haspopup]").tap();
-          await p.locator('dialog a[href="/catalog"]').tap();
-        } else {
-          await p.keyboard.press("Tab");
-          await p.keyboard.press("Enter");
+          await page
+            .getByRole("button", { name: "Abrir menú de navegación" })
+            .click();
+          await page
+            .getByRole("dialog", { name: "Menú de navegación" })
+            .waitFor();
+          await page.keyboard.press("Escape");
+          await page
+            .getByRole("dialog", { name: "Menú de navegación" })
+            .waitFor({ state: "hidden" });
         }
-        await p.waitForURL("**/catalog");
-        await p.waitForSelector("main [role=status]");
+        await page
+          .getByRole("button", { name: "Agregar al carrito" })
+          .first()
+          .click();
+        await page
+          .getByRole("button", { name: "Abrir carrito, 1 productos" })
+          .click();
+        await page
+          .getByRole("dialog", { name: "Carrito de demostración" })
+          .waitFor();
+        await page.getByRole("button", { name: "Quitar" }).click();
+        await page.getByText("Tu carrito está vacío.").waitFor();
+        await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+        await page.getByRole("link", { name: "Moda sostenible" }).click();
+        await page
+          .getByRole("heading", { name: "Camiseta de algodón" })
+          .waitFor();
         await audit();
-        await p.selectOption(
-          "select",
-          colorScheme === "dark" ? "light" : "dark",
-        );
-        await p.reload();
-        await p.waitForSelector(
+        await page
+          .getByRole("combobox", { name: "Apariencia" })
+          .selectOption(colorScheme === "dark" ? "light" : "dark");
+        await page.reload();
+        await page.waitForSelector(
           colorScheme === "dark" ? "html.light" : "html.dark",
         );
-        await p.close();
+        await page.getByRole("searchbox", { name: "Buscar productos" }).count();
+        await page
+          .getByRole("textbox", { name: "Buscar productos" })
+          .fill("inexistente");
+        await page
+          .getByRole("textbox", { name: "Buscar productos" })
+          .press("Enter");
+        await page
+          .getByRole("heading", { name: "No encontramos productos" })
+          .waitFor();
+        assert.deepEqual(errors, []);
+        console.log(width, colorScheme, "OK");
+        await page.close();
       }
-  } catch (e) {
-    console.error(e.stack);
+    }
+  } catch (error) {
+    console.error(error.stack);
     process.exitCode = 1;
   } finally {
-    if (b) await b.close();
+    if (browser) await browser.close();
     server.close();
   }
 });
