@@ -14,6 +14,9 @@ END $$;
 
 -- Las discrepancias de materiales deben abortar toda la carga. La imagen ausente
 -- sirve para comprobar que la inserción hecha durante cada intento se revierte.
+-- Cada carga termina con COMMIT. Si la transacción está abortada, PostgreSQL
+-- responde ROLLBACK y deja la conexión lista para la siguiente comprobación.
+-- ON_ERROR_STOP se desactiva solo para permitir que la carga llegue a ese cierre.
 DELETE FROM product_images WHERE file_id = 'demo-catalog:botella-pp-reutilizable-750';
 UPDATE product_materials SET material_code = 'PET_RECYCLED'
  WHERE id = '01a27c26-1400-7bbb-8000-000000000001';
