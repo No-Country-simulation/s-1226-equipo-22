@@ -29,6 +29,14 @@ VALUES (
 )
 ON CONFLICT (slug) DO NOTHING;
 
+DO $$
+BEGIN
+  PERFORM 1 FROM brands WHERE slug = 'agua-viva' AND status = 'ACTIVE' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'La marca Agua Viva debe estar ACTIVE antes de cargar el catálogo demo';
+  END IF;
+END $$;
+
 INSERT INTO products (
   id, brand_id, category_id, slug, name, description, status,
   origin_country, transport_mode, no_packaging, declared_footprint_kg_co2e
@@ -135,6 +143,9 @@ DECLARE
   v_images int;
   v_bad int;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM brands WHERE slug = 'agua-viva' AND status = 'ACTIVE') THEN
+    RAISE EXCEPTION 'La marca Agua Viva debe estar ACTIVE para validar el catálogo demo';
+  END IF;
   SELECT count(*) INTO v_products FROM products
    WHERE slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
                   'manta-textil-reciclada', 'envase-cuidado-personal-vidrio', 'recipiente-cocina-vidrio')

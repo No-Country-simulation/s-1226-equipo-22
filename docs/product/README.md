@@ -29,6 +29,7 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 | `test-data/validate-2026.1.py` | Validador canónico de correspondencia: lee el JSON, verifica UUIDv7 y compara JSON ↔ CSV ↔ SQL (IDs, códigos, unidades, valores, fuentes y notas). Termina con exit code ≠ 0 ante cualquier discrepancia. |
 | `test-data/load-demo-catalog.sql` | Carga idempotente de una marca y seis productos sintéticos con materiales, SKUs, precios MXN, stock, envío e imágenes con texto alternativo. Verifica la carga y no escribe `product_impact`. |
 | `test-data/test-demo-catalog.sql` | Prueba de regresión en PostgreSQL con una base vacía y desechable. Verifica recargas con stock agotado, reservas e imágenes adicionales. |
+| `test-data/test-demo-catalog-brand-status.sql` | Prueba que una marca preexistente inactiva impide la carga sin modificar sus datos. |
 | `test-data/demo-faq-and-notices.json` | Paquete estructurado de FAQ y avisos de prototipo para la demo (`MX`/`MXN`, issue #9). |
 | `test-data/load-demo-faq.sql` | Carga idempotente (upsert) y verificación de las FAQ de demo en `faq_entries` (issue #9). |
 | `test-data/validate-demo-faq.py` | Validador de correspondencia JSON ↔ SQL, UUIDv7 y reglas anti-greenwashing/alcance del issue #9. |
@@ -42,6 +43,8 @@ El catálogo es sintético y está limitado a `MX`/`MXN`. La botella Agua Viva c
 Los registros de `product_materials` son **insumos**. No se precargan cifras en `product_impact`: el cálculo y su publicación corresponden exclusivamente a `ImpactService` del issue #11.
 
 Para ejecutar la regresión, usar `psql -v ON_ERROR_STOP=1 -f test-data/test-demo-catalog.sql` con la conexión configurada hacia una base vacía y desechable. El script inicializa el esquema y carga los datos de prueba.
+
+Ejecutar `psql -v ON_ERROR_STOP=1 -f test-data/test-demo-catalog-brand-status.sql` en otra base vacía y desechable para comprobar el rechazo de una marca inactiva. La prueba provoca errores de SQL esperados y verifica la reversión al finalizar.
 
 La carga inserta registros faltantes y conserva los existentes ante conflictos. Si los datos existentes dejan de cumplir las condiciones del fixture, la validación informa el problema y revierte esa carga. No restablece precios, descripciones, inventario ni metadatos editados.
 
