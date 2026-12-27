@@ -80,6 +80,11 @@
   width: 18px;
   height: 18px;
 }
+.search button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
 .actions {
   display: flex;
   align-items: center;

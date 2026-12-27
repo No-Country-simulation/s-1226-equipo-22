@@ -62,10 +62,13 @@ server.listen(0, "127.0.0.1", async () => {
               await axe.run({
                 runOnly: {
                   type: "tag",
-                  values: ["wcag2a", "wcag2aa", "wcag21aa"],
+                  values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
                 },
               })
-            ).violations.map((v) => v.id),
+            ).violations.map((v) => ({
+              id: v.id,
+              targets: v.nodes.map((node) => node.target),
+            })),
           }));
           assert.equal(result.scrollWidth, width);
           assert.deepEqual(result.violations, []);

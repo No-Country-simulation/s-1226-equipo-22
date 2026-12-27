@@ -1,6 +1,6 @@
 # EcoShop web
 
-Base estática de Next.js, React, TypeScript y Material UI. Usá Node 22 o superior y pnpm 9.15.0, la versión indicada en packageManager.
+Base estática de Next.js, React, TypeScript y Material UI. Usá Node 22.21.1 o superior y pnpm 9.15.0, la versión indicada en packageManager. El mínimo de Node permite ejecutar las pruebas que importan TypeScript directamente.
 
 ```sh
 cd frontend
@@ -50,4 +50,4 @@ Publicá out/ en un host estático que resuelva las rutas sin extensión a sus a
 
 El presupuesto de JavaScript inicial es de 170 000 bytes comprimidos por ruta. scripts/size.mjs suma los archivos externos únicos del HTML moderno comprimidos con Brotli. Excluye scripts nomodule, código inline y cargas posteriores. Agregá las rutas nuevas al script.
 
-Las pruebas de navegador cubren 320 y 1200 px, ambos temas, foco, menú con teclado, carrito, filtros, búsqueda, persistencia de apariencia y reglas automáticas de axe con movimiento reducido. Complementá estas pruebas con revisión manual de contraste AA, lector de pantalla y dispositivos reales.
+Las pruebas de navegador cubren 320 y 1200 px, ambos temas, foco, menú con teclado, carrito, filtros, búsqueda, persistencia de apariencia y reglas automáticas de axe hasta WCAG 2.2 AA con movimiento reducido. La automatización cubre las reglas disponibles en axe. Complementala con revisión manual de teclado, foco, contraste AA, lector de pantalla y dispositivos reales.
