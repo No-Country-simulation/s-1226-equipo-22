@@ -27,6 +27,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ImpactResult'}
+        "400": {$ref: '#/components/responses/CountryNotEnabled'}
         "422": {description: Insumos o factores insuficientes}
   /api/v1/brand/products/{id}/impact:
     post:
@@ -41,6 +42,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ImpactResult'}
+        "400": {$ref: '#/components/responses/CountryNotEnabled'}
         "422": {description: Insumos o factores insuficientes}
   /api/v1/admin/emission-factor-sets/{version}/activate:
     post:
@@ -374,6 +376,10 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: COUNTRY_NOT_ENABLED
+              message: Country is not enabled.
   schemas:
     ImpactRecalculation:
       type: object
@@ -385,9 +391,16 @@ components:
         product_id: {type: string, format: uuid}
         country: {type: string}
         footprint_kg_co2e: {type: number}
-        kg_materials: {type: number}
-        kg_packaging: {type: number}
+        kg_materials:
+          type: [number, 'null']
+          description: Emisiones calculadas de materiales, null si se usa huella declarada.
+        kg_packaging:
+          type: [number, 'null']
+          description: Emisiones calculadas de embalaje, null si se usa huella declarada.
         kg_transport: {type: number}
+        declared_footprint_kg_co2e:
+          type: [number, 'null']
+          description: Huella declarada antes del transporte, null si se calcula por materiales.
         quality: {type: string, enum: [ESTIMATED, DECLARED, VERIFIED]}
         level: {type: string, enum: [LOW_IMPACT, MEDIUM_IMPACT, HIGH_IMPACT, NEUTRAL, UNRATED]}
         baseline_kg_co2e:

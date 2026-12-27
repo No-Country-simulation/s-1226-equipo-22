@@ -993,7 +993,7 @@ Todas las tablas usan `id uuid` (v7), `created_at` y `updated_at` (`timestamptz`
 | `emission_factors` | `set_version`, `code`, `kind` (`MATERIAL`, `TRANSPORT`), `unit`, `value`, `source_name`, `source_year`, `notes` | |
 | `country_distances` | `origin_country`, `destination_country`, `mode`, `distance_km` | |
 | `impact_config` | `key`, `value` | `LOW_MAX_RATIO`, `MEDIUM_MAX_RATIO`. |
-| `product_impact` | `product_id`, `country`, `footprint_kg_co2e`, `kg_materials`, `kg_packaging`, `kg_transport`, `quality`, `level`, `baseline_kg_co2e`, `factor_set_version`, `computed_at` | Escrita **solo** por `ImpactService`. Único por `(product_id, country)`. |
+| `product_impact` | `product_id`, `country`, `footprint_kg_co2e`, `kg_materials`, `kg_packaging`, `kg_transport`, `declared_footprint_kg_co2e`, `quality`, `level`, `baseline_kg_co2e`, `factor_set_version`, `computed_at` | Escrita **solo** por `ImpactService`. Único por `(product_id, country)`. Con huella declarada, materiales y embalaje son `null` y se conserva la cifra declarada antes del transporte. |
 
 ### 15.4 Certificaciones
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.ecoshop.backend.error.ApiException;
+import app.ecoshop.backend.error.ErrorCode;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -103,7 +105,13 @@ class ImpactServiceIntegrationTest {
     void missingFactorAndCountryNeverProduceAnEstimate() {
         db.update("delete from emission_factors where set_version = 'v1' and code = 'PET'");
         assertThatThrownBy(() -> impact.publish(PRODUCT, "MX")).isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> impact.preview(PRODUCT, "US")).isInstanceOf(ApiException.class);
+        for (var operation : java.util.List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                () -> impact.preview(PRODUCT, "US"), () -> impact.publish(PRODUCT, "US"))) {
+            assertThatThrownBy(operation).isInstanceOfSatisfying(ApiException.class, error -> {
+                assertThat(error.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(error.code()).isEqualTo(ErrorCode.COUNTRY_NOT_ENABLED);
+            });
+        }
         assertThat(db.queryForObject("select count(*) from product_impact", Integer.class)).isZero();
     }
 
@@ -113,6 +121,23 @@ class ImpactServiceIntegrationTest {
         var result = impact.preview(PRODUCT, "MX");
         assertThat(result.quality()).isEqualTo("DECLARED");
         assertThat(result.footprintKgCo2e()).isEqualByComparingTo("5.200");
+        assertThat(result.declaredFootprintKgCo2e()).isEqualByComparingTo("5.000");
+        assertThat(result.kgMaterials()).isNull();
+        assertThat(result.kgPackaging()).isNull();
+        assertThat(result.kgTransport()).isEqualByComparingTo("0.200");
+        assertThat(json.writeValueAsString(result)).contains("\"kg_materials\":null", "\"kg_packaging\":null",
+                "\"declared_footprint_kg_co2e\":5.000");
+        impact.publish(PRODUCT, "MX");
+        assertThat(db.queryForObject("select declared_footprint_kg_co2e from product_impact", BigDecimal.class))
+                .isEqualByComparingTo("5.000");
+        assertThat(db.queryForObject("select kg_materials from product_impact", BigDecimal.class)).isNull();
+        assertThat(db.queryForObject("select kg_packaging from product_impact", BigDecimal.class)).isNull();
+
+        db.update("update products set declared_footprint_kg_co2e = null where id = ?", PRODUCT);
+        impact.publish(PRODUCT, "MX");
+        assertThat(db.queryForObject("select declared_footprint_kg_co2e from product_impact", BigDecimal.class)).isNull();
+        assertThat(db.queryForObject("select kg_materials from product_impact", BigDecimal.class))
+                .isEqualByComparingTo("4.000");
     }
 
     @Test
@@ -123,6 +148,7 @@ class ImpactServiceIntegrationTest {
             values ('00000000-0000-7000-8000-000000000020','00000000-0000-7000-8000-000000000003','PET',1,true);
             """);
         var result = impact.preview(PRODUCT, "MX");
+        assertThat(result.declaredFootprintKgCo2e()).isNull();
         assertThat(result.kgMaterials()).isEqualByComparingTo("4.000");
         assertThat(result.kgPackaging()).isEqualByComparingTo("2.000");
         assertThat(result.kgTransport()).isEqualByComparingTo("0.300");

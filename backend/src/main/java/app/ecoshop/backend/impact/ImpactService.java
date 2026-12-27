@@ -121,8 +121,6 @@ public class ImpactService {
                 else materialKg = materialKg.add(emission);
             }
         }
-        // The declared amount replaces the material and packaging calculation as a whole.
-        if (product.declared != null) materialKg = product.declared;
         List<BigDecimal> distances = db.query("""
                 select distance_km from country_distances
                 where origin_country = ? and destination_country = ? and mode = ?
@@ -131,7 +129,8 @@ public class ImpactService {
         Factor transport = factor(version, product.mode, "TRANSPORT", "kg CO2e/t-km");
         addSource(sources, transport);
         BigDecimal transportKg = mass.movePointLeft(3).multiply(distances.getFirst()).multiply(transport.value);
-        BigDecimal total = round(materialKg.add(packagingKg).add(transportKg));
+        BigDecimal subtotal = product.declared != null ? product.declared : materialKg.add(packagingKg);
+        BigDecimal total = round(subtotal.add(transportKg));
         if (total.signum() <= 0) throw incomplete("Calculated footprint must be positive.");
         List<BigDecimal> baselines = db.query("""
                 select kg_co2e_per_unit from category_baselines where category_id = ? and factor_set_version = ?
@@ -154,7 +153,8 @@ public class ImpactService {
             level = total.compareTo(baseline.multiply(low)) <= 0 ? "LOW_IMPACT"
                     : total.compareTo(baseline.multiply(medium)) <= 0 ? "MEDIUM_IMPACT" : "HIGH_IMPACT";
         }
-        return new ImpactResult(id, country, total, round(materialKg), round(packagingKg), round(transportKg),
+        return new ImpactResult(id, country, total, product.declared == null ? round(materialKg) : null,
+                product.declared == null ? round(packagingKg) : null, round(transportKg), product.declared,
                 quality, level, baseline, version, Instant.now(), METHOD, List.copyOf(sources));
     }
 
@@ -189,15 +189,16 @@ public class ImpactService {
     private void persist(ImpactResult r) {
         db.update("""
                 insert into product_impact (id, product_id, country, footprint_kg_co2e, kg_materials,
-                kg_packaging, kg_transport, quality, level, baseline_kg_co2e, factor_set_version, computed_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                kg_packaging, kg_transport, declared_footprint_kg_co2e, quality, level, baseline_kg_co2e, factor_set_version, computed_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (product_id, country) do update set
                 footprint_kg_co2e = excluded.footprint_kg_co2e, kg_materials = excluded.kg_materials,
                 kg_packaging = excluded.kg_packaging, kg_transport = excluded.kg_transport,
+                declared_footprint_kg_co2e = excluded.declared_footprint_kg_co2e,
                 quality = excluded.quality, level = excluded.level, baseline_kg_co2e = excluded.baseline_kg_co2e,
                 factor_set_version = excluded.factor_set_version, computed_at = excluded.computed_at
                 """, UuidV7.generate(), r.productId(), r.country(), r.footprintKgCo2e(), r.kgMaterials(),
-                r.kgPackaging(), r.kgTransport(), r.quality(), r.level(), r.baselineKgCo2e(),
+                r.kgPackaging(), r.kgTransport(), r.declaredFootprintKgCo2e(), r.quality(), r.level(), r.baselineKgCo2e(),
                 r.factorSetVersion(), java.sql.Timestamp.from(r.computedAt()));
     }
 
