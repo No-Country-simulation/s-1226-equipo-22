@@ -31,6 +31,7 @@ class ImpactServiceIntegrationTest {
     @Autowired ImpactService impact;
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
+    @Autowired ImpactReportController reports;
     private static final UUID PRODUCT = UUID.fromString("00000000-0000-7000-8000-000000000003");
 
     @BeforeEach
@@ -175,6 +176,43 @@ class ImpactServiceIntegrationTest {
         assertThat(json.writeValueAsString(result)).contains("\"baseline_kg_co2e\":null");
         db.update("update emission_factors set unit = 'unknown' where set_version = 'v1' and code = 'ROAD'");
         assertThatThrownBy(() -> impact.preview(PRODUCT, "MX")).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void reportsRequireCompleteDataForEachMetricAndPeriod() {
+        UUID user = UUID.fromString("00000000-0000-7000-8000-000000000030");
+        db.update("insert into users(id,auth_subject,email) values (?, 'report-user', 'report@example.com')", user);
+        var empty = reports.reportFor(user);
+        assertThat(empty.totalFootprintKgCo2e()).isEqualByComparingTo("0");
+        assertThat(empty.totalAvoidedVsBaselineKgCo2e()).isNull();
+        db.execute("""
+            insert into orders(id,order_number,user_id,country,currency,status,items_total,shipping_address,
+                impact_footprint_kg_co2e,impact_avoided_kg_co2e,created_at) values
+            ('00000000-0000-7000-8000-000000000031','R-A','00000000-0000-7000-8000-000000000030',
+             'MX','MXN','PAID',10,'{}',4,2.5,'2026-01-10T00:00:00Z'),
+            ('00000000-0000-7000-8000-000000000032','R-B','00000000-0000-7000-8000-000000000030',
+             'MX','MXN','PAID',10,'{}',3,null,'2026-01-20T00:00:00Z'),
+            ('00000000-0000-7000-8000-000000000033','R-C','00000000-0000-7000-8000-000000000030',
+             'MX','MXN','PAID',10,'{}',2,1.5,'2026-02-10T00:00:00Z'),
+            ('00000000-0000-7000-8000-000000000034','R-D','00000000-0000-7000-8000-000000000030',
+             'MX','MXN','REFUNDED',10,'{}',null,null,'2026-02-11T00:00:00Z');
+            """);
+        var mixed = reports.reportFor(user);
+        assertThat(mixed.orders()).isEqualTo(3);
+        assertThat(mixed.totalFootprintKgCo2e()).isEqualByComparingTo("9");
+        assertThat(mixed.totalAvoidedVsBaselineKgCo2e()).isNull();
+        assertThat(mixed.monthly().getFirst().avoided()).isNull();
+        assertThat(mixed.monthly().getLast().avoided()).isEqualByComparingTo("1.5");
+
+        db.update("update orders set impact_footprint_kg_co2e = null, impact_avoided_kg_co2e = 1 where order_number = 'R-B'");
+        var missingFootprint = reports.reportFor(user);
+        assertThat(missingFootprint.totalFootprintKgCo2e()).isNull();
+        assertThat(missingFootprint.monthly().getFirst().footprint()).isNull();
+        assertThat(missingFootprint.totalAvoidedVsBaselineKgCo2e()).isEqualByComparingTo("5");
+        db.update("update orders set impact_footprint_kg_co2e = 3 where order_number = 'R-B'");
+        var complete = reports.reportFor(user);
+        assertThat(complete.totalFootprintKgCo2e()).isEqualByComparingTo("9");
+        assertThat(complete.totalAvoidedVsBaselineKgCo2e()).isEqualByComparingTo("5");
     }
 
     @Test

@@ -22,7 +22,7 @@ public class ImpactReportController {
 
     public record Month(String month, @JsonInclude(JsonInclude.Include.ALWAYS) BigDecimal footprint,
                         @JsonInclude(JsonInclude.Include.ALWAYS) BigDecimal avoided, long orders) {}
-    public record UserReport(BigDecimal totalFootprintKgCo2e,
+    public record UserReport(@JsonInclude(JsonInclude.Include.ALWAYS) BigDecimal totalFootprintKgCo2e,
                              @JsonInclude(JsonInclude.Include.ALWAYS) BigDecimal totalAvoidedVsBaselineKgCo2e,
                              long orders, List<Month> monthly) {}
     public record Level(String level, long units) {}
@@ -32,14 +32,19 @@ public class ImpactReportController {
     @GetMapping("/api/v1/me/impact")
     public UserReport me() {
         var user = users.getProfile(current.requireCurrentUser()).id();
+        return reportFor(user);
+    }
+
+    UserReport reportFor(java.util.UUID user) {
         List<Month> months = db.query("""
                 select to_char(created_at at time zone 'UTC', 'YYYY-MM'),
-                sum(impact_footprint_kg_co2e), sum(impact_avoided_kg_co2e), count(*)
+                case when count(impact_footprint_kg_co2e) = count(*) then sum(impact_footprint_kg_co2e) end,
+                case when count(impact_avoided_kg_co2e) = count(*) then sum(impact_avoided_kg_co2e) end,
+                count(*)
                 from orders where user_id = ? and status = 'PAID' group by 1 order by 1
                 """, (rs, row) -> new Month(rs.getString(1), rs.getBigDecimal(2), rs.getBigDecimal(3), rs.getLong(4)), user);
-        BigDecimal footprint = sum(months.stream().map(Month::footprint).toList());
-        BigDecimal avoided = months.stream().map(Month::avoided).filter(java.util.Objects::nonNull)
-                .reduce(BigDecimal::add).orElse(null);
+        BigDecimal footprint = months.isEmpty() ? BigDecimal.ZERO : completeSum(months.stream().map(Month::footprint).toList());
+        BigDecimal avoided = completeSum(months.stream().map(Month::avoided).toList());
         return new UserReport(footprint, avoided, months.stream().mapToLong(Month::orders).sum(), months);
     }
 
@@ -62,7 +67,8 @@ public class ImpactReportController {
         return new BrandReport(totals.sales(), totals.units(), totals.averageFootprintKgCo2e(), levels);
     }
 
-    private static BigDecimal sum(List<BigDecimal> values) {
-        return values.stream().filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+    private static BigDecimal completeSum(List<BigDecimal> values) {
+        if (values.isEmpty() || values.stream().anyMatch(java.util.Objects::isNull)) return null;
+        return values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

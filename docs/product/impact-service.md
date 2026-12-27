@@ -17,3 +17,5 @@ Los endpoints de vista previa y publicación responden HTTP 400 con `COUNTRY_NOT
 La publicación y el recálculo administrativo mantienen bloqueos compartidos sobre los conjuntos de factores durante la transacción. La activación adquiere bloqueos exclusivos en el mismo orden y espera a las publicaciones en curso. La publicación del catálogo adquiere primero estos bloqueos y después los del producto.
 
 Al republicar se comparan los insumos ambientales, factores, línea base, umbrales y certificaciones vigentes mediante una firma persistida. Si no cambian, se conserva el resultado y su fecha de cálculo. La migración V3 reconcilia los totales declarados existentes y deja las firmas antiguas pendientes de regeneración.
+
+En el reporte del cliente, cada total y cada valor mensual exige que todos los pedidos pagados del período tengan esa cifra. Si falta alguno, la cifra correspondiente es `null`. Sin pedidos, la huella total es cero y el ahorro es `null`.

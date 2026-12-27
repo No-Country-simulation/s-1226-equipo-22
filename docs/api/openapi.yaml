@@ -78,8 +78,12 @@ paths:
               schema:
                 type: object
                 properties:
-                  total_footprint_kg_co2e: {type: number}
-                  total_avoided_vs_baseline_kg_co2e: {type: [number, 'null']}
+                  total_footprint_kg_co2e:
+                    type: [number, 'null']
+                    description: Null si algún pedido pagado carece de huella.
+                  total_avoided_vs_baseline_kg_co2e:
+                    type: [number, 'null']
+                    description: Null si algún pedido pagado carece de ahorro calculable.
                   orders: {type: integer}
                   monthly:
                     type: array
