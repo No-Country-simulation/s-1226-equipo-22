@@ -44,6 +44,7 @@ public class ImpactService {
     @Transactional
     public ImpactResult publish(UUID productId, String country) {
         String version = lockActiveVersion();
+        lockProduct(productId);
         String signature = inputSignature(productId, country, version);
         ImpactResult result = calculate(productId, country, version);
         persist(result, signature);
@@ -54,6 +55,7 @@ public class ImpactService {
     @Transactional
     public void publishIfChanged(UUID productId, String country) {
         String version = lockActiveVersion();
+        lockProduct(productId);
         String signature = inputSignature(productId, country, version);
         Boolean current = db.queryForObject("""
                 select exists (select 1 from product_impact
@@ -96,12 +98,19 @@ public class ImpactService {
                 (rs, row) -> rs.getObject(1, UUID.class));
         int count = 0;
         for (UUID id : products) {
+            lockProduct(id);
             String signature = inputSignature(id, demo.country(), version);
             ImpactResult result = calculate(id, demo.country(), version);
             persist(result, signature);
             count++;
         }
         return count;
+    }
+
+    private void lockProduct(UUID id) {
+        List<UUID> products = db.query("select id from products where id = ? for update",
+                (rs, row) -> rs.getObject(1, UUID.class), id);
+        if (products.isEmpty()) throw missing("Product not found.");
     }
 
     private String inputSignature(UUID id, String country, String version) {

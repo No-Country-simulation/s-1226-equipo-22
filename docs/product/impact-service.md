@@ -18,4 +18,6 @@ La publicación y el recálculo administrativo mantienen bloqueos compartidos so
 
 Al republicar se comparan los insumos ambientales, factores, línea base, umbrales y certificaciones vigentes mediante una firma persistida. Si no cambian, se conserva el resultado y su fecha de cálculo. La migración V3 reconcilia los totales declarados existentes y deja las firmas antiguas pendientes de regeneración.
 
+La publicación bloquea primero los conjuntos de factores y después el producto. La migración V4 hace que las ediciones de materiales y asociaciones de certificaciones adquieran el bloqueo del producto. Las transacciones que editen y publiquen deben adquirir primero los bloqueos de factores.
+
 En el reporte del cliente, cada total y cada valor mensual exige que todos los pedidos pagados del período tengan esa cifra. Si falta alguno, la cifra correspondiente es `null`. Sin pedidos, la huella total es cero y el ahorro es `null`.

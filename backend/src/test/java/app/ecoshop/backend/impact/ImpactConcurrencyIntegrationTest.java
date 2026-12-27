@@ -103,6 +103,38 @@ class ImpactConcurrencyIntegrationTest {
             } finally {
                 commit.countDown();
             }
+
+            var editing = new CountDownLatch(1);
+            var finishEdit = new CountDownLatch(1);
+            var publishingAfterEdit = new CountDownLatch(1);
+            var edit = workers.submit(() -> transactions.execute(status -> {
+                db.update("update product_materials set mass_kg = 3 where product_id = ?", PRODUCT);
+                editing.countDown();
+                await(finishEdit);
+                return null;
+            }));
+            try {
+                await(editing);
+                var directPublication = workers.submit(() -> {
+                    publishingAfterEdit.countDown();
+                    return impact.publish(PRODUCT, "MX");
+                });
+                await(publishingAfterEdit);
+                assertThatThrownBy(() -> directPublication.get(300, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+                finishEdit.countDown();
+                edit.get(15, TimeUnit.SECONDS);
+                var result = directPublication.get(15, TimeUnit.SECONDS);
+                assertThat(result.footprintKgCo2e()).isEqualByComparingTo("6.300");
+                assertThat(db.queryForObject("select footprint_kg_co2e from product_impact",
+                        java.math.BigDecimal.class)).isEqualByComparingTo("6.300");
+                var computedAt = db.queryForObject("select computed_at from product_impact", java.sql.Timestamp.class);
+                impact.publishIfChanged(PRODUCT, "MX");
+                assertThat(db.queryForObject("select computed_at from product_impact", java.sql.Timestamp.class))
+                        .isEqualTo(computedAt);
+            } finally {
+                finishEdit.countDown();
+            }
         }
     }
 
