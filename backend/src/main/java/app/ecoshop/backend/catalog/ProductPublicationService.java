@@ -23,6 +23,8 @@ public class ProductPublicationService {
 
     @Transactional
     public void publish(UUID id) {
+        // Factor locks precede product locks, matching activation's lock order.
+        impact.lockActiveVersion();
         List<String> states = db.query("""
                 select p.status from products p join brands b on b.id = p.brand_id
                 where p.id = ? and b.status = 'ACTIVE' for update of p
@@ -45,14 +47,7 @@ public class ProductPublicationService {
         if (!Boolean.TRUE.equals(ready))
             throw new IllegalStateException("Faltan imagen, SKU, precio o envío para publicar: " + id);
 
-        // Una recarga conserva el impacto existente. Los productos activos antiguos
-        // sin impacto se completan mediante el único escritor autorizado.
-        boolean hasImpact = Boolean.TRUE.equals(db.queryForObject("""
-                select exists (select 1 from product_impact where product_id = ? and country = ?)
-                """, Boolean.class, id, demo.country()));
-        if (states.getFirst().equals("DRAFT") || !hasImpact) {
-            impact.publish(id, demo.country());
-        }
+        impact.publishIfChanged(id, demo.country());
         if (states.getFirst().equals("DRAFT")) {
             db.update("update products set status = 'ACTIVE' where id = ?", id);
         }

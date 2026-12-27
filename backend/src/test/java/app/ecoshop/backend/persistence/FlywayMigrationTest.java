@@ -2,6 +2,8 @@ package app.ecoshop.backend.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +23,48 @@ class FlywayMigrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired private DataSource dataSource;
+
+    @Test
+    void upgradesLegacyDeclaredTotalsWithoutChangingEstimatedResults() {
+        String schema = "impact_upgrade_test";
+        try {
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("1").load().migrate();
+            jdbcTemplate.execute("""
+                insert into impact_upgrade_test.brands(id,slug,name,status) values
+                ('00000000-0000-7000-8000-000000000001','test','Test','ACTIVE');
+                insert into impact_upgrade_test.categories(id,slug,name) values
+                ('00000000-0000-7000-8000-000000000002','test','Test');
+                insert into impact_upgrade_test.products(id,brand_id,category_id,slug,name,status) values
+                ('00000000-0000-7000-8000-000000000003','00000000-0000-7000-8000-000000000001',
+                 '00000000-0000-7000-8000-000000000002','declared','Declared','ACTIVE'),
+                ('00000000-0000-7000-8000-000000000004','00000000-0000-7000-8000-000000000001',
+                 '00000000-0000-7000-8000-000000000002','estimated','Estimated','ACTIVE');
+                insert into impact_upgrade_test.emission_factor_sets(id,version,status) values
+                ('00000000-0000-7000-8000-000000000005','v1','ACTIVE');
+                insert into impact_upgrade_test.product_impact(id,product_id,country,footprint_kg_co2e,
+                    kg_materials,kg_packaging,kg_transport,quality,level,factor_set_version,computed_at) values
+                ('00000000-0000-7000-8000-000000000006','00000000-0000-7000-8000-000000000003',
+                 'MX',7.5,5,2.3,0.2,'DECLARED','UNRATED','v1',now()),
+                ('00000000-0000-7000-8000-000000000007','00000000-0000-7000-8000-000000000004',
+                 'MX',6.5,4,2.3,0.2,'ESTIMATED','UNRATED','v1',now());
+                """);
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
+            assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from impact_upgrade_test.product_impact
+                where quality = 'DECLARED' and declared_footprint_kg_co2e = 5
+                  and kg_materials is null and kg_packaging is null
+                  and footprint_kg_co2e = 5.2 and footprint_kg_co2e = declared_footprint_kg_co2e + kg_transport
+                """, Integer.class)).isEqualTo(1);
+            assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from impact_upgrade_test.product_impact
+                where quality = 'ESTIMATED' and footprint_kg_co2e = 6.5 and kg_packaging = 2.3
+                  and declared_footprint_kg_co2e is null
+                """, Integer.class)).isEqualTo(1);
+        } finally {
+            jdbcTemplate.execute("drop schema if exists impact_upgrade_test cascade");
+        }
+    }
 
     @Test
     void flywayAppliesBaselineSchema() {

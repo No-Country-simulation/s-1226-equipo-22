@@ -49,6 +49,22 @@ class DemoCatalogPublicationIntegrationTest {
         publisher.publish();
         assertThat(count("select count(*) from products where status = 'ACTIVE'")).isEqualTo(6);
         assertThat(db.queryForList("select id, computed_at from product_impact order by id")).isEqualTo(before);
+
+        var product = db.queryForObject("select id from products where slug = 'manta-textil-reciclada'", java.util.UUID.class);
+        var originalSignature = db.queryForObject(
+                "select input_signature from product_impact where product_id = ?", String.class, product);
+        db.update("update product_images set alt = alt || ' actualizado' where product_id = ?", product);
+        publisher.publish();
+        assertThat(db.queryForList("select id, computed_at from product_impact order by id")).isEqualTo(before);
+
+        db.update("""
+                update product_materials set mass_kg = mass_kg + 1
+                where id = (select id from product_materials where product_id = ? order by id limit 1)
+                """, product);
+        publisher.publish();
+        assertThat(db.queryForObject("select input_signature from product_impact where product_id = ?",
+                String.class, product)).isNotEqualTo(originalSignature);
+        assertThat(db.queryForList("select id, computed_at from product_impact order by id")).isNotEqualTo(before);
     }
 
     private int count(String sql) {

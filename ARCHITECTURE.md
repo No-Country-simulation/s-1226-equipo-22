@@ -822,7 +822,7 @@ E_total(c)   = E_materiales + E_empaque + E_transporte(c)
 
 ### 9.7 Reportes
 
-- **Usuario:** `GET /me/impact` agrega los snapshots de pedidos `PAID` (no reembolsados): `total_footprint_kg_co2e`, `total_avoided_vs_baseline_kg_co2e` (solo de líneas con línea base), número de pedidos y serie mensual.
+- **Usuario:** `GET /me/impact` agrega los snapshots de pedidos `PAID` (no reembolsados): `total_footprint_kg_co2e`, `total_avoided_vs_baseline_kg_co2e`, número de pedidos y serie mensual. Cada cifra requiere datos de todos los pedidos del período correspondiente. Si falta alguno, se devuelve `null` para esa cifra. Sin pedidos, la huella total es cero y el ahorro es `null`.
 - **Marca:** `GET /brand/metrics` entrega ventas, unidades, huella media ponderada y distribución por `ImpactLevel`.
 - **Checkout:** `POST /api/v1/checkout/quote` devuelve impacto estimado e importes antes de crear el pedido. Al confirmar, Backend revalida y conserva `impact_summary` como snapshot del pedido.
 
@@ -996,7 +996,7 @@ Todas las tablas usan `id uuid` (v7), `created_at` y `updated_at` (`timestamptz`
 | `emission_factors` | `set_version`, `code`, `kind` (`MATERIAL`, `TRANSPORT`), `unit`, `value`, `source_name`, `source_year`, `notes` | |
 | `country_distances` | `origin_country`, `destination_country`, `mode`, `distance_km` | |
 | `impact_config` | `key`, `value` | `LOW_MAX_RATIO`, `MEDIUM_MAX_RATIO`. |
-| `product_impact` | `product_id`, `country`, `footprint_kg_co2e`, `kg_materials`, `kg_packaging`, `kg_transport`, `quality`, `level`, `baseline_kg_co2e`, `factor_set_version`, `computed_at` | Escrita **solo** por `ImpactService`. Único por `(product_id, country)`. |
+| `product_impact` | `product_id`, `country`, `footprint_kg_co2e`, `kg_materials`, `kg_packaging`, `kg_transport`, `declared_footprint_kg_co2e`, `quality`, `level`, `baseline_kg_co2e`, `factor_set_version`, `computed_at` | Escrita **solo** por `ImpactService`. Único por `(product_id, country)`. Con huella declarada, materiales y embalaje son `null` y se conserva la cifra declarada antes del transporte. |
 
 ### 15.4 Certificaciones
 

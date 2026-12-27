@@ -14,6 +14,116 @@ tags:
   - name: identity
     description: Perfil y direcciones del cliente autenticado (requieren JWT de Auth0)
 paths:
+  /api/v1/brand/products/{id}/impact-preview:
+    get:
+      summary: Calcula el impacto sin persistirlo
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: country, in: query, required: true, schema: {type: string, example: MX}}
+      responses:
+        "200":
+          description: Estimación con fuentes y metodología
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImpactResult'}
+        "422":
+          description: País no habilitado o insumos o factores insuficientes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/brand/products/{id}/impact:
+    post:
+      summary: Calcula y publica el impacto
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: country, in: query, required: true, schema: {type: string, example: MX}}
+      responses:
+        "200":
+          description: Impacto publicado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImpactResult'}
+        "422":
+          description: País no habilitado o insumos o factores insuficientes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/admin/emission-factor-sets/{version}/activate:
+    post:
+      summary: Activa un conjunto y recalcula el catálogo
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: version, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Número de productos recalculados
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImpactRecalculation'}
+  /api/v1/admin/impact/recalculate:
+    post:
+      summary: Recalcula con el conjunto activo
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Número de productos recalculados
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImpactRecalculation'}
+  /api/v1/me/impact:
+    get:
+      summary: Reporte de pedidos pagados del cliente
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Totales y serie mensual UTC
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_footprint_kg_co2e:
+                    type: [number, 'null']
+                    description: Null si algún pedido pagado carece de huella.
+                  total_avoided_vs_baseline_kg_co2e:
+                    type: [number, 'null']
+                    description: Null si algún pedido pagado carece de ahorro calculable.
+                  orders: {type: integer}
+                  monthly:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        month: {type: string}
+                        footprint: {type: [number, 'null']}
+                        avoided: {type: [number, 'null']}
+                        orders: {type: integer}
+  /api/v1/brand/metrics:
+    get:
+      summary: Métricas de líneas pagadas de la marca
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: brand_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Ventas, unidades y distribución de impacto
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sales: {type: number}
+                  units: {type: integer}
+                  average_footprint_kg_co2e: {type: [number, 'null']}
+                  levels:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        level: {type: string}
+                        units: {type: integer}
   /health/live:
     get:
       tags: [health]
@@ -276,7 +386,50 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: COUNTRY_NOT_ENABLED
+              message: Country is not enabled.
   schemas:
+    ImpactRecalculation:
+      type: object
+      properties:
+        products: {type: integer}
+    ImpactResult:
+      type: object
+      properties:
+        product_id: {type: string, format: uuid}
+        country: {type: string}
+        footprint_kg_co2e: {type: number}
+        kg_materials:
+          type: [number, 'null']
+          description: Emisiones calculadas de materiales, null si se usa huella declarada.
+        kg_packaging:
+          type: [number, 'null']
+          description: Emisiones calculadas de embalaje, null si se usa huella declarada.
+        kg_transport: {type: number}
+        declared_footprint_kg_co2e:
+          type: [number, 'null']
+          description: Huella declarada antes del transporte, null si se calcula por materiales.
+        quality: {type: string, enum: [ESTIMATED, DECLARED, VERIFIED]}
+        level: {type: string, enum: [LOW_IMPACT, MEDIUM_IMPACT, HIGH_IMPACT, NEUTRAL, UNRATED]}
+        baseline_kg_co2e:
+          type: [number, 'null']
+          description: Línea base de la categoría para el conjunto activo, o null si no existe.
+          example: null
+        factor_set_version: {type: string}
+        computed_at: {type: string, format: date-time}
+        methodology: {type: string}
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              unit: {type: string}
+              value: {type: number}
+              source_name: {type: string}
+              source_year: {type: integer}
     HealthStatus:
       type: object
       required: [status]
