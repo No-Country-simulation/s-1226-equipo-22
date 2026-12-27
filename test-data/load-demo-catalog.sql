@@ -68,9 +68,8 @@ ON CONFLICT (slug) DO NOTHING;
 
 -- Son insumos de impacto, no resultados. ImpactService (#11) es el único escritor
 -- de product_impact y calculará/publicará los resultados.
-INSERT INTO product_materials (id, product_id, material_code, mass_kg, is_packaging)
-SELECT v.id, p.id, v.material_code, v.mass_kg, v.is_packaging
-  FROM (VALUES
+CREATE TEMP TABLE demo_catalog_materials ON COMMIT DROP AS
+SELECT * FROM (VALUES
     ('01a27c26-1400-7bbb-8000-000000000001'::uuid, 'botella-pp-reutilizable-750', 'PP_RECYCLED', 0.150::numeric, false),
     ('01a27c26-1400-7bbb-8000-000000000002'::uuid, 'botella-pp-reutilizable-750', 'PP_VIRGIN', 0.020::numeric, false),
     ('01a27c26-1400-7bbb-8000-000000000003'::uuid, 'botella-pp-reutilizable-750', 'CARDBOARD_VIRGIN', 0.020::numeric, true),
@@ -85,8 +84,11 @@ SELECT v.id, p.id, v.material_code, v.mass_kg, v.is_packaging
     ('01a27c26-1400-7bbb-8000-000000000012'::uuid, 'recipiente-cocina-vidrio', 'GLASS_CONTAINER_VIRGIN', 0.350::numeric, false),
     ('01a27c26-1400-7bbb-8000-000000000013'::uuid, 'recipiente-cocina-vidrio', 'PP_VIRGIN', 0.060::numeric, false),
     ('01a27c26-1400-7bbb-8000-000000000014'::uuid, 'recipiente-cocina-vidrio', 'CARDBOARD_VIRGIN', 0.120::numeric, true)
-  ) AS v (id, product_slug, material_code, mass_kg, is_packaging)
-  JOIN products p ON p.slug = v.product_slug
+  ) AS v (id, product_slug, material_code, mass_kg, is_packaging);
+
+INSERT INTO product_materials (id, product_id, material_code, mass_kg, is_packaging)
+SELECT v.id, p.id, v.material_code, v.mass_kg, v.is_packaging
+  FROM demo_catalog_materials v JOIN products p ON p.slug = v.product_slug
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO product_skus (id, product_id, sku_code, attributes, stock_on_hand, stock_reserved, active)
@@ -143,6 +145,21 @@ DECLARE
   v_images int;
   v_bad int;
 BEGIN
+  IF EXISTS (
+    SELECT product_slug, material_code, mass_kg, is_packaging FROM demo_catalog_materials
+    EXCEPT ALL
+    SELECT p.slug, pm.material_code, pm.mass_kg, pm.is_packaging
+      FROM product_materials pm JOIN products p ON p.id = pm.product_id
+     WHERE p.slug IN (SELECT product_slug FROM demo_catalog_materials)
+  ) OR EXISTS (
+    SELECT p.slug, pm.material_code, pm.mass_kg, pm.is_packaging
+      FROM product_materials pm JOIN products p ON p.id = pm.product_id
+     WHERE p.slug IN (SELECT product_slug FROM demo_catalog_materials)
+    EXCEPT ALL
+    SELECT product_slug, material_code, mass_kg, is_packaging FROM demo_catalog_materials
+  ) THEN
+    RAISE EXCEPTION 'Los materiales del catálogo demo no coinciden con los insumos esperados';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM brands WHERE slug = 'agua-viva' AND status = 'ACTIVE') THEN
     RAISE EXCEPTION 'La marca Agua Viva debe estar ACTIVE para validar el catálogo demo';
   END IF;

@@ -12,6 +12,43 @@ BEGIN
   END IF;
 END $$;
 
+-- Las discrepancias de materiales deben abortar toda la carga. La imagen ausente
+-- sirve para comprobar que la inserción hecha durante cada intento se revierte.
+DELETE FROM product_images WHERE file_id = 'demo-catalog:botella-pp-reutilizable-750';
+UPDATE product_materials SET material_code = 'PET_RECYCLED'
+ WHERE id = '01a27c26-1400-7bbb-8000-000000000001';
+\set ON_ERROR_STOP off
+\ir load-demo-catalog.sql
+\set ON_ERROR_STOP on
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM product_images WHERE file_id = 'demo-catalog:botella-pp-reutilizable-750') THEN
+    RAISE EXCEPTION 'La carga aceptó un código de material incorrecto';
+  END IF;
+END $$;
+UPDATE product_materials SET material_code = 'PP_RECYCLED', mass_kg = 0.151
+ WHERE id = '01a27c26-1400-7bbb-8000-000000000001';
+\set ON_ERROR_STOP off
+\ir load-demo-catalog.sql
+\set ON_ERROR_STOP on
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM product_images WHERE file_id = 'demo-catalog:botella-pp-reutilizable-750') THEN
+    RAISE EXCEPTION 'La carga aceptó una masa incorrecta';
+  END IF;
+END $$;
+UPDATE product_materials SET mass_kg = 0.150, is_packaging = true
+ WHERE id = '01a27c26-1400-7bbb-8000-000000000001';
+\set ON_ERROR_STOP off
+\ir load-demo-catalog.sql
+\set ON_ERROR_STOP on
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM product_images WHERE file_id = 'demo-catalog:botella-pp-reutilizable-750') THEN
+    RAISE EXCEPTION 'La carga aceptó una condición de embalaje incorrecta';
+  END IF;
+END $$;
+UPDATE product_materials SET is_packaging = false
+ WHERE id = '01a27c26-1400-7bbb-8000-000000000001';
+\ir load-demo-catalog.sql
+
 -- Simula una venta agotada, una reserva vigente y una imagen ajena al fixture.
 UPDATE product_skus SET stock_on_hand = 0, stock_reserved = 0 WHERE sku_code = 'BOT-750-AZ';
 UPDATE product_skus SET stock_on_hand = 5, stock_reserved = 2 WHERE sku_code = 'BOT-750-TR';
