@@ -13,3 +13,5 @@ Solo se consideran certificaciones verificadas, vigentes y pertenecientes a la m
 Con huella declarada, `declared_footprint_kg_co2e` contiene la cifra de la marca antes del transporte. `kg_materials` y `kg_packaging` son `null` porque no se calculan por separado. El total suma la huella declarada y el transporte. Sin huella declarada, ambos componentes se calculan y el campo declarado es `null`. La migración V2 reclasifica los resultados declarados existentes.
 
 Los endpoints de vista previa y publicación responden HTTP 400 con `COUNTRY_NOT_ENABLED` si el país solicitado no está habilitado.
+
+La publicación y el recálculo administrativo mantienen bloqueos compartidos sobre los conjuntos de factores durante la transacción. La activación adquiere bloqueos exclusivos en el mismo orden y espera a las publicaciones en curso. La publicación del catálogo adquiere primero estos bloqueos y después los del producto.

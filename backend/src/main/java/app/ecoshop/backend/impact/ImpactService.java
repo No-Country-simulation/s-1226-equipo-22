@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 /** Sole writer of product_impact. Calculations use the active version and never update order snapshots. */
 @Service
@@ -42,7 +43,7 @@ public class ImpactService {
 
     @Transactional
     public ImpactResult publish(UUID productId, String country) {
-        ImpactResult result = calculate(productId, country, activeVersion());
+        ImpactResult result = calculate(productId, country, lockActiveVersion());
         persist(result);
         return result;
     }
@@ -60,7 +61,20 @@ public class ImpactService {
 
     @Transactional
     public int recalculate() {
-        return recalculate(activeVersion());
+        return recalculate(lockActiveVersion());
+    }
+
+    /** Acquire before locking product rows in a surrounding publication transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String lockActiveVersion() {
+        // Lock all sets in the same order as activation. Reading the status after
+        // acquiring the locks also handles an activation that committed while waiting.
+        record SetState(String version, String status) {}
+        List<SetState> sets = db.query("select version, status from emission_factor_sets order by version for share",
+                (rs, row) -> new SetState(rs.getString(1), rs.getString(2)));
+        List<String> active = sets.stream().filter(s -> s.status.equals("ACTIVE")).map(SetState::version).toList();
+        if (active.size() != 1) throw incomplete("An active factor set is required.");
+        return active.getFirst();
     }
 
     private int recalculate(String version) {
