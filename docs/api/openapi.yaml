@@ -77,7 +77,7 @@ paths:
                 type: object
                 properties:
                   total_footprint_kg_co2e: {type: number}
-                  total_avoided_vs_baseline_kg_co2e: {type: number}
+                  total_avoided_vs_baseline_kg_co2e: {type: [number, 'null']}
                   orders: {type: integer}
                   monthly:
                     type: array
@@ -85,8 +85,8 @@ paths:
                       type: object
                       properties:
                         month: {type: string}
-                        footprint: {type: number}
-                        avoided: {type: number}
+                        footprint: {type: [number, 'null']}
+                        avoided: {type: [number, 'null']}
                         orders: {type: integer}
   /api/v1/brand/metrics:
     get:
@@ -104,7 +104,7 @@ paths:
                 properties:
                   sales: {type: number}
                   units: {type: integer}
-                  average_footprint_kg_co2e: {type: number}
+                  average_footprint_kg_co2e: {type: [number, 'null']}
                   levels:
                     type: array
                     items:
@@ -390,7 +390,10 @@ components:
         kg_transport: {type: number}
         quality: {type: string, enum: [ESTIMATED, DECLARED, VERIFIED]}
         level: {type: string, enum: [LOW_IMPACT, MEDIUM_IMPACT, HIGH_IMPACT, NEUTRAL, UNRATED]}
-        baseline_kg_co2e: {type: number}
+        baseline_kg_co2e:
+          type: [number, 'null']
+          description: Línea base de la categoría para el conjunto activo, o null si no existe.
+          example: null
         factor_set_version: {type: string}
         computed_at: {type: string, format: date-time}
         methodology: {type: string}

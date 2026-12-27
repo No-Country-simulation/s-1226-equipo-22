@@ -140,6 +140,7 @@ public class ImpactService {
         String quality = product.declared == null ? "ESTIMATED" : "DECLARED";
         List<String> certifications = db.query("""
                 select c.type from certifications c join product_certifications pc on pc.certification_id = c.id
+                join products p on p.id = pc.product_id and p.brand_id = c.brand_id
                 where pc.product_id = ? and c.status = 'VERIFIED'
                 and (c.valid_until is null or c.valid_until >= current_date)
                 """, (rs, row) -> rs.getString(1), id);

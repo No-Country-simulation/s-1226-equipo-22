@@ -2,6 +2,7 @@ package app.ecoshop.backend.impact;
 
 import app.ecoshop.backend.identity.UserService;
 import app.ecoshop.backend.security.CurrentUserProvider;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,11 +20,14 @@ public class ImpactReportController {
         this.current = current;
     }
 
-    public record Month(String month, BigDecimal footprint, BigDecimal avoided, long orders) {}
-    public record UserReport(BigDecimal totalFootprintKgCo2e, BigDecimal totalAvoidedVsBaselineKgCo2e,
+    public record Month(String month, @JsonInclude(JsonInclude.Include.ALWAYS) BigDecimal footprint,
+                        @JsonInclude(JsonInclude.Include.ALWAYS) BigDecimal avoided, long orders) {}
+    public record UserReport(BigDecimal totalFootprintKgCo2e,
+                             @JsonInclude(JsonInclude.Include.ALWAYS) BigDecimal totalAvoidedVsBaselineKgCo2e,
                              long orders, List<Month> monthly) {}
     public record Level(String level, long units) {}
-    public record BrandReport(BigDecimal sales, long units, BigDecimal averageFootprintKgCo2e, List<Level> levels) {}
+    public record BrandReport(BigDecimal sales, long units,
+                              @JsonInclude(JsonInclude.Include.ALWAYS) BigDecimal averageFootprintKgCo2e, List<Level> levels) {}
 
     @GetMapping("/api/v1/me/impact")
     public UserReport me() {
@@ -34,7 +38,8 @@ public class ImpactReportController {
                 from orders where user_id = ? and status = 'PAID' group by 1 order by 1
                 """, (rs, row) -> new Month(rs.getString(1), rs.getBigDecimal(2), rs.getBigDecimal(3), rs.getLong(4)), user);
         BigDecimal footprint = sum(months.stream().map(Month::footprint).toList());
-        BigDecimal avoided = sum(months.stream().map(Month::avoided).toList());
+        BigDecimal avoided = months.stream().map(Month::avoided).filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal::add).orElse(null);
         return new UserReport(footprint, avoided, months.stream().mapToLong(Month::orders).sum(), months);
     }
 

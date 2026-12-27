@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = "ecoshop.demo.country=MX")
 @Testcontainers
@@ -27,6 +28,7 @@ class ImpactServiceIntegrationTest {
 
     @Autowired ImpactService impact;
     @Autowired JdbcTemplate db;
+    @Autowired ObjectMapper json;
     private static final UUID PRODUCT = UUID.fromString("00000000-0000-7000-8000-000000000003");
 
     @BeforeEach
@@ -141,8 +143,38 @@ class ImpactServiceIntegrationTest {
     @Test
     void missingBaselineIsUnratedAndInvalidFactorUnitsAreRejected() {
         db.update("delete from category_baselines");
-        assertThat(impact.preview(PRODUCT, "MX").level()).isEqualTo("UNRATED");
+        var result = impact.preview(PRODUCT, "MX");
+        assertThat(result.level()).isEqualTo("UNRATED");
+        assertThat(result.baselineKgCo2e()).isNull();
+        assertThat(json.writeValueAsString(result)).contains("\"baseline_kg_co2e\":null");
         db.update("update emission_factors set unit = 'unknown' where set_version = 'v1' and code = 'ROAD'");
         assertThatThrownBy(() -> impact.preview(PRODUCT, "MX")).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void certificationsMustBelongToTheProductBrandAndBeCurrent() {
+        db.execute("""
+            insert into brands(id,slug,name,status) values ('00000000-0000-7000-8000-000000000021','other','Other','ACTIVE');
+            insert into certifications(id,brand_id,type,status,valid_until) values
+            ('00000000-0000-7000-8000-000000000022','00000000-0000-7000-8000-000000000021','LCA_REPORT','VERIFIED',null),
+            ('00000000-0000-7000-8000-000000000023','00000000-0000-7000-8000-000000000021','CARBON_NEUTRAL','VERIFIED',null),
+            ('00000000-0000-7000-8000-000000000024','00000000-0000-7000-8000-000000000001','LCA_REPORT','VERIFIED',current_date - 1);
+            insert into product_certifications(id,product_id,certification_id) values
+            ('00000000-0000-7000-8000-000000000025','00000000-0000-7000-8000-000000000003','00000000-0000-7000-8000-000000000022'),
+            ('00000000-0000-7000-8000-000000000026','00000000-0000-7000-8000-000000000003','00000000-0000-7000-8000-000000000023'),
+            ('00000000-0000-7000-8000-000000000027','00000000-0000-7000-8000-000000000003','00000000-0000-7000-8000-000000000024');
+            update products set declared_footprint_kg_co2e = 5 where id = '00000000-0000-7000-8000-000000000003';
+            """);
+        var result = impact.preview(PRODUCT, "MX");
+        assertThat(result.quality()).isEqualTo("DECLARED");
+        assertThat(result.level()).isEqualTo("MEDIUM_IMPACT");
+
+        db.update("update certifications set brand_id = ? where id in (?, ?)",
+                UUID.fromString("00000000-0000-7000-8000-000000000001"),
+                UUID.fromString("00000000-0000-7000-8000-000000000022"),
+                UUID.fromString("00000000-0000-7000-8000-000000000023"));
+        result = impact.preview(PRODUCT, "MX");
+        assertThat(result.quality()).isEqualTo("VERIFIED");
+        assertThat(result.level()).isEqualTo("NEUTRAL");
     }
 }
