@@ -1,0 +1,241 @@
+openapi: 3.1.0
+info:
+  title: EcoShop · Catálogo público
+  version: 1.0.0
+  description: Contrato complementario del issue 13 para integrar en openapi.yaml.
+paths:
+  /api/v1/catalog/products:
+    get:
+      operationId: listCatalogProducts
+      summary: Lista productos activos del país habilitado
+      parameters:
+        - $ref: '#/components/parameters/Country'
+        - {name: category, in: query, schema: {type: string, pattern: '^[A-Za-z0-9_-]{1,100}$'}}
+        - {name: material, in: query, schema: {type: string, pattern: '^[A-Za-z0-9_-]{1,100}$'}}
+        - {name: origin, in: query, schema: {type: string, pattern: '^[A-Z]{2}$'}}
+        - {name: brand, in: query, schema: {type: string, pattern: '^[A-Za-z0-9_-]{1,100}$'}}
+        - name: impact_level
+          in: query
+          schema: {$ref: '#/components/schemas/Level'}
+        - {name: q, in: query, schema: {type: string, maxLength: 100}}
+        - name: sort
+          in: query
+          schema: {type: string, enum: [name_asc, price_asc, price_desc, impact_asc], default: name_asc}
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: page_size, in: query, schema: {type: integer, minimum: 1, maximum: 48, default: 24}}
+      responses:
+        '200':
+          description: Página de productos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Product'}}
+                  page: {type: integer}
+                  page_size: {type: integer}
+                  total: {type: integer}
+        '400': {description: Filtros o paginación inválidos}
+        '422': {description: País no habilitado}
+  /api/v1/catalog/products/{slug}:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+      - $ref: '#/components/parameters/Country'
+    get:
+      operationId: getCatalogProduct
+      responses:
+        '200':
+          description: Ficha pública
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Product'}
+        '404': {description: Producto inexistente}
+        '422': {description: País no habilitado}
+  /api/v1/catalog/products/{slug}/alternatives:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+      - $ref: '#/components/parameters/Country'
+    get:
+      operationId: getProductAlternatives
+      responses:
+        '200':
+          description: Hasta tres alternativas elegibles
+          content:
+            application/json:
+              schema: {type: array, maxItems: 3, items: {$ref: '#/components/schemas/Product'}}
+        '404': {description: Producto inexistente}
+        '422': {description: País no habilitado}
+  /api/v1/catalog/filters:
+    get:
+      operationId: getCatalogFilters
+      parameters:
+        - $ref: '#/components/parameters/Country'
+      responses:
+        '200':
+          description: Facetas de productos visibles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories: {type: array, items: {$ref: '#/components/schemas/Category'}}
+                  materials: {type: array, items: {type: string}}
+                  origins: {type: array, items: {type: string}}
+                  brands: {type: array, items: {$ref: '#/components/schemas/Brand'}}
+                  impact_levels: {type: array, items: {$ref: '#/components/schemas/Level'}}
+        '422': {description: País no habilitado}
+  /api/v1/catalog/prices:
+    get:
+      operationId: getLivePrices
+      parameters:
+        - $ref: '#/components/parameters/Country'
+        - name: ids
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema: {type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Precios y disponibilidad actuales de los SKU encontrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    sku_id: {type: string, format: uuid}
+                    price: {$ref: '#/components/schemas/Price'}
+                    available_quantity: {type: integer}
+                    in_stock: {type: boolean}
+        '400': {description: Lista inválida}
+        '422': {description: País no habilitado}
+  /api/v1/catalog/export:
+    get:
+      operationId: exportCatalog
+      security: [{buildKey: []}]
+      parameters:
+        - $ref: '#/components/parameters/Country'
+      responses:
+        '200':
+          description: Contenido público para build
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Product'}}
+        '401': {description: Clave de build ausente o inválida}
+        '422': {description: País no habilitado}
+  /api/v1/brands/{slug}:
+    get:
+      operationId: getPublicBrand
+      parameters:
+        - $ref: '#/components/parameters/Slug'
+      responses:
+        '200':
+          description: Marca pública
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BrandProfile'}
+        '404': {description: Marca inexistente}
+components:
+  securitySchemes:
+    buildKey: {type: apiKey, in: header, name: X-Build-Key}
+  parameters:
+    Country: {name: country, in: query, schema: {type: string, example: MX}}
+    Slug: {name: slug, in: path, required: true, schema: {type: string}}
+  schemas:
+    Level: {type: string, enum: [LOW_IMPACT, MEDIUM_IMPACT, HIGH_IMPACT, NEUTRAL, UNRATED]}
+    Brand:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        logo_path: {type: [string, 'null']}
+    BrandProfile:
+      allOf:
+        - {$ref: '#/components/schemas/Brand'}
+        - type: object
+          properties:
+            description: {type: [string, 'null']}
+    Category:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+    Price:
+      type: object
+      properties:
+        amount: {type: string, example: '349.00'}
+        currency: {type: string, example: MXN}
+    Product:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        description: {type: [string, 'null']}
+        status: {type: string, const: ACTIVE}
+        brand: {$ref: '#/components/schemas/Brand'}
+        category: {$ref: '#/components/schemas/Category'}
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              file_path: {type: string}
+              width: {type: [integer, 'null']}
+              height: {type: [integer, 'null']}
+              alt: {type: string}
+        skus:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              sku_code: {type: string}
+              attributes: {type: object}
+              price: {oneOf: [{$ref: '#/components/schemas/Price'}, {type: 'null'}]}
+              in_stock: {type: boolean}
+              available_quantity: {type: integer}
+        materials:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              name: {type: string}
+              mass_kg: {type: string}
+              is_packaging: {type: boolean}
+        origin_country: {type: [string, 'null']}
+        transport_mode: {type: [string, 'null']}
+        no_packaging: {type: boolean}
+        impact:
+          type: [object, 'null']
+          properties:
+            country: {type: string}
+            footprint_kg_co2e: {type: string}
+            breakdown:
+              type: object
+              properties:
+                materials: {type: [string, 'null']}
+                packaging: {type: [string, 'null']}
+                transport: {type: string}
+            declared_footprint_kg_co2e: {type: [string, 'null']}
+            quality: {type: string, enum: [ESTIMATED, DECLARED, VERIFIED]}
+            level: {$ref: '#/components/schemas/Level'}
+            category_baseline_kg_co2e: {type: [string, 'null']}
+            avoided_vs_baseline_kg_co2e: {type: [string, 'null']}
+            factor_set_version: {type: string}
+            computed_at: {type: string, format: date-time}
+        certifications:
+          type: array
+          items:
+            type: object
+            properties:
+              type: {type: string}
+              issuer: {type: [string, 'null']}
+              valid_until: {type: string, format: date}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
