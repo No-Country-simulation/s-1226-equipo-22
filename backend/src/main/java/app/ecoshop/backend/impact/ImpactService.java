@@ -43,9 +43,23 @@ public class ImpactService {
 
     @Transactional
     public ImpactResult publish(UUID productId, String country) {
-        ImpactResult result = calculate(productId, country, lockActiveVersion());
-        persist(result);
+        String version = lockActiveVersion();
+        String signature = inputSignature(productId, country, version);
+        ImpactResult result = calculate(productId, country, version);
+        persist(result, signature);
         return result;
+    }
+
+    /** Refresh only when the inputs used by the calculation have changed. */
+    @Transactional
+    public void publishIfChanged(UUID productId, String country) {
+        String version = lockActiveVersion();
+        String signature = inputSignature(productId, country, version);
+        Boolean current = db.queryForObject("""
+                select exists (select 1 from product_impact
+                where product_id = ? and country = ? and input_signature = ?)
+                """, Boolean.class, productId, country, signature);
+        if (!Boolean.TRUE.equals(current)) persist(calculate(productId, country, version), signature);
     }
 
     @Transactional
@@ -82,11 +96,39 @@ public class ImpactService {
                 (rs, row) -> rs.getObject(1, UUID.class));
         int count = 0;
         for (UUID id : products) {
+            String signature = inputSignature(id, demo.country(), version);
             ImpactResult result = calculate(id, demo.country(), version);
-            persist(result);
+            persist(result, signature);
             count++;
         }
         return count;
+    }
+
+    private String inputSignature(UUID id, String country, String version) {
+        List<String> signatures = db.query("""
+                select md5(jsonb_build_object(
+                    'category', p.category_id, 'brand', p.brand_id, 'origin', p.origin_country,
+                    'mode', p.transport_mode, 'no_packaging', p.no_packaging,
+                    'declared', p.declared_footprint_kg_co2e, 'country', ?, 'version', ?,
+                    'materials', (select jsonb_agg(jsonb_build_array(material_code, mass_kg, is_packaging)
+                         order by material_code, mass_kg, is_packaging)
+                         from product_materials where product_id = p.id),
+                    'factors', (select jsonb_agg(jsonb_build_array(code, kind, unit, value, source_name, source_year)
+                         order by code, kind) from emission_factors where set_version = ?),
+                    'distance', (select jsonb_agg(distance_km order by distance_km) from country_distances
+                         where origin_country = p.origin_country and destination_country = ? and mode = p.transport_mode),
+                    'baseline', (select kg_co2e_per_unit from category_baselines
+                         where category_id = p.category_id and factor_set_version = ?),
+                    'thresholds', (select jsonb_object_agg(key, value) from impact_config
+                         where key in ('LOW_MAX_RATIO', 'MEDIUM_MAX_RATIO')),
+                    'certifications', (select jsonb_agg(c.type order by c.type) from certifications c
+                         join product_certifications pc on pc.certification_id = c.id
+                         where pc.product_id = p.id and c.brand_id = p.brand_id and c.status = 'VERIFIED'
+                         and (c.valid_until is null or c.valid_until >= current_date))
+                )::text) from products p where p.id = ?
+                """, (rs, row) -> rs.getString(1), country, version, version, country, version, id);
+        if (signatures.isEmpty()) throw missing("Product not found.");
+        return signatures.getFirst();
     }
 
     private String activeVersion() {
@@ -200,20 +242,21 @@ public class ImpactService {
         if (!sources.contains(factor.reference())) sources.add(factor.reference());
     }
 
-    private void persist(ImpactResult r) {
+    private void persist(ImpactResult r, String signature) {
         db.update("""
                 insert into product_impact (id, product_id, country, footprint_kg_co2e, kg_materials,
-                kg_packaging, kg_transport, declared_footprint_kg_co2e, quality, level, baseline_kg_co2e, factor_set_version, computed_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                kg_packaging, kg_transport, declared_footprint_kg_co2e, quality, level, baseline_kg_co2e, factor_set_version, computed_at, input_signature)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict (product_id, country) do update set
                 footprint_kg_co2e = excluded.footprint_kg_co2e, kg_materials = excluded.kg_materials,
                 kg_packaging = excluded.kg_packaging, kg_transport = excluded.kg_transport,
                 declared_footprint_kg_co2e = excluded.declared_footprint_kg_co2e,
+                input_signature = excluded.input_signature,
                 quality = excluded.quality, level = excluded.level, baseline_kg_co2e = excluded.baseline_kg_co2e,
                 factor_set_version = excluded.factor_set_version, computed_at = excluded.computed_at
                 """, UuidV7.generate(), r.productId(), r.country(), r.footprintKgCo2e(), r.kgMaterials(),
                 r.kgPackaging(), r.kgTransport(), r.declaredFootprintKgCo2e(), r.quality(), r.level(), r.baselineKgCo2e(),
-                r.factorSetVersion(), java.sql.Timestamp.from(r.computedAt()));
+                r.factorSetVersion(), java.sql.Timestamp.from(r.computedAt()), signature);
     }
 
     private static BigDecimal round(BigDecimal value) { return value.setScale(3, RoundingMode.HALF_UP); }

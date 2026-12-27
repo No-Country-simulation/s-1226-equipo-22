@@ -15,3 +15,5 @@ Con huella declarada, `declared_footprint_kg_co2e` contiene la cifra de la marca
 Los endpoints de vista previa y publicación responden HTTP 400 con `COUNTRY_NOT_ENABLED` si el país solicitado no está habilitado.
 
 La publicación y el recálculo administrativo mantienen bloqueos compartidos sobre los conjuntos de factores durante la transacción. La activación adquiere bloqueos exclusivos en el mismo orden y espera a las publicaciones en curso. La publicación del catálogo adquiere primero estos bloqueos y después los del producto.
+
+Al republicar se comparan los insumos ambientales, factores, línea base, umbrales y certificaciones vigentes mediante una firma persistida. Si no cambian, se conserva el resultado y su fecha de cálculo. La migración V3 reconcilia los totales declarados existentes y deja las firmas antiguas pendientes de regeneración.
