@@ -2,7 +2,7 @@
 
 ImpactService concentra el cálculo y la escritura de product_impact. El resultado se calcula por unidad y país habilitado con el conjunto activo. Los insumos se leen de products y product_materials. Se requieren masas positivas, origen, modo y distancia, además de factores con unidades y fuente válidas. Si faltan datos se devuelve un error y no se guarda una cifra.
 
-La vista previa usa GET /api/v1/brand/products/{id}/impact-preview?country=MX. La publicación explícita usa POST /api/v1/brand/products/{id}/impact?country=MX. La respuesta incluye calidad, metodología, fuentes y versión. Para integrar la publicación del producto, llamar a ImpactService.publish dentro de la transacción de publicación.
+La vista previa usa GET /api/v1/brand/products/{id}/impact-preview?country=MX. La publicación explícita usa POST /api/v1/brand/products/{id}/impact?country=MX. La respuesta incluye calidad, metodología, fuentes y versión. Para integrar la publicación del catálogo, llamar a `ImpactService.publishIfChanged(id, country)` dentro de la transacción de publicación.
 
 POST /api/v1/admin/emission-factor-sets/{version}/activate activa el conjunto y recalcula en una transacción. POST /api/v1/admin/impact/recalculate recalcula con el conjunto activo. Los pedidos y sus líneas permanecen como snapshots. Si un producto no tiene insumos suficientes, la operación falla y revierte la transacción.
 
@@ -12,7 +12,7 @@ Solo se consideran certificaciones verificadas, vigentes y pertenecientes a la m
 
 Con huella declarada, `declared_footprint_kg_co2e` contiene la cifra de la marca antes del transporte. `kg_materials` y `kg_packaging` son `null` porque no se calculan por separado. El total suma la huella declarada y el transporte. Sin huella declarada, ambos componentes se calculan y el campo declarado es `null`. La migración V2 reclasifica los resultados declarados existentes.
 
-Los endpoints de vista previa y publicación responden HTTP 400 con `COUNTRY_NOT_ENABLED` si el país solicitado no está habilitado.
+Los endpoints de vista previa y publicación responden HTTP 422 con `COUNTRY_NOT_ENABLED` si el país solicitado no está habilitado.
 
 La publicación y el recálculo administrativo mantienen bloqueos compartidos sobre los conjuntos de factores durante la transacción. La activación adquiere bloqueos exclusivos en el mismo orden y espera a las publicaciones en curso. La publicación del catálogo adquiere primero estos bloqueos y después los del producto.
 

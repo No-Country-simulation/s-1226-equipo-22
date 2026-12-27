@@ -109,7 +109,7 @@ class ImpactServiceIntegrationTest {
         for (var operation : java.util.List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
                 () -> impact.preview(PRODUCT, "US"), () -> impact.publish(PRODUCT, "US"))) {
             assertThatThrownBy(operation).isInstanceOfSatisfying(ApiException.class, error -> {
-                assertThat(error.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(error.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
                 assertThat(error.code()).isEqualTo(ErrorCode.COUNTRY_NOT_ENABLED);
             });
         }

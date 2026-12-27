@@ -140,7 +140,7 @@ public class ImpactService {
 
     private ImpactResult calculate(UUID id, String country, String version) {
         if (country == null || !country.equals(demo.country()))
-            throw new ApiException(ErrorCode.COUNTRY_NOT_ENABLED, HttpStatus.BAD_REQUEST, "Country is not enabled.");
+            throw new ApiException(ErrorCode.COUNTRY_NOT_ENABLED, HttpStatus.UNPROCESSABLE_ENTITY, "Country is not enabled.");
         List<Product> products = db.query("""
                 select category_id, origin_country, transport_mode, no_packaging, declared_footprint_kg_co2e
                 from products where id = ?

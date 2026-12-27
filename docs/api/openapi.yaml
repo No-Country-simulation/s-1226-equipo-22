@@ -27,8 +27,11 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ImpactResult'}
-        "400": {$ref: '#/components/responses/CountryNotEnabled'}
-        "422": {description: Insumos o factores insuficientes}
+        "422":
+          description: País no habilitado o insumos o factores insuficientes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /api/v1/brand/products/{id}/impact:
     post:
       summary: Calcula y publica el impacto
@@ -42,8 +45,11 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ImpactResult'}
-        "400": {$ref: '#/components/responses/CountryNotEnabled'}
-        "422": {description: Insumos o factores insuficientes}
+        "422":
+          description: País no habilitado o insumos o factores insuficientes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /api/v1/admin/emission-factor-sets/{version}/activate:
     post:
       summary: Activa un conjunto y recalcula el catálogo
