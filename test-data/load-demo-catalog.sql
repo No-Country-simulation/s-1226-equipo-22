@@ -66,6 +66,19 @@ SELECT v.id, b.id, c.id, v.slug, v.name, v.description, 'DRAFT', 'MX', 'ROAD', v
   JOIN categories c ON c.slug = v.category_slug
 ON CONFLICT (slug) DO NOTHING;
 
+-- Un slug existente no puede reutilizarse si pertenece a otra marca.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM products p JOIN brands b ON b.id = p.brand_id
+    WHERE p.slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
+                     'manta-textil-reciclada', 'envase-cuidado-personal-vidrio', 'recipiente-cocina-vidrio')
+      AND b.slug <> 'agua-viva'
+  ) THEN
+    RAISE EXCEPTION 'Un producto demo existente pertenece a otra marca';
+  END IF;
+END $$;
+
 -- Son insumos de impacto, no resultados. ImpactService (#11) es el único escritor
 -- de product_impact y calculará/publicará los resultados.
 CREATE TEMP TABLE demo_catalog_materials ON COMMIT DROP AS
@@ -163,10 +176,11 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM brands WHERE slug = 'agua-viva' AND status = 'ACTIVE') THEN
     RAISE EXCEPTION 'La marca Agua Viva debe estar ACTIVE para validar el catálogo demo';
   END IF;
-  SELECT count(*) INTO v_products FROM products
-   WHERE slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
+  SELECT count(*) INTO v_products FROM products p JOIN brands b ON b.id = p.brand_id
+   WHERE b.slug = 'agua-viva'
+     AND p.slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
                   'manta-textil-reciclada', 'envase-cuidado-personal-vidrio', 'recipiente-cocina-vidrio')
-     AND status IN ('DRAFT', 'ACTIVE');
+     AND p.status IN ('DRAFT', 'ACTIVE');
   SELECT count(*) INTO v_skus FROM product_skus s JOIN products p ON p.id = s.product_id
    WHERE p.slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
                     'manta-textil-reciclada', 'envase-cuidado-personal-vidrio', 'recipiente-cocina-vidrio')
