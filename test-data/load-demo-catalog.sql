@@ -41,7 +41,7 @@ INSERT INTO products (
   id, brand_id, category_id, slug, name, description, status,
   origin_country, transport_mode, no_packaging, declared_footprint_kg_co2e
 )
-SELECT v.id, b.id, c.id, v.slug, v.name, v.description, 'ACTIVE', 'MX', 'ROAD', v.no_packaging, NULL
+SELECT v.id, b.id, c.id, v.slug, v.name, v.description, 'DRAFT', 'MX', 'ROAD', v.no_packaging, NULL
   FROM (VALUES
     ('0192f3a1-6666-7000-8000-000000000006'::uuid, 'botella-pp-reutilizable-750', 'botellas-termos',
      'Botella reutilizable de polipropileno 750 ml',
@@ -166,7 +166,7 @@ BEGIN
   SELECT count(*) INTO v_products FROM products
    WHERE slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
                   'manta-textil-reciclada', 'envase-cuidado-personal-vidrio', 'recipiente-cocina-vidrio')
-     AND status = 'ACTIVE';
+     AND status IN ('DRAFT', 'ACTIVE');
   SELECT count(*) INTO v_skus FROM product_skus s JOIN products p ON p.id = s.product_id
    WHERE p.slug IN ('botella-pp-reutilizable-750', 'botella-pp-virgen-750', 'bolsa-pp-reutilizable',
                     'manta-textil-reciclada', 'envase-cuidado-personal-vidrio', 'recipiente-cocina-vidrio')
@@ -190,7 +190,7 @@ BEGIN
        OR NOT EXISTS (SELECT 1 FROM product_materials pm JOIN materials m ON m.code = pm.material_code
                        WHERE pm.product_id = p.id));
 
-  IF v_products <> 6 THEN RAISE EXCEPTION 'Productos activos esperados: 6; obtenidos: %', v_products; END IF;
+  IF v_products <> 6 THEN RAISE EXCEPTION 'Productos demo en DRAFT o ACTIVE esperados: 6; obtenidos: %', v_products; END IF;
   IF v_skus <> 6 THEN RAISE EXCEPTION 'SKUs activos esperados: 6; obtenidos: %', v_skus; END IF;
   IF v_prices <> 6 THEN RAISE EXCEPTION 'Precios MXN esperados: 6; obtenidos: %', v_prices; END IF;
   IF v_images <> 6 THEN RAISE EXCEPTION 'Imágenes con texto alternativo esperadas: 6; obtenidas: %', v_images; END IF;

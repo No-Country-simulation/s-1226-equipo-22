@@ -36,11 +36,21 @@ Conjunto versionado **2026.1** de factores ambientales para el único país de d
 
 ## Carga reproducible del demo
 
-En una base inicializada con `backend/src/main/resources/db/migration/V1__baseline_schema.sql`, ejecutar primero `test-data/load-and-verify-2026.1.sql` y después `test-data/load-demo-catalog.sql`. La segunda carga usa las categorías y materiales del set `2026.1` y falla con una excepción explícita si falta alguno de sus prerrequisitos.
+En una base inicializada con `backend/src/main/resources/db/migration/V1__baseline_schema.sql`, ejecutar primero `test-data/load-and-verify-2026.1.sql` y después `test-data/load-demo-catalog.sql`. La segunda carga usa las categorías y materiales del set `2026.1` y falla con una excepción explícita si falta alguno de sus prerrequisitos. Los productos nuevos quedan en `DRAFT`.
 
 El catálogo es sintético y está limitado a `MX`/`MXN`. La botella Agua Viva conserva los principales datos comerciales y materiales del ejemplo de `ARCHITECTURE.md` §6.1 y utiliza las referencias del conjunto ambiental `2026.1`; no reproduce todos los campos de presentación de ese ejemplo. Los otros productos se alinean con materiales y categorías documentados; el producto textil señala el uso de PET reciclado como proxy. Los `file_path` son rutas de demostración, no credenciales ni referencias a documentos privados. Cada imagen incluye texto alternativo. En recargas, la carga conserva el stock existente para no restaurar inventario ya vendido o reservado. El endpoint público debe exponer productos `ACTIVE`; la carga no añade operaciones de edición de marca ni endpoints.
 
 Los registros de `product_materials` son **insumos**. No se precargan cifras en `product_impact`: el cálculo y su publicación corresponden exclusivamente a `ImpactService` del issue #11.
+
+Después de cargar el SQL, ejecutar el backend contra la misma base con Java 25 y las variables de conexión configuradas. Desde `backend`, empaquetar con `./mvnw package -DskipTests` y ejecutar
+
+```sh
+java -jar target/backend-0.1.0-SNAPSHOT.jar --server.port=0 --ecoshop.demo.country=MX --ecoshop.demo.currency=MXN --ecoshop.demo.publish-catalog=true
+```
+
+La opción explícita publica los seis productos de Agua Viva en una sola transacción. Se comprueban imagen, SKU, precio y envío; `ImpactService` calcula y guarda el impacto antes del cambio a `ACTIVE`. Si falla cualquier cálculo, se revierte la publicación completa. Una repetición conserva los resultados ya publicados. El arranque normal no ejecuta esta operación. Detener el proceso tras el mensaje «Catálogo demo publicado correctamente».
+
+La prueba `DemoCatalogPublicationIntegrationTest` verifica la carga real, el rechazo y la reversión ante un origen sin distancia, la publicación de los seis productos y la repetición sin modificar impactos.
 
 Para ejecutar la regresión, usar `psql -v ON_ERROR_STOP=1 -f test-data/test-demo-catalog.sql` con la conexión configurada hacia una base vacía y desechable. El script inicializa el esquema y carga los datos de prueba.
 
