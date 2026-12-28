@@ -99,6 +99,46 @@ paths:
               schema: {type: array, items: {$ref: '#/components/schemas/LivePrice'}}
         '400': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+  /api/v1/catalog/export:
+    get:
+      summary: Exportación completa del contenido público para el build
+      description: >
+        Devuelve el país, las fichas canónicas, las marcas activas visibles y las categorías.
+        El precio y el stock incluidos son una instantánea de la compilación; la tienda sigue
+        consultando los valores vigentes en /api/v1/catalog/prices. La cabecera X-Build-Key
+        es un secreto de build y no debe llegar al JavaScript ni al HTML publicado.
+        Si falta, no coincide o el servidor no la tiene configurada, la respuesta es la misma.
+      security:
+        - buildKey: []
+      parameters:
+        - {$ref: '#/components/parameters/Country'}
+        - name: X-Build-Key
+          in: header
+          required: true
+          schema: {type: string}
+          description: Secreto configurado solo en el servidor. No documentar ni enviar un valor real.
+      responses:
+        '200':
+          description: Contenido público visible para el país
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [country, products, brands, categories]
+                properties:
+                  country: {type: string}
+                  products: {type: array, items: {$ref: '#/components/schemas/Product'}}
+                  brands:
+                    type: array
+                    items:
+                      allOf:
+                        - {$ref: '#/components/schemas/Brand'}
+                        - type: object
+                          properties:
+                            description: {type: [string, 'null']}
+                  categories: {type: array, items: {$ref: '#/components/schemas/Category'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /api/v1/brands/{slug}:
     get:
       summary: Perfil público de marca
@@ -117,6 +157,14 @@ paths:
                       description: {type: [string, 'null']}
         '404': {$ref: '#/components/responses/Error'}
 components:
+  securitySchemes:
+    buildKey:
+      type: apiKey
+      in: header
+      name: X-Build-Key
+      description: >
+        Secreto de compilación leído de ECOSHOP_CATALOG_BUILD_KEY. No forma parte del cliente
+        publicado y no debe aparecer en ejemplos con un valor real.
   parameters:
     Country:
       name: country

@@ -37,6 +37,8 @@ ecoshop:
   demo:
     country: ${ECOSHOP_DEMO_COUNTRY:DEMO_COUNTRY}
     currency: ${ECOSHOP_DEMO_CURRENCY:DEMO_CURRENCY}
+  catalog:
+    build-key: ${ECOSHOP_CATALOG_BUILD_KEY:}
   auth0:
     issuer-uri: ${AUTH0_ISSUER_URI:}
     audience: ${AUTH0_AUDIENCE:}

@@ -39,4 +39,6 @@ public final class CatalogModels {
     public record Filters(List<Category> categories, List<String> materials, List<String> origins,
                           List<Brand> brands, List<String> impactLevels) {}
     public record LivePrice(UUID skuId, Price price, int availableQuantity, boolean inStock) {}
+    public record Export(String country, List<Product> products, List<BrandProfile> brands,
+                         List<Category> categories) {}
 }

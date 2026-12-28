@@ -1,6 +1,7 @@
 package app.ecoshop.backend.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.UUID;
@@ -15,7 +16,11 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest(properties = {"ecoshop.demo.country=MX", "ecoshop.demo.currency=MXN"})
+@SpringBootTest(properties = {
+        "ecoshop.demo.country=MX",
+        "ecoshop.demo.currency=MXN",
+        "ecoshop.catalog.build-key=test-build-key"
+})
 @Testcontainers(disabledWithoutDocker = true)
 @Transactional
 class CatalogRepositoryIntegrationTest {
@@ -71,5 +76,15 @@ class CatalogRepositoryIntegrationTest {
         assertThat(service.prices("MX", List.of(sku)).getFirst().availableQuantity()).isEqualTo(8);
         assertThat(service.filters("MX").categories()).extracting(CatalogModels.Category::slug)
                 .contains("test-category");
+        assertThatThrownBy(() -> service.export("MX", null)).isInstanceOf(CatalogFailure.class);
+        assertThatThrownBy(() -> service.export("MX", "wrong-key")).isInstanceOf(CatalogFailure.class);
+        var export = service.export("MX", "test-build-key");
+        assertThat(export.country()).isEqualTo("MX");
+        assertThat(export.products()).extracting(CatalogModels.Product::slug)
+                .containsExactly("test-alternative", "test-product");
+        assertThat(export.products().getFirst().skus().getFirst().price().amount()).isEqualTo("400.00");
+        assertThat(export.products().get(1).skus().getFirst().availableQuantity()).isEqualTo(8);
+        assertThat(export.brands()).extracting(CatalogModels.BrandProfile::slug).containsExactly("test-brand");
+        assertThat(export.categories()).extracting(CatalogModels.Category::slug).containsExactly("test-category");
     }
 }

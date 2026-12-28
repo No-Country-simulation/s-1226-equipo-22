@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -56,5 +57,11 @@ public class CatalogController {
     @GetMapping("/brands/{slug}")
     public CatalogModels.BrandProfile brand(@PathVariable String slug) {
         return service.brand(slug);
+    }
+
+    @GetMapping("/catalog/export")
+    public CatalogModels.Export export(@RequestHeader(name = "X-Build-Key", required = false) String buildKey,
+                                      @RequestParam(required = false) String country) {
+        return service.export(country, buildKey);
     }
 }

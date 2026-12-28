@@ -14,10 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class CatalogService {
     private final CatalogRepository repository;
     private final DemoProperties demo;
+    private final BuildKeyVerifier buildKeys;
 
-    public CatalogService(CatalogRepository repository, DemoProperties demo) {
+    public CatalogService(CatalogRepository repository, DemoProperties demo, BuildKeyVerifier buildKeys) {
         this.repository = repository;
         this.demo = demo;
+        this.buildKeys = buildKeys;
     }
 
     public CatalogModels.Page list(String country, String category, String material, String origin,
@@ -57,6 +59,14 @@ public class CatalogService {
 
     public CatalogModels.Filters filters(String country) {
         return repository.filters(country(country));
+    }
+
+    public CatalogModels.Export export(String country, String buildKey) {
+        buildKeys.require(buildKey);
+        String enabled = country(country);
+        var products = repository.exportProductIds(enabled).stream().map(id -> product(id, enabled)).toList();
+        return new CatalogModels.Export(enabled, products, repository.exportBrands(enabled),
+                repository.filters(enabled).categories());
     }
 
     public List<CatalogModels.LivePrice> prices(String country, List<UUID> ids) {

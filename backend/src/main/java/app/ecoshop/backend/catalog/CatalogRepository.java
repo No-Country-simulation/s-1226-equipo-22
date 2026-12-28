@@ -125,6 +125,26 @@ public class CatalogRepository {
         return new CatalogModels.Filters(categories, materials, origins, brands, levels);
     }
 
+    public List<UUID> exportProductIds(String country) {
+        return named.query("SELECT p.id " + BASE + " ORDER BY lower(p.name), p.id",
+                Map.of("country", country), (rs, n) -> rs.getObject("id", UUID.class));
+    }
+
+    public List<CatalogModels.BrandProfile> exportBrands(String country) {
+        return named.query("""
+                SELECT b.id, b.slug, b.name, b.logo_path, b.description
+                FROM brands b
+                WHERE b.status = 'ACTIVE'
+                AND EXISTS (SELECT 1 FROM products p
+                    WHERE p.brand_id = b.id AND p.status = 'ACTIVE'
+                    AND EXISTS (SELECT 1 FROM product_skus s JOIN product_prices pr ON pr.sku_id = s.id
+                        WHERE s.product_id = p.id AND s.active AND pr.country = :country))
+                ORDER BY b.name, b.id
+                """, Map.of("country", country), (rs, n) -> new CatalogModels.BrandProfile(
+                rs.getObject("id", UUID.class), rs.getString("slug"), rs.getString("name"),
+                rs.getString("logo_path"), rs.getString("description")));
+    }
+
     public List<CatalogModels.LivePrice> prices(List<UUID> ids, String country) {
         return named.query("""
                 SELECT s.id, pr.amount, pr.currency, s.stock_on_hand - s.stock_reserved AS available
