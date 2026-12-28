@@ -43,12 +43,18 @@ export default function InformationPage() {
       </section>
       <section id="preguntas">
         <h2>Preguntas frecuentes</h2>
-        {entries.map((entry) => (
-          <details key={entry.id}>
-            <summary>{entry.question}</summary>
-            <p>{entry.answer}</p>
-          </details>
-        ))}
+        {entries
+          .filter(
+            (entry) =>
+              entry.topic !== "methodology_impact" &&
+              entry.topic !== "test_checkout",
+          )
+          .map((entry) => (
+            <details key={entry.id}>
+              <summary>{entry.question}</summary>
+              <p>{entry.answer}</p>
+            </details>
+          ))}
       </section>
     </article>
   );

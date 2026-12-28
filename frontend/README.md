@@ -12,7 +12,7 @@ Abrí http://localhost:3000. La portada sigue la referencia visual de EcoShop. L
 
 ## Datos y alcance
 
-- src/lib/home-data.ts define el modelo y el proveedor de datos de demostración. La portada y el catálogo identifican estos datos como ilustrativos. El carrito es temporal, se reinicia al recargar y no procesa compras.
+- src/lib/home-data.ts define el modelo y el proveedor de datos de demostración. La portada y el catálogo identifican estos datos como ilustrativos. Los precios no son comerciales vigentes y la interfaz aún no consulta stock real. El catálogo funcional corresponde al issue #22, tras el contrato del #13. El carrito es temporal, se reinicia al recargar y no procesa compras.
 - El contrato público de exportación y precios de catálogo corresponde al issue #13. Cuando esté publicado, regenerá el cliente y sustituí el proveedor de demostración por un adaptador al contrato. La arquitectura exige obtener precios y stock vigentes al abrir cada pantalla y usar una sola consulta de precios por pantalla. El HTML estático por sí solo no garantiza valores vigentes.
 - src/components/workspace/WorkspaceLayout.tsx ofrece una estructura adaptable para futuros paneles de empresa y plataforma. src/lib/api/brand-metrics.ts usa el contrato existente de métricas de marca. La identidad y las operaciones de panel corresponden a sus tickets. El cliente configurado por el flujo de identidad podrá proporcionarse al adaptador.
 - Las rutas de cuenta y la compra quedan pendientes de sus respectivos flujos.

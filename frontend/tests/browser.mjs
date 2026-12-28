@@ -6,6 +6,9 @@ import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const { entries: infoEntries } = JSON.parse(
+  fs.readFileSync(new URL("../src/data/demo-content.json", import.meta.url), "utf8"),
+);
 const root = path.resolve("out");
 const types = {
   ".js": "text/javascript",
@@ -131,6 +134,14 @@ server.listen(0, "127.0.0.1", async () => {
         await page
           .getByRole("heading", { name: "No encontramos productos" })
           .waitFor();
+        await page.goto(base + "/information");
+        const questions = await page.locator("summary").allTextContents();
+        assert.equal(new Set(questions).size, questions.length);
+        assert.deepEqual(
+          [...questions].sort(),
+          infoEntries.map((entry) => entry.question).sort(),
+        );
+        await audit();
         assert.deepEqual(errors, []);
         console.log(width, colorScheme, "OK");
         await page.close();
