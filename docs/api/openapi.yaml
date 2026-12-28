@@ -14,6 +14,20 @@ tags:
   - name: identity
     description: Perfil y direcciones del cliente autenticado (requieren JWT de Auth0)
 paths:
+  /api/v1/catalog/products:
+    $ref: './catalog.yaml#/paths/~1api~1v1~1catalog~1products'
+  /api/v1/catalog/products/{slug}:
+    $ref: './catalog.yaml#/paths/~1api~1v1~1catalog~1products~1{slug}'
+  /api/v1/catalog/products/{slug}/alternatives:
+    $ref: './catalog.yaml#/paths/~1api~1v1~1catalog~1products~1{slug}~1alternatives'
+  /api/v1/catalog/filters:
+    $ref: './catalog.yaml#/paths/~1api~1v1~1catalog~1filters'
+  /api/v1/catalog/prices:
+    $ref: './catalog.yaml#/paths/~1api~1v1~1catalog~1prices'
+  /api/v1/catalog/export:
+    $ref: './catalog.yaml#/paths/~1api~1v1~1catalog~1export'
+  /api/v1/brands/{slug}:
+    $ref: './catalog.yaml#/paths/~1api~1v1~1brands~1{slug}'
   /api/v1/brand/products/{id}/impact-preview:
     get:
       summary: Calcula el impacto sin persistirlo
@@ -338,6 +352,14 @@ paths:
                 $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
+    buildKey:
+      type: apiKey
+      in: header
+      name: X-Build-Key
+      description: >
+        Secreto de compilación leído por el backend desde ECOSHOP_CATALOG_BUILD_KEY.
+        Solo lo usa el proceso de build. No se expone al JavaScript ni al HTML publicado
+        y no debe documentarse con un valor real.
     bearerAuth:
       type: http
       scheme: bearer
