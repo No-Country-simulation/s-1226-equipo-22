@@ -1,0 +1,282 @@
+openapi: 3.1.0
+info:
+  title: EcoShop Catalog API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/catalog/products:
+    get:
+      summary: Lista productos activos
+      parameters:
+        - {$ref: '#/components/parameters/Country'}
+        - {name: category, in: query, schema: {type: string}}
+        - {name: material, in: query, schema: {type: string}}
+        - {name: origin, in: query, schema: {type: string, pattern: '^[A-Z]{2}$'}}
+        - {name: brand, in: query, schema: {type: string}}
+        - {name: impact_level, in: query, schema: {type: string, enum: [LOW_IMPACT, MEDIUM_IMPACT, HIGH_IMPACT, NEUTRAL, UNRATED]}}
+        - {name: q, in: query, schema: {type: string, maxLength: 100}}
+        - {name: sort, in: query, schema: {type: string, default: name_asc, enum: [name_asc, price_asc, price_desc, impact_asc]}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0, maximum: 1000000, default: 0}}
+        - {name: page_size, in: query, schema: {type: integer, minimum: 1, maximum: 48, default: 24}}
+      responses:
+        '200':
+          description: Página de productos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Product'}}
+                  page: {type: integer}
+                  page_size: {type: integer}
+                  total: {type: integer}
+        '400': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/catalog/products/{slug}:
+    get:
+      summary: Ficha de producto
+      parameters:
+        - {$ref: '#/components/parameters/Slug'}
+        - {$ref: '#/components/parameters/Country'}
+      responses:
+        '200':
+          description: Producto
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Product'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/catalog/products/{slug}/alternatives:
+    get:
+      summary: Alternativas de menor huella con stock
+      parameters:
+        - {$ref: '#/components/parameters/Slug'}
+        - {$ref: '#/components/parameters/Country'}
+      responses:
+        '200':
+          description: Hasta tres alternativas
+          content:
+            application/json:
+              schema: {type: array, maxItems: 3, items: {$ref: '#/components/schemas/Product'}}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/catalog/filters:
+    get:
+      summary: Facetas disponibles
+      parameters:
+        - {$ref: '#/components/parameters/Country'}
+      responses:
+        '200':
+          description: Facetas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories: {type: array, items: {$ref: '#/components/schemas/Category'}}
+                  materials: {type: array, items: {type: string}}
+                  origins: {type: array, items: {type: string}}
+                  brands: {type: array, items: {$ref: '#/components/schemas/Brand'}}
+                  impact_levels: {type: array, items: {type: string}}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/catalog/prices:
+    get:
+      summary: Precios y stock actuales
+      parameters:
+        - {$ref: '#/components/parameters/Country'}
+        - name: ids
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema: {type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: SKUs disponibles para el país
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/LivePrice'}}
+        '400': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/catalog/export:
+    get:
+      summary: Exportación completa del contenido público para el build
+      description: >
+        Devuelve el país, las fichas canónicas, las marcas activas visibles y las categorías.
+        El precio y el stock incluidos son una instantánea de la compilación; la tienda sigue
+        consultando los valores vigentes en /api/v1/catalog/prices. La cabecera X-Build-Key
+        es un secreto de build y no debe llegar al JavaScript ni al HTML publicado.
+        Si falta, no coincide o el servidor no la tiene configurada, la respuesta es la misma.
+      security:
+        - buildKey: []
+      parameters:
+        - {$ref: '#/components/parameters/Country'}
+        - name: X-Build-Key
+          in: header
+          required: true
+          schema: {type: string}
+          description: Secreto configurado solo en el servidor. No documentar ni enviar un valor real.
+      responses:
+        '200':
+          description: Contenido público visible para el país
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [country, products, brands, categories]
+                properties:
+                  country: {type: string}
+                  products: {type: array, items: {$ref: '#/components/schemas/Product'}}
+                  brands:
+                    type: array
+                    items:
+                      allOf:
+                        - {$ref: '#/components/schemas/Brand'}
+                        - type: object
+                          properties:
+                            description: {type: [string, 'null']}
+                  categories: {type: array, items: {$ref: '#/components/schemas/Category'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/brands/{slug}:
+    get:
+      summary: Perfil público de marca
+      parameters:
+        - {$ref: '#/components/parameters/Slug'}
+      responses:
+        '200':
+          description: Marca
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Brand'}
+                  - type: object
+                    properties:
+                      description: {type: [string, 'null']}
+        '404': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    buildKey:
+      type: apiKey
+      in: header
+      name: X-Build-Key
+      description: >
+        Secreto de compilación leído de ECOSHOP_CATALOG_BUILD_KEY. No forma parte del cliente
+        publicado y no debe aparecer en ejemplos con un valor real.
+  parameters:
+    Country:
+      name: country
+      in: query
+      schema: {type: string, example: MX}
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: {type: string}
+  responses:
+    Error:
+      description: Error según el sobre común de la API
+      content:
+        application/json:
+          schema: {$ref: './openapi.yaml#/components/schemas/Error'}
+  schemas:
+    Brand:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        logo_path: {type: [string, 'null']}
+    Category:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+    Price:
+      type: object
+      properties:
+        amount: {type: string, example: '349.00'}
+        currency: {type: string, example: MXN}
+    LivePrice:
+      type: object
+      properties:
+        sku_id: {type: string, format: uuid}
+        price: {$ref: '#/components/schemas/Price'}
+        available_quantity: {type: integer}
+        in_stock: {type: boolean}
+    Product:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        description: {type: [string, 'null']}
+        status: {type: string}
+        brand: {$ref: '#/components/schemas/Brand'}
+        category: {$ref: '#/components/schemas/Category'}
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              file_path: {type: string}
+              width: {type: [integer, 'null']}
+              height: {type: [integer, 'null']}
+              alt: {type: string}
+        skus:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              sku_code: {type: string}
+              attributes: {type: object}
+              price:
+                anyOf:
+                  - {$ref: '#/components/schemas/Price'}
+                  - {type: 'null'}
+              in_stock: {type: boolean}
+              available_quantity: {type: integer}
+        materials:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              name: {type: string}
+              mass_kg: {type: string}
+              is_packaging: {type: boolean}
+        origin_country: {type: [string, 'null']}
+        transport_mode: {type: [string, 'null']}
+        no_packaging: {type: boolean}
+        impact:
+          type: [object, 'null']
+          properties:
+            country: {type: string}
+            footprint_kg_co2e: {type: string}
+            breakdown:
+              type: object
+              properties:
+                materials: {type: string}
+                packaging: {type: string}
+                transport: {type: string}
+            quality: {type: string}
+            level: {type: string}
+            category_baseline_kg_co2e: {type: [string, 'null']}
+            avoided_vs_baseline_kg_co2e: {type: [string, 'null']}
+            factor_set_version: {type: string}
+            computed_at: {type: string, format: date-time}
+            declared_footprint_kg_co2e: {type: [string, 'null']}
+        certifications:
+          type: array
+          items:
+            type: object
+            properties:
+              type: {type: string}
+              issuer: {type: string}
+              valid_until: {type: [string, 'null'], format: date}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}

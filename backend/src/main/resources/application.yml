@@ -34,9 +34,25 @@ logging:
       console: logstash
 
 ecoshop:
+  inventory:
+    reservation-ttl-minutes: ${RESERVATION_TTL_MINUTES:30}
   demo:
     country: ${ECOSHOP_DEMO_COUNTRY:DEMO_COUNTRY}
     currency: ${ECOSHOP_DEMO_CURRENCY:DEMO_CURRENCY}
+  catalog:
+    build-key: ${ECOSHOP_CATALOG_BUILD_KEY:}
+  agent:
+    ai-core-url: ${ECOSHOP_AGENT_AI_CORE_URL:}
+    internal-key: ${ECOSHOP_AGENT_INTERNAL_KEY:}
+    turnstile-secret: ${ECOSHOP_AGENT_TURNSTILE_SECRET:}
+    turnstile-verify-url: ${ECOSHOP_AGENT_TURNSTILE_VERIFY_URL:https://challenges.cloudflare.com/turnstile/v0/siteverify}
+    session-secret: ${ECOSHOP_AGENT_SESSION_SECRET:}
+    session-ttl-minutes: ${ECOSHOP_AGENT_SESSION_TTL_MINUTES:30}
+    daily-limit: ${ECOSHOP_AGENT_DAILY_LIMIT:500}
+    session-hourly-limit: ${ECOSHOP_AGENT_SESSION_HOURLY_LIMIT:20}
+    ip-hourly-limit: ${ECOSHOP_AGENT_IP_HOURLY_LIMIT:60}
+    attempt-timeout-seconds: ${ECOSHOP_AGENT_ATTEMPT_TIMEOUT_SECONDS:8}
+    total-budget-seconds: ${ECOSHOP_AGENT_TOTAL_BUDGET_SECONDS:18}
   auth0:
     issuer-uri: ${AUTH0_ISSUER_URI:}
     audience: ${AUTH0_AUDIENCE:}
