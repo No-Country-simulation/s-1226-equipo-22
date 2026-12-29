@@ -1,4 +1,4 @@
-"""Entry point for issue #17 using the request contract from issue #8."""
+"""Operational entry point: the issue #17 Gemini agent with the issue #28 guard."""
 
 import json
 
@@ -7,9 +7,9 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
 from app import main as contract
-from app.gemini_agent import grounded_chat
+from app.prompt_guard import secure_chat
 
-app = FastAPI(title="EcoShop AI Core", version="0.3.0")
+app = FastAPI(title="EcoShop AI Core", version="0.4.0")
 app.middleware("http")(contract.add_request_id_header)
 app.add_exception_handler(contract.InvalidRequestError, contract.request_validation_error_handler)
 app.add_exception_handler(RequestValidationError, contract.request_validation_error_handler)
@@ -40,4 +40,4 @@ async def ai_chat(request: Request) -> contract.AiChatResponse:
         payload = contract.AiChatRequest.model_validate(raw)
     except ValidationError:
         raise contract.InvalidRequestError from None
-    return await grounded_chat(payload)
+    return await secure_chat(payload)
