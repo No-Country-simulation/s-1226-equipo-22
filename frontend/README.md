@@ -24,6 +24,7 @@ Copiá .env.example a .env.local antes de iniciar o compilar. Los valores NEXT_P
 
 - NEXT_PUBLIC_API_URL apunta a la raíz del backend y usa http://localhost:8080 por defecto.
 - NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT es el endpoint HTTPS público de ImageKit. Sin configuración, ProductImage muestra un marcador.
+- NEXT_PUBLIC_AUTH0_DOMAIN, NEXT_PUBLIC_AUTH0_CLIENT_ID y NEXT_PUBLIC_AUTH0_AUDIENCE son identificadores públicos del cliente SPA de Auth0; no son secretos y nunca deben contener credenciales. Sin ellos la aplicación compila y /account muestra «Cuenta no habilitada». El audience debe coincidir con el identificador de la API en Auth0. El despliegue se detalla en ../docs/runbooks/despliegue-identidad.md.
 
 ## Contrato y componentes
 

@@ -1,5 +1,14 @@
 type IconName =
-  "search" | "account" | "cart" | "leaf" | "shield" | "truck" | "lock" | "menu";
+  | "search"
+  | "account"
+  | "cart"
+  | "leaf"
+  | "shield"
+  | "truck"
+  | "lock"
+  | "menu"
+  | "login"
+  | "logout";
 const paths: Record<IconName, string> = {
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm5-1.5L21 21",
   account:
@@ -11,6 +20,8 @@ const paths: Record<IconName, string> = {
     "M2 5h12v12H2V5Zm12 5h4l4 4v3h-8m-8 3a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   lock: "M5 10h14v11H5V10Zm3 0V7a4 4 0 0 1 8 0v3m-4 4v3",
   menu: "M3 6h18M3 12h18M3 18h18",
+  login: "M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M10 17l5-5-5-5M15 12H3",
+  logout: "M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 17l5-5-5-5M21 12H9",
 };
 export default function SiteIcon({ name }: { name: IconName }) {
   return (
