@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { Auth0Client as Auth0ClientType, User } from "@auth0/auth0-spa-js";
 import { authConfig } from "@/config/auth";
+import { SessionExpiredError } from "@/lib/api/session";
 
 export type AuthState = {
   /** Hay configuración de identidad disponible en el build. */
@@ -115,8 +116,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [getClient]);
 
   const getToken = useCallback(async () => {
-    const token = await (await getClient()).getTokenSilently();
-    if (!token) throw new Error("No hay un token de acceso disponible.");
+    let token: string | undefined;
+    try {
+      token = await (await getClient()).getTokenSilently();
+    } catch (error) {
+      // Un error con código OAuth de Auth0 significa que no hay una sesión
+      // reutilizable. Los fallos de red o de timeout no traen código y se
+      // propagan como tales para no pedir al usuario que vuelva a entrar.
+      if (typeof (error as { error?: unknown } | null)?.error === "string") {
+        throw new SessionExpiredError();
+      }
+      throw error;
+    }
+    if (!token) throw new SessionExpiredError();
     return token;
   }, [getClient]);
 

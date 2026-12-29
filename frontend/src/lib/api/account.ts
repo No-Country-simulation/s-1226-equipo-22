@@ -1,5 +1,6 @@
 import type { components } from "./schema";
 import { createAuthedClient } from "./authed-client";
+import { SessionExpiredError } from "./session";
 
 export type Profile = components["schemas"]["Profile"];
 export type ProfileUpdate = components["schemas"]["ProfileUpdate"];
@@ -12,6 +13,10 @@ export type ApiResult<T> =
 
 const FALLBACK_ERROR = "No se pudo completar la operación. Inténtalo de nuevo.";
 const SESSION_ERROR = "Tu sesión expiró. Inicia sesión de nuevo para continuar.";
+const UNAVAILABLE_ERROR =
+  "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.";
+/** No hubo respuesta HTTP: el fallo es de transporte, no de sesión. */
+const NO_RESPONSE = 0;
 
 function messageFrom(body: unknown) {
   const message = (body as components["schemas"]["Error"] | undefined)?.error
@@ -26,13 +31,16 @@ function messageFrom(body: unknown) {
 export function createAccountApi(getToken: () => Promise<string>) {
   const client = createAuthedClient(getToken);
 
-  // Una sesión vencida o ausente hace que `getToken` falle; se informa como 401
-  // para que la interfaz pida volver a iniciar sesión.
+  // Solo la sesión expirada se informa como 401. Un fallo de red, un timeout o
+  // un error inesperado conservan un estado distinto para que la interfaz
+  // pueda avisar y permitir reintentar sin obligar a autenticarse de nuevo.
   async function safe<T>(run: () => Promise<ApiResult<T>>): Promise<ApiResult<T>> {
     try {
       return await run();
-    } catch {
-      return { ok: false, error: SESSION_ERROR, status: 401 };
+    } catch (error) {
+      return error instanceof SessionExpiredError
+        ? { ok: false, error: SESSION_ERROR, status: 401 }
+        : { ok: false, error: UNAVAILABLE_ERROR, status: NO_RESPONSE };
     }
   }
 
