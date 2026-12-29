@@ -50,7 +50,9 @@ class AgentServiceTest {
                 new PiiRedactor(), context, aiCore, new KgCo2eValidator(), interactions);
         when(sessions.verify("session-token")).thenReturn(Optional.of("session-1"));
         when(sessions.issue(anyString())).thenReturn("renewed-token");
-        when(rateLimiter.check(anyString(), anyString()))
+        when(rateLimiter.checkIp(anyString()))
+                .thenReturn(new AgentRateLimiter.Decision(AgentRateLimiter.Decision.Kind.ALLOWED, 0));
+        when(rateLimiter.checkSessionAndDaily(anyString()))
                 .thenReturn(new AgentRateLimiter.Decision(AgentRateLimiter.Decision.Kind.ALLOWED, 0));
         when(context.faq(anyString(), anyString())).thenReturn(List.of(FAQ));
     }
@@ -126,7 +128,7 @@ class AgentServiceTest {
 
     @Test
     void sessionRateLimitReturnsTooManyRequests() {
-        when(rateLimiter.check(anyString(), anyString())).thenReturn(
+        when(rateLimiter.checkSessionAndDaily(anyString())).thenReturn(
                 new AgentRateLimiter.Decision(AgentRateLimiter.Decision.Kind.SESSION_LIMITED, 1200));
 
         AgentFailure failure = failFrom(() -> service.chat(message("hola"), "203.0.113.7"));
@@ -139,7 +141,7 @@ class AgentServiceTest {
 
     @Test
     void dailyCapFallsBackWithoutCallingTheAiCore() {
-        when(rateLimiter.check(anyString(), anyString())).thenReturn(
+        when(rateLimiter.checkSessionAndDaily(anyString())).thenReturn(
                 new AgentRateLimiter.Decision(AgentRateLimiter.Decision.Kind.DAILY_REACHED, 3600));
 
         ChatResponse response = service.chat(message("hola"), "203.0.113.7");

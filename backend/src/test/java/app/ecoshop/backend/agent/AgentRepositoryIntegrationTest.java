@@ -133,12 +133,12 @@ class AgentRepositoryIntegrationTest {
     @Test
     void sessionHourlyLimitIsEnforced() {
         String session = UUID.randomUUID().toString();
-        assertThat(rateLimiter.check(session, "198.51.100.1").kind())
+        assertThat(rateLimiter.checkSessionAndDaily(session).kind())
                 .isEqualTo(AgentRateLimiter.Decision.Kind.ALLOWED);
-        assertThat(rateLimiter.check(session, "198.51.100.1").kind())
+        assertThat(rateLimiter.checkSessionAndDaily(session).kind())
                 .isEqualTo(AgentRateLimiter.Decision.Kind.ALLOWED);
 
-        AgentRateLimiter.Decision third = rateLimiter.check(session, "198.51.100.1");
+        AgentRateLimiter.Decision third = rateLimiter.checkSessionAndDaily(session);
 
         assertThat(third.kind()).isEqualTo(AgentRateLimiter.Decision.Kind.SESSION_LIMITED);
         assertThat(third.retryAfterSeconds()).isBetween(1L, 3_600L);
@@ -147,23 +147,43 @@ class AgentRepositoryIntegrationTest {
     @Test
     void ipHourlyLimitIsEnforcedAcrossSessions() {
         String ip = "198.51.100.9";
-        assertThat(rateLimiter.check(UUID.randomUUID().toString(), ip).kind())
+        assertThat(rateLimiter.checkIp(ip).kind())
                 .isEqualTo(AgentRateLimiter.Decision.Kind.ALLOWED);
-        assertThat(rateLimiter.check(UUID.randomUUID().toString(), ip).kind())
+        assertThat(rateLimiter.checkIp(ip).kind())
                 .isEqualTo(AgentRateLimiter.Decision.Kind.ALLOWED);
 
-        assertThat(rateLimiter.check(UUID.randomUUID().toString(), ip).kind())
+        assertThat(rateLimiter.checkIp(ip).kind())
                 .isEqualTo(AgentRateLimiter.Decision.Kind.IP_LIMITED);
     }
 
     @Test
     void dailyCapIsEnforcedAcrossSessionsAndIps() {
-        assertThat(rateLimiter.check(UUID.randomUUID().toString(), "203.0.113.21").kind())
+        assertThat(rateLimiter.checkSessionAndDaily(UUID.randomUUID().toString()).kind())
                 .isEqualTo(AgentRateLimiter.Decision.Kind.ALLOWED);
-        assertThat(rateLimiter.check(UUID.randomUUID().toString(), "203.0.113.22").kind())
+        assertThat(rateLimiter.checkSessionAndDaily(UUID.randomUUID().toString()).kind())
                 .isEqualTo(AgentRateLimiter.Decision.Kind.ALLOWED);
 
-        assertThat(rateLimiter.check(UUID.randomUUID().toString(), "203.0.113.23").kind())
+        assertThat(rateLimiter.checkSessionAndDaily(UUID.randomUUID().toString()).kind())
                 .isEqualTo(AgentRateLimiter.Decision.Kind.DAILY_REACHED);
+    }
+
+    @Test
+    void purgeExpiredRemovesInteractionsOlderThanThirtyDays() {
+        jdbc.update("INSERT INTO agent_interactions(id, occurred_at, message_redacted) "
+                        + "VALUES (?, now() - interval '31 days', 'viejo'), (?, now(), 'nuevo')",
+                UUID.randomUUID(), UUID.randomUUID());
+
+        assertThat(interactions.purgeExpired()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_interactions", Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    void purgeExpiredWindowsRemovesOnlyStaleBuckets() {
+        jdbc.update("INSERT INTO agent_rate_limit_counters(bucket_key, window_start) "
+                + "VALUES ('stale-bucket', now() - interval '72 hours'), ('fresh-bucket', now())");
+
+        assertThat(rateLimiter.purgeExpiredWindows()).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT bucket_key FROM agent_rate_limit_counters", String.class))
+                .containsExactly("fresh-bucket");
     }
 }

@@ -65,14 +65,16 @@ public class AgentContextRepository {
             if (footprint == null) {
                 return null;
             }
+            String quality = rs.getString("quality");
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("footprint_kg_co2e", display(footprint));
-            data.put("quality", rs.getString("quality"));
+            data.put("quality", quality);
             data.put("level", rs.getString("level"));
             data.put("category_baseline_kg_co2e", display(rs.getBigDecimal("baseline_kg_co2e")));
             return new AiContextBlock("prd_" + rs.getObject("id", UUID.class),
                     ContextBlockType.PRODUCT_IMPACT, rs.getString("name"),
-                    "Huella estimada de " + display(footprint) + " kg CO2e por unidad en " + country + ".",
+                    "Huella " + qualityLabel(quality) + " de " + display(footprint)
+                            + " kg CO2e por unidad en " + country + ".",
                     data);
         });
         return blocks.stream().filter(Objects::nonNull).findFirst();
@@ -108,6 +110,21 @@ public class AgentContextRepository {
                             + display(footprint) + " kg CO2e por unidad en " + country + ".",
                     data);
         });
+    }
+
+    /**
+     * Describe el origen de la cifra según su {@code quality} (ARCHITECTURE §9.6): una huella no
+     * puede presentarse como estimada si fue declarada por la marca o verificada por una medición.
+     */
+    private static String qualityLabel(String quality) {
+        if (quality == null) {
+            return "estimada";
+        }
+        return switch (quality) {
+            case "DECLARED" -> "declarada por la marca";
+            case "VERIFIED" -> "verificada";
+            default -> "estimada";
+        };
     }
 
     private static String display(BigDecimal value) {

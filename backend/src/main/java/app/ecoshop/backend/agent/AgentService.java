@@ -72,12 +72,19 @@ public class AgentService {
         long startedAt = System.nanoTime();
 
         String country = country(request.country());
+
+        // Control previo por IP (ARCHITECTURE §18.1): se aplica antes de Turnstile para que una IP que
+        // supera el límite reciba 429 sin provocar llamadas repetidas a siteverify con tokens inválidos.
+        AgentRateLimiter.Decision ipLimit = rateLimiter.checkIp(clientIp);
+        if (ipLimit.kind() == AgentRateLimiter.Decision.Kind.IP_LIMITED) {
+            throw rateLimited(ipLimit);
+        }
+
         String sessionId = authenticate(request, clientIp);
         String sessionToken = sessions.issue(sessionId);
 
-        AgentRateLimiter.Decision limit = rateLimiter.check(sessionId, clientIp);
-        if (limit.kind() == AgentRateLimiter.Decision.Kind.SESSION_LIMITED
-                || limit.kind() == AgentRateLimiter.Decision.Kind.IP_LIMITED) {
+        AgentRateLimiter.Decision limit = rateLimiter.checkSessionAndDaily(sessionId);
+        if (limit.kind() == AgentRateLimiter.Decision.Kind.SESSION_LIMITED) {
             throw rateLimited(limit);
         }
 

@@ -21,6 +21,6 @@ public record ChatRequest(
         @Size(max = MAX_HISTORY_ENTRIES) List<@Valid HistoryTurn> history,
         UUID productId) {
 
-    /** Techo del historial aceptado; evita que un cliente obligue a redactar una lista arbitraria. */
-    public static final int MAX_HISTORY_ENTRIES = 30;
+    /** Techo del historial aceptado; alineado con ARCHITECTURE §4.2 (máximo seis turnos). */
+    public static final int MAX_HISTORY_ENTRIES = 6;
 }

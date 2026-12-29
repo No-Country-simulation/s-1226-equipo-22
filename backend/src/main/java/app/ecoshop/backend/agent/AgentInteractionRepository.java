@@ -15,10 +15,13 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Registro de interacciones del agente en {@code agent_interactions} (ARCHITECTURE §15.6, §15.8).
  * Guarda solo el mensaje ya redactado y métricas de la interacción; el mensaje original nunca se
- * persiste ni se registra en logs. La fila se purga a los 30 días.
+ * persiste ni se registra en logs. La fila se purga a los 30 días con {@link #purgeExpired()}.
  */
 @Repository
 public class AgentInteractionRepository {
+
+    /** Días que se conserva una interacción antes de purgarla (ARCHITECTURE §15.6). */
+    private static final int RETENTION_DAYS = 30;
 
     private static final Logger log = LoggerFactory.getLogger(AgentInteractionRepository.class);
 
@@ -55,6 +58,15 @@ public class AgentInteractionRepository {
                 serialize(interaction.escalationReasons()),
                 interaction.latencyMs(),
                 interaction.messageRedacted());
+    }
+
+    /**
+     * Elimina las interacciones con más de {@value #RETENTION_DAYS} días (ARCHITECTURE §15.6). La
+     * ejecuta la tarea programada de retención; devuelve el número de filas eliminadas.
+     */
+    public int purgeExpired() {
+        return jdbc.update("DELETE FROM agent_interactions WHERE occurred_at < now() - interval '"
+                + RETENTION_DAYS + " days'");
     }
 
     private static BigDecimal confidence(Double value) {
