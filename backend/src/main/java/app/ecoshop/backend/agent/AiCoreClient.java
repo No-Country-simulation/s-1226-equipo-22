@@ -47,6 +47,7 @@ public class AiCoreClient {
         this.properties = properties;
         int timeoutSeconds = Math.max(1, properties.getAttemptTimeoutSeconds());
         HttpClient httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(timeoutSeconds))
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();

@@ -2,7 +2,7 @@
 
 Propuesta local para integrar Gemini al contrato del ticket 8. Los archivos del
 contrato original se conservan. El nuevo punto de entrada es `app.gemini_main:app`.
-Requiere el contrato de #8 y coordinar la integración con el responsable de #16.
+Los contratos de #8 y #16 están integrados en `develop`. La PR #54 incorporó la puerta Backend.
 
 ## Preparación
 
@@ -60,9 +60,8 @@ Para falta de contexto y fuera de alcance se exige el mensaje fijo indicado
 en el prompt. Una respuesta distinta produce 502, incluso si incluye el motivo
 correcto. Esta restricción permite verificar explícitamente ambos escenarios.
 
-El cierre de #17 requiere verificar la integración con #16, que sigue siendo
-un prerrequisito del ticket. Las pruebas locales con proveedor simulado cubren
-el contrato de IA Core y permiten avanzar de forma independiente.
+La integración HTTP con Backend (#16) se verifica con el comando de contrato indicado abajo. Las pruebas locales con proveedor simulado no verifican el servicio externo de Gemini.
+
 ## Evaluaciones con Gemini
 
 Las pruebas de `pytest` usan un proveedor simulado y no generan consumo.
@@ -73,6 +72,20 @@ del equipo y autorización para usar su cuota, ejecuta desde `ai-core/`.
 .\.venv\Scripts\python.exe -m evals.run --live
 ```
 
-El servicio reutiliza el contrato de #8. Coordina con Backend la integración
-del punto de entrada y la puerta de acceso de #16. Para iniciar el servicio
+El servicio reutiliza el contrato de #8 y la puerta Backend de #16. Para iniciar el servicio
 con Gemini, instala `requirements-gemini.txt` y ejecuta `app.gemini_main:app`.
+
+## Contrato HTTP con Backend
+
+Con JDK 25, Docker y las dependencias de Python instaladas, ejecuta desde
+`ai-core/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m evals.check_backend_contract
+```
+
+El comando levanta `app.gemini_main:app` con un proveedor simulado y ejecuta
+el cliente Java contra HTTP real. Comprueba una respuesta fundamentada,
+salida inválida, proveedor no disponible y timeout. Requiere PostgreSQL mediante
+Testcontainers. La prueba de contrato se omite en la suite normal si no se
+define `GEMINI_CONTRACT_URL`. No consume cuota de Gemini.
