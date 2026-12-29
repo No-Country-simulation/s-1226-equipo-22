@@ -140,6 +140,21 @@ _FOOTPRINT_CUE = re.compile(
     r"\b(?:huella|co2\s*e|carbono|emisiones|emite|emiten)\b", re.IGNORECASE
 )
 
+# Formatos de presentación que no pertenecen a una respuesta en texto plano.
+_MARKUP = (
+    re.compile(r"<(?:/?[A-Za-z][^<>]*|![^<>]*)>"),
+    re.compile(r"`[^`\n]+`|~{3,}|`{3,}"),
+    re.compile(r"\*{1,3}[^*\n]+\*{1,3}|~~[^~\n]+~~"),
+    re.compile(r"(?<!\w)_{1,3}[^_\n]+_{1,3}(?!\w)"),
+    re.compile(r"!?\[[^\]\n]+\]\s*(?:\([^\n]*\)|\[[^\]\n]*\])"),
+    re.compile(r"(?m)^\s*(?:#{1,6}\s|>\s?|[-+*]\s+|\d+[.)]\s+)"),
+    re.compile(r"(?m)^\s*(?:[-*_]\s*){3,}$|^\s*\|.+\|\s*$"),
+)
+_SHORT_SPANISH = frozenset({
+    "sí", "no", "huella de carbono", "análisis de ciclo de vida",
+    "dióxido de carbono equivalente", "impacto ambiental",
+})
+
 
 def _normalized(text: str) -> str:
     return unicodedata.normalize("NFKC", text).replace("−", "-")
@@ -216,7 +231,24 @@ def _validate_figures(answer: str, blocks: list[Any]) -> None:
         raise ValueError("Spell out no quantities in footprint answers")
 
 
-def _validate_spanish(answer: str) -> None:
+def _validate_plain_text(answer: str) -> None:
+    if any(pattern.search(answer) for pattern in _MARKUP):
+        raise ValueError("Response must be plain text")
+
+
+def _short_label(text: str) -> str:
+    return " ".join(_normalized(text).casefold().strip(" .¡!¿?").split())
+
+
+def _validate_spanish(answer: str, blocks: list[Any]) -> None:
+    # Los nombres citados y términos españoles conocidos dan poco texto al detector.
+    label = _short_label(answer)
+    if label in _SHORT_SPANISH or any(
+        len(block.title) <= 60 and len(block.title.split()) <= 6
+        and label == _short_label(block.title)
+        for block in blocks
+    ):
+        return
     # Ignore units and identifiers that can distort short language samples.
     text = re.sub(r"\b(?:kg|co2e)\b|\b\w*\d\w*\b", " ", answer, flags=re.IGNORECASE)
     try:
@@ -234,8 +266,10 @@ def validate_provider_output(raw: str, payload: AiChatRequest) -> AiChatResponse
         ids = output.used_context_ids
         if len(ids) != len(set(ids)) or any(item not in blocks for item in ids):
             raise ValueError("Invalid context references")
-        _validate_spanish(output.answer)
-        _validate_figures(output.answer, [blocks[item] for item in ids])
+        cited_blocks = [blocks[item] for item in ids]
+        _validate_plain_text(output.answer)
+        _validate_spanish(output.answer, cited_blocks)
+        _validate_figures(output.answer, cited_blocks)
         if re.search(r"\b[a-z0-9-]+\.[a-z]{2,}\b", output.answer, re.IGNORECASE):
             raise ValueError("Links are not permitted")
         if output.intent == AgentIntent.OUT_OF_SCOPE and (

@@ -53,9 +53,25 @@ las afirmaciones no numéricas estén respaldadas ni que una cifra se atribuya
 al producto correcto. El prompt exige usar solo los bloques recibidos, pero
 no existe una validación semántica determinista de todas las afirmaciones.
 
-La salida también se somete a detección estadística de español y a comprobaciones
-de coherencia entre intención, contexto y motivos. Las respuestas ambiguas o
-demasiado breves pueden rechazarse por el detector de idioma.
+La salida se valida como texto plano y se rechazan etiquetas HTML y formatos
+Markdown habituales. También se comprueba la coherencia entre intención,
+contexto y motivos.
+
+Para textos breves, los nombres que coinciden exactamente con el título de un
+bloque citado y un conjunto pequeño de términos españoles conocidos se aceptan
+sin clasificación estadística. El resto se somete al detector de español con
+umbral de 0,75. Las respuestas ambiguas pueden rechazarse y los títulos citados
+pueden contener nombres en otros idiomas.
+
+## Validación semántica pendiente
+
+Las referencias y cifras válidas no demuestran que cada afirmación esté
+respaldada ni que una cifra corresponda al producto mencionado. Para una fase
+posterior se propone preparar ejemplos etiquetados con afirmaciones, bloque y
+producto correctos, incluidos casos con cifras intercambiadas. Con ellos se
+puede evaluar un verificador de correspondencia por afirmación. El equipo debe
+acordar los umbrales de aceptación y el tratamiento de casos inciertos antes de
+activar ese verificador. La fundamentación completa sigue sin estar garantizada.
 Para falta de contexto y fuera de alcance se exige el mensaje fijo indicado
 en el prompt. Una respuesta distinta produce 502, incluso si incluye el motivo
 correcto. Esta restricción permite verificar explícitamente ambos escenarios.
@@ -89,3 +105,7 @@ el cliente Java contra HTTP real. Comprueba una respuesta fundamentada,
 salida inválida, proveedor no disponible y timeout. Requiere PostgreSQL mediante
 Testcontainers. La prueba de contrato se omite en la suite normal si no se
 define `GEMINI_CONTRACT_URL`. No consume cuota de Gemini.
+
+El workflow `Contrato Gemini y Backend` ejecuta el comando en cada PR y en
+los cambios a `develop`. El comando exige un informe con las cuatro pruebas
+ejecutadas sin omisiones ni errores.

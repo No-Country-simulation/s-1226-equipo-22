@@ -10,9 +10,29 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+REPORT = ROOT / "backend/target/surefire-reports/TEST-app.ecoshop.backend.agent.GeminiHttpContractTest.xml"
+EXPECTED_TESTS = {
+    "acceptsGroundedResponseFromGeminiEntryPoint",
+    "invalidProviderOutputIsReported",
+    "unavailableProviderIsReported",
+    "timeoutIsReported",
+}
+
+
+def verify_report():
+    if not REPORT.is_file():
+        raise RuntimeError("No se generó el informe del contrato HTTP")
+    cases = ET.parse(REPORT).getroot().findall("testcase")
+    names = {case.attrib["name"] for case in cases}
+    if len(cases) != len(EXPECTED_TESTS) or names != EXPECTED_TESTS or any(
+        case.find(tag) is not None
+        for case in cases for tag in ("skipped", "failure", "error")
+    ):
+        raise RuntimeError("El contrato HTTP no ejecutó todas las pruebas correctamente")
 
 
 def main():
@@ -39,9 +59,14 @@ def main():
         else:
             raise RuntimeError("IA Core no inició a tiempo")
         wrapper = str(ROOT / "backend" / ("mvnw.cmd" if os.name == "nt" else "mvnw"))
-        return subprocess.call(
+        REPORT.unlink(missing_ok=True)
+        result = subprocess.call(
             [wrapper, "-Dtest=GeminiHttpContractTest", "test"], cwd=ROOT / "backend", env=env
         )
+        if result != 0:
+            return result
+        verify_report()
+        return 0
     finally:
         server.terminate()
         try:
