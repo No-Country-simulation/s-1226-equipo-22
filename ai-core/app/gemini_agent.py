@@ -20,6 +20,7 @@ from app.main import (
     AiOutputInvalidError,
     AiProviderUnavailableError,
     Confidence,
+    ContextBlockType,
     EscalationReason,
 )
 
@@ -231,6 +232,60 @@ def _validate_figures(answer: str, blocks: list[Any]) -> None:
         raise ValueError("Spell out no quantities in footprint answers")
 
 
+def _product_footprints(block: Any) -> set[Decimal]:
+    def structured(value: Any) -> set[Decimal]:
+        values: set[Decimal] = set()
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if re.sub(r"[^a-z0-9]", "", key.lower()) == "footprintkgco2e":
+                    token = _normalized(str(item)).strip()
+                    if not isinstance(item, bool) and re.fullmatch(_NUMBER_PATTERN, token):
+                        values.add(_decimal(token))
+                else:
+                    values.update(structured(item))
+        elif isinstance(value, list):
+            for item in value:
+                values.update(structured(item))
+        return values
+
+    return structured(block.data) or {
+        _decimal(n) for n in _FOOTPRINT.findall(_normalized(block.text))
+    }
+
+
+def _validate_product_figures(answer: str, blocks: list[Any], available: list[Any]) -> None:
+    products = [
+        block for block in blocks
+        if block.type in (ContextBlockType.PRODUCT_IMPACT, ContextBlockType.ALTERNATIVES)
+    ]
+    all_products = [
+        block for block in available
+        if block.type in (ContextBlockType.PRODUCT_IMPACT, ContextBlockType.ALTERNATIVES)
+    ]
+    # Una cifra por oración permite asociar el nombre con su propio bloque.
+    for sentence in re.split(r"(?<=[.!?])\s+|[\n;]", _normalized(answer)):
+        claims = _FOOTPRINT.findall(sentence) + _FOOTPRINT_CLAIM.findall(sentence)
+        named = [
+            block for block in all_products
+            if re.search(rf"(?<!\w){re.escape(_normalized(block.title))}(?!\w)",
+                         sentence, re.IGNORECASE)
+        ]
+        if not claims and named and _FOOTPRINT_CUE.search(sentence):
+            claims = _NUMBER.findall(sentence)
+        if not claims:
+            continue
+        if any(block.id not in {product.id for product in products} for block in named):
+            raise ValueError("Product was not cited")
+        if not products:
+            continue
+        candidates = named or products
+        if len(candidates) != 1:
+            raise ValueError("Ambiguous product attribution")
+        supported = _product_footprints(candidates[0])
+        if any(_decimal(n) not in supported for n in claims):
+            raise ValueError("Footprint does not match the named product")
+
+
 def _validate_plain_text(answer: str) -> None:
     if any(pattern.search(answer) for pattern in _MARKUP):
         raise ValueError("Response must be plain text")
@@ -270,6 +325,7 @@ def validate_provider_output(raw: str, payload: AiChatRequest) -> AiChatResponse
         _validate_plain_text(output.answer)
         _validate_spanish(output.answer, cited_blocks)
         _validate_figures(output.answer, cited_blocks)
+        _validate_product_figures(output.answer, cited_blocks, payload.context_blocks)
         if re.search(r"\b[a-z0-9-]+\.[a-z]{2,}\b", output.answer, re.IGNORECASE):
             raise ValueError("Links are not permitted")
         if output.intent == AgentIntent.OUT_OF_SCOPE and (
