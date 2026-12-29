@@ -42,6 +42,27 @@ class KgCo2eValidatorTest {
     }
 
     @Test
+    void figureBackedByBaselineDataIsGrounded() {
+        AiContextBlock block = new AiContextBlock(
+                "prd_1", ContextBlockType.PRODUCT_IMPACT, "Producto", null,
+                Map.of("category_baseline_kg_co2e", "0.60"));
+        assertThat(validator.isGrounded("El promedio de la categoría es de 0.60 kg CO2e.", List.of(block))).isTrue();
+    }
+
+    @Test
+    void figureBackedOnlyByANonEnvironmentalQuantityIsRejected() {
+        assertThat(validator.isGrounded("La huella del producto es de 10 kg CO2e.",
+                List.of(faq("La tienda ofrece 10 opciones de productos sostenibles.")))).isFalse();
+    }
+
+    @Test
+    void dataNotLabelledAsFootprintDoesNotGroundAFigure() {
+        AiContextBlock block = new AiContextBlock(
+                "prd_1", ContextBlockType.PRODUCT_IMPACT, "Producto", null, Map.of("units_sold", "0.29"));
+        assertThat(validator.isGrounded("Su huella es de 0.29 kg CO2e.", List.of(block))).isFalse();
+    }
+
+    @Test
     void decimalCommaIsNormalized() {
         assertThat(validator.isGrounded("0,5 kg de CO2e por unidad", List.of(faq("Huella: 0.5 kg CO2e")))).isTrue();
     }

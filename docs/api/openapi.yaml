@@ -512,7 +512,10 @@ components:
           maxLength: 500
         history:
           type: [array, 'null']
-          description: Turnos previos. El Backend conserva como máximo los últimos seis turnos válidos.
+          description: >
+            Turnos previos. Se rechaza por encima de 30 elementos y el Backend conserva como máximo
+            los últimos seis turnos válidos.
+          maxItems: 30
           items:
             $ref: "#/components/schemas/AgentHistoryTurn"
         product_id:
@@ -528,6 +531,7 @@ components:
           enum: [user, assistant]
         text:
           type: string
+          maxLength: 500
     AgentConfidence:
       type: object
       required: [intent, grounding, global]

@@ -95,7 +95,7 @@ class AgentChatControllerTest {
     }
 
     @Test
-    void resolvesTheClientIpFromTheForwardedHeader() throws Exception {
+    void resolvesTheClientIpFromTheLastForwardedEntry() throws Exception {
         when(service.chat(any(), anyString())).thenReturn(new ChatResponse(
                 "token", ChatStatus.FALLBACK, "respuesta", null, null,
                 List.of(EscalationReason.AI_UNAVAILABLE), new ChatResponse.Handoff(true), List.of()));
@@ -108,6 +108,41 @@ class AgentChatControllerTest {
 
         ArgumentCaptor<String> ip = ArgumentCaptor.forClass(String.class);
         verify(service).chat(any(), ip.capture());
-        assertThat(ip.getValue()).isEqualTo("203.0.113.7");
+        assertThat(ip.getValue()).isEqualTo("10.0.0.1");
+    }
+
+    @Test
+    void aSpoofedForwardedEntryIsNotTrusted() throws Exception {
+        when(service.chat(any(), anyString())).thenReturn(new ChatResponse(
+                "token", ChatStatus.FALLBACK, "respuesta", null, null,
+                List.of(EscalationReason.AI_UNAVAILABLE), new ChatResponse.Handoff(true), List.of()));
+
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .header("X-Forwarded-For", "1.2.3.4, 198.51.100.7")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"hola\"}"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<String> ip = ArgumentCaptor.forClass(String.class);
+        verify(service).chat(any(), ip.capture());
+        assertThat(ip.getValue()).isEqualTo("198.51.100.7");
+    }
+
+    @Test
+    void oversizedHistoryIsRejectedByTheCommonEnvelope() throws Exception {
+        StringBuilder history = new StringBuilder("[");
+        for (int i = 0; i < ChatRequest.MAX_HISTORY_ENTRIES + 1; i++) {
+            if (i > 0) {
+                history.append(',');
+            }
+            history.append("{\"role\":\"user\",\"text\":\"turno ").append(i).append("\"}");
+        }
+        history.append(']');
+
+        mockMvc.perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"hola\",\"history\":" + history + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
     }
 }

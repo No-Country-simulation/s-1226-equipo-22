@@ -66,4 +66,15 @@ class PiiRedactorTest {
         assertThat(redactor.redact("número 12345678901234567890").blocked()).isTrue();
         assertThat(redactor.redact("texto normal sin datos").blocked()).isFalse();
     }
+
+    @Test
+    void blockedTextNeverKeepsTheSensitiveValues() {
+        PiiRedactor.Result cvv = redactor.redact("mi cvv es 123");
+        assertThat(cvv.text()).isEqualTo(PiiRedactor.BLOCKED).doesNotContain("123");
+
+        assertThat(redactor.redact("mi clabe es 032180000118359719").text())
+                .doesNotContain("032180000118359719");
+        assertThat(redactor.redact("referencia 12345678901234567890").text())
+                .doesNotContain("12345678901234567890");
+    }
 }

@@ -11,11 +11,18 @@ import org.springframework.stereotype.Component;
  * (posibles tarjetas), frases estructuradas de dirección y formas como "mi nombre es…" por
  * {@link #PLACEHOLDER}. Es una detección basada en patrones: la v1 es un prototipo y no garantiza
  * reconocer todas las formas de dato personal.
+ *
+ * <p>Cuando aparece sensibilidad que el filtro local no puede redactar con seguridad, el texto
+ * completo se sustituye por {@link #BLOCKED} y {@code blocked} queda en {@code true}: así el valor
+ * sensible nunca se envía al IA Core ni se persiste en {@code agent_interactions} (§4.2, §15.8).
  */
 @Component
 public class PiiRedactor {
 
     public static final String PLACEHOLDER = "[dato oculto]";
+
+    /** Texto seguro que reemplaza por completo a un mensaje con sensibilidad no redactable. */
+    public static final String BLOCKED = "[mensaje bloqueado por política de datos]";
 
     /** Resultado de la redacción: el texto sustituido y si quedó sensibilidad no redactable. */
     public record Result(String text, boolean blocked) {}
@@ -45,17 +52,21 @@ public class PiiRedactor {
 
     /**
      * Redacta un texto. {@code blocked} es verdadero cuando se detecta sensibilidad que no puede
-     * redactarse con seguridad; en ese caso el llamador no debe enviar el texto al IA Core.
+     * redactarse con seguridad; en ese caso el texto devuelto es {@link #BLOCKED}, de modo que el
+     * llamador nunca envía ni persiste el valor original.
      */
     public Result redact(String input) {
         if (input == null) {
             return new Result(null, false);
         }
         boolean blocked = UNREDACTABLE_PATTERNS.stream().anyMatch(pattern -> pattern.matcher(input).find());
+        if (blocked) {
+            return new Result(BLOCKED, true);
+        }
         String redacted = input;
         for (Pattern pattern : REDACTION_PATTERNS) {
             redacted = pattern.matcher(redacted).replaceAll(Matcher.quoteReplacement(PLACEHOLDER));
         }
-        return new Result(redacted, blocked);
+        return new Result(redacted, false);
     }
 }

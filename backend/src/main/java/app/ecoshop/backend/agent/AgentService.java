@@ -151,23 +151,25 @@ public class AgentService {
         return UuidV7.generate().toString();
     }
 
-    /** Trata el historial del navegador como entrada no confiable: redacta, descarta y recorta. */
+    /** Trata el historial del navegador como entrada no confiable: acota, redacta, descarta y recorta. */
     private NormalizedHistory normalizeHistory(List<HistoryTurn> raw) {
         if (raw == null) {
             return new NormalizedHistory(List.of(), false);
         }
+        // Se acota la entrada antes de redactar: el endpoint es público y no debe procesar una lista
+        // arbitrariamente grande solo para quedarse con los últimos turnos (ARCHITECTURE §18.1).
+        List<HistoryTurn> input = raw.size() > MAX_HISTORY_TURNS
+                ? raw.subList(raw.size() - MAX_HISTORY_TURNS, raw.size())
+                : raw;
         List<HistoryTurn> turns = new ArrayList<>();
         boolean blocked = false;
-        for (HistoryTurn turn : raw) {
+        for (HistoryTurn turn : input) {
             if (turn == null || turn.role() == null || turn.text() == null || turn.text().isBlank()) {
                 continue;
             }
             PiiRedactor.Result redacted = redactor.redact(turn.text());
             blocked |= redacted.blocked();
             turns.add(new HistoryTurn(turn.role(), truncate(redacted.text(), MAX_TURN_LENGTH)));
-        }
-        if (turns.size() > MAX_HISTORY_TURNS) {
-            turns = turns.subList(turns.size() - MAX_HISTORY_TURNS, turns.size());
         }
         return new NormalizedHistory(List.copyOf(turns), blocked);
     }

@@ -27,12 +27,20 @@ public class AgentChatController {
         return service.chat(request, clientIp(httpRequest));
     }
 
-    /** IP del cliente detrás del proxy de Render: primera entrada de {@code X-Forwarded-For}. */
+    /**
+     * IP del cliente detrás del proxy de Render. Se toma la <b>última</b> entrada de
+     * {@code X-Forwarded-For}: es la que añade el proxy de confianza al recibir la conexión,
+     * mientras que las entradas previas las puede escribir el cliente y no sirven para el límite
+     * por IP. Si la cabecera no trae ningún valor utilizable se usa la dirección de la conexión.
+     */
     private static String clientIp(HttpServletRequest request) {
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
-            int comma = forwarded.indexOf(',');
-            return (comma > 0 ? forwarded.substring(0, comma) : forwarded).trim();
+            int comma = forwarded.lastIndexOf(',');
+            String candidate = (comma >= 0 ? forwarded.substring(comma + 1) : forwarded).trim();
+            if (!candidate.isEmpty()) {
+                return candidate;
+            }
         }
         return request.getRemoteAddr();
     }

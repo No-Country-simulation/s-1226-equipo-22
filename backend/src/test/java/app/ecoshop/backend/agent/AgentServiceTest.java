@@ -1,9 +1,11 @@
 package app.ecoshop.backend.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -11,11 +13,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.ecoshop.backend.config.DemoProperties;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 
 /** Orquestación de la puerta del agente (ARCHITECTURE §4.2, §6.3, §8.1, §18.1). */
@@ -172,6 +177,46 @@ class AgentServiceTest {
         assertThat(response.status()).isEqualTo(ChatStatus.FALLBACK);
         assertThat(response.escalationReasons()).containsExactly(EscalationReason.AI_UNAVAILABLE);
         verify(aiCore, never()).chat(any());
+    }
+
+    @Test
+    void blockedMessageIsPersistedWithoutTheSensitiveValue() {
+        ChatResponse response = service.chat(message("mi cvv es 123"), "203.0.113.7");
+
+        assertThat(response.status()).isEqualTo(ChatStatus.FALLBACK);
+        ArgumentCaptor<AgentInteractionRepository.Interaction> captured =
+                ArgumentCaptor.forClass(AgentInteractionRepository.Interaction.class);
+        verify(interactions).record(captured.capture());
+        assertThat(captured.getValue().messageRedacted()).doesNotContain("123");
+        verify(aiCore, never()).chat(any());
+    }
+
+    @Test
+    void oversizedHistoryIsTrimmedToTheLastTurnsBeforeProcessing() {
+        when(aiCore.chat(any())).thenReturn(success(new AiChatResponse(
+                "ignored", "Hola.", AgentIntent.FAQ, new Confidence(0.9, 0.9, 0.9), List.of(), List.of())));
+
+        List<HistoryTurn> history = new ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            history.add(new HistoryTurn(HistoryRole.USER, "turno " + i));
+        }
+
+        service.chat(new ChatRequest("session-token", null, "MX", "hola", history, null), "203.0.113.7");
+
+        ArgumentCaptor<AiChatRequest> captured = ArgumentCaptor.forClass(AiChatRequest.class);
+        verify(aiCore).chat(captured.capture());
+        assertThat(captured.getValue().history()).extracting(HistoryTurn::text).containsExactly(
+                "turno 44", "turno 45", "turno 46", "turno 47", "turno 48", "turno 49");
+    }
+
+    @Test
+    void persistenceFailureIsNotSwallowed() {
+        when(aiCore.chat(any())).thenReturn(success(new AiChatResponse(
+                "ignored", "Hola.", AgentIntent.FAQ, new Confidence(0.9, 0.9, 0.9), List.of(), List.of())));
+        doThrow(new DataAccessResourceFailureException("db")).when(interactions).record(any());
+
+        assertThatThrownBy(() -> service.chat(message("hola"), "203.0.113.7"))
+                .isInstanceOf(DataAccessResourceFailureException.class);
     }
 
     private static ChatRequest message(String text) {

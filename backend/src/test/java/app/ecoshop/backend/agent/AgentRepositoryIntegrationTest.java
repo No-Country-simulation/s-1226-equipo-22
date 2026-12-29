@@ -117,6 +117,20 @@ class AgentRepositoryIntegrationTest {
     }
 
     @Test
+    void blockedMessageIsStoredWithoutSensitiveValues() {
+        PiiRedactor.Result redacted = new PiiRedactor().redact("mi clabe es 032180000118359719");
+
+        interactions.record(new AgentInteractionRepository.Interaction(
+                "MX", null, null, ChatStatus.FALLBACK, List.of(EscalationReason.AI_UNAVAILABLE),
+                7, redacted.text()));
+
+        String stored = jdbc.queryForObject(
+                "SELECT message_redacted FROM agent_interactions LIMIT 1", String.class);
+        assertThat(stored).doesNotContain("032180000118359719");
+        assertThat(stored).isEqualTo(PiiRedactor.BLOCKED);
+    }
+
+    @Test
     void sessionHourlyLimitIsEnforced() {
         String session = UUID.randomUUID().toString();
         assertThat(rateLimiter.check(session, "198.51.100.1").kind())
