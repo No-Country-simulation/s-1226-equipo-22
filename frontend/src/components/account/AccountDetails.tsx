@@ -27,7 +27,7 @@ const addressFields = [
   { name: "city", label: "Ciudad o municipio", maxLength: 120 },
   { name: "state_region", label: "Estado", maxLength: 120 },
   { name: "postal_code", label: "Código postal", maxLength: 20 },
-  { name: "phone", label: "Teléfono", type: "tel" },
+  { name: "phone", label: "Teléfono", type: "tel", maxLength: 30 },
 ] as const;
 
 // Presentation only. The caller owns data loading, persistence and errors.

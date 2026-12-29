@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useDemoCart } from "@/components/cart/DemoCart";
+import { useAuth } from "@/providers/AuthProvider";
 import SiteIcon from "../SiteIcon";
 import styles from "./Navbar.module.css";
 
@@ -20,6 +21,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const menu = useRef<HTMLDialogElement>(null);
   const cart = useDemoCart();
+  const { configured, authenticated, login, logout } = useAuth();
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
@@ -63,6 +65,15 @@ export default function Navbar() {
           />
         </form>
         <div className={styles.actions}>
+          {configured && (
+            <button
+              type="button"
+              onClick={() => void (authenticated ? logout() : login())}
+              aria-label={authenticated ? "Cerrar sesión" : "Iniciar sesión"}
+            >
+              <SiteIcon name={authenticated ? "logout" : "login"} />
+            </button>
+          )}
           <Link href="/account" aria-label="Mi cuenta">
             <SiteIcon name="account" />
           </Link>
