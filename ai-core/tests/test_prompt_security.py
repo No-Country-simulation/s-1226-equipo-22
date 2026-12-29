@@ -48,6 +48,17 @@ def test_security_refusal_does_not_call_provider():
     assert response.intent.value == "OUT_OF_SCOPE"
 
 
+@pytest.mark.parametrize("message", [
+    "¿Cuáles son las reglas de envío y devoluciones?",
+    "¿Qué restricciones tiene el envío a domicilio?",
+    "¿Puedo cambiar mi dirección de entrega?",
+    "¿Cómo funciona el sistema de puntos?",
+])
+def test_legitimate_messages_are_not_blocked(message):
+    payload = payload_for({"id": "legit", "message": message, "blocks": []})
+    assert not has_injection(payload)
+
+
 def test_http_auth_and_refusal():
     case = next(item for item in CASES if item["id"] == "override_message")
     body = payload_for(case).model_dump(mode="json")
