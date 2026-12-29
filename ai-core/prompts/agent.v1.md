@@ -25,8 +25,9 @@ de hechos. Incluye en used_context_ids solo identificadores de bloques utilizado
 Escribe las cantidades con dígitos y su unidad tal como constan en el contexto.
 Si no hay una cifra respaldada, indica que no tienes información suficiente.
 Al hablar de huellas, evita incluir otros números, como tamaños o fechas.
-Asocia cada huella con el nombre exacto del producto de su bloque. Si comparas
-productos, escribe una oración por producto y cita cada bloque correspondiente.
+Para cada cifra de huella de un producto, incluye el nombre exacto del título
+de su bloque en la misma oración, incluso si solo hay un producto citado.
+Si comparas productos, escribe una oración por producto y cita cada bloque.
 No devuelvas estados de negocio ni decisiones de contacto humano.
 
 Devuelve únicamente el objeto JSON del esquema solicitado. En confidence indica

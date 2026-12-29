@@ -48,11 +48,13 @@ El prompt versionado está en `prompts/agent.v1.md`.
 El validador contrasta los números de la respuesta con los bloques citados y
 comprueba las cifras de huella contra unidades o campos `*_kg_co2e`. Rechaza
 cantidades ambientales escritas con palabras. Las pruebas de regresión están en
-`tests/test_footprint_regression.py`. Para bloques de producto se comprueban
-también las huellas por nombre citado y oración. Las comparaciones ambiguas
+`tests/test_footprint_regression.py`. Para bloques de producto, cada cifra de
+huella requiere el nombre del título del bloque en la misma oración, incluso
+cuando solo se cita un producto. Las comparaciones ambiguas
 con varios productos en una oración se rechazan. La comprobación cubre cifras
 con unidad o expresiones simples de huella y nombres presentes en los bloques.
-Los nombres desconocidos, las referencias indirectas y las afirmaciones no
+Una huella de producto sin nombre explícito se rechaza. Los nombres
+desconocidos, las referencias indirectas y las afirmaciones no
 numéricas requieren una validación semántica adicional.
 
 La salida se valida como texto plano y se rechazan etiquetas HTML y formatos
@@ -79,7 +81,7 @@ activar ese verificador. La fundamentación completa sigue sin estar garantizada
 
 El workflow ejecuta las pruebas funcionales de Gemini, formato, huella,
 atribución de productos y expectativas del evaluador. La ejecución local de
-esta revisión aprobó 28 casos de Gemini y 45 casos adicionales. Las pruebas
+esta revisión aprobó 29 casos de Gemini y 48 casos adicionales. Las pruebas
 usan respuestas simuladas. La aceptación formal del criterio de español,
 texto plano y cifras en #17 permanece pendiente de revisión del equipo.
 

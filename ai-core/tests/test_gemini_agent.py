@@ -29,7 +29,7 @@ def request_body() -> dict:
 
 def provider_body() -> dict:
     return {
-        "answer": "La huella estimada es de 0.29 kg CO2e.",
+        "answer": "La huella estimada de Botella es de 0.29 kg CO2e.",
         "intent": "PRODUCT_IMPACT",
         "confidence": {"intent": 0.9, "grounding": 0.85},
         "used_context_ids": ["prd_1"],
@@ -49,6 +49,19 @@ def test_grounded_response_and_minimum_confidence():
     )
     assert result.confidence.global_ == 0.85
     assert result.used_context_ids == ["prd_1"]
+
+
+def test_human_handoff_intent_is_preserved_without_business_status():
+    output = provider_body() | {
+        "answer": "Has solicitado atención humana para este producto.",
+        "intent": "HUMAN_HANDOFF",
+    }
+    result = gemini_agent.validate_provider_output(
+        json.dumps(output), AiChatRequest.model_validate(request_body())
+    )
+    assert result.intent.value == "HUMAN_HANDOFF"
+    assert result.escalation_reasons == []
+    assert "status" not in result.model_dump()
 
 
 @pytest.mark.parametrize("change", [

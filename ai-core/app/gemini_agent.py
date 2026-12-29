@@ -270,7 +270,7 @@ def _validate_product_figures(answer: str, blocks: list[Any], available: list[An
             if re.search(rf"(?<!\w){re.escape(_normalized(block.title))}(?!\w)",
                          sentence, re.IGNORECASE)
         ]
-        if not claims and named and _FOOTPRINT_CUE.search(sentence):
+        if not claims and _FOOTPRINT_CUE.search(sentence):
             claims = _NUMBER.findall(sentence)
         if not claims:
             continue
@@ -278,10 +278,9 @@ def _validate_product_figures(answer: str, blocks: list[Any], available: list[An
             raise ValueError("Product was not cited")
         if not products:
             continue
-        candidates = named or products
-        if len(candidates) != 1:
+        if len(named) != 1:
             raise ValueError("Ambiguous product attribution")
-        supported = _product_footprints(candidates[0])
+        supported = _product_footprints(named[0])
         if any(_decimal(n) not in supported for n in claims):
             raise ValueError("Footprint does not match the named product")
 

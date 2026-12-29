@@ -16,7 +16,7 @@ async def simulated_provider(payload):
     if payload.message == "Respuesta lenta":
         await asyncio.sleep(10)
     return json.dumps({
-        "answer": "La huella estimada es de 0.29 kg CO2e.",
+        "answer": "La huella estimada de Botella es de 0.29 kg CO2e.",
         "intent": "PRODUCT_IMPACT",
         "confidence": {"intent": 0.9, "grounding": 0.85},
         "used_context_ids": ["prd_1"],

@@ -64,5 +64,5 @@ def test_does_not_accept_unrelated_short_english(answer):
 
 
 def test_accepts_plain_text_with_decimal():
-    answer = "La huella estimada es de 0.29 kg CO2e."
+    answer = "La huella estimada de Botella es de 0.29 kg CO2e."
     assert validate_answer(answer).answer == answer
