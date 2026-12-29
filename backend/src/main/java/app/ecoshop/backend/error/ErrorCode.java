@@ -2,6 +2,9 @@ package app.ecoshop.backend.error;
 
 public enum ErrorCode {
     INVALID_REQUEST,
+    INSUFFICIENT_STOCK,
+    STOCK_BELOW_RESERVED,
+    INVALID_ORDER_STATE,
     UNAUTHENTICATED,
     FORBIDDEN,
     RESOURCE_NOT_FOUND,

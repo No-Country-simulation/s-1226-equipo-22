@@ -34,6 +34,8 @@ logging:
       console: logstash
 
 ecoshop:
+  inventory:
+    reservation-ttl-minutes: ${RESERVATION_TTL_MINUTES:30}
   demo:
     country: ${ECOSHOP_DEMO_COUNTRY:DEMO_COUNTRY}
     currency: ${ECOSHOP_DEMO_CURRENCY:DEMO_CURRENCY}
