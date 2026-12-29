@@ -3,9 +3,9 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
+from app.gemini_main import app
 from app.main import AiOutputInvalidError
 from app.prompt_guard import has_injection, secure_chat
-from app.secure_main import app
 from evals.security.cases import CASES
 from evals.security.run import configured_model_id, evaluate, payload_for, run
 

@@ -179,12 +179,12 @@ def test_rejects_non_spanish_answers(answer):
 
 
 def test_unexpected_error_uses_contract(monkeypatch):
-    from app import gemini_main
+    from app import prompt_guard
 
     async def failing_chat(_):
         raise RuntimeError("simulated failure")
 
-    monkeypatch.setattr(gemini_main, "grounded_chat", failing_chat)
+    monkeypatch.setattr(prompt_guard, "grounded_chat", failing_chat)
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.post(
             "/api/v1/ai/chat", json=request_body(), headers={"X-Internal-Key": "test-key"}

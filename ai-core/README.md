@@ -13,7 +13,7 @@ La arquitectura vigente fija Python 3.12+, FastAPI y Pydantic v2. El endpoint re
 
 Este módulo ofrece el contrato HTTP en dos modos. El mock determinista permite probar la integración de Backend sin credenciales. El modo Gemini genera respuestas fundamentadas en el contexto recibido y valida la salida en español.
 
-La preparación y las evaluaciones del modo Gemini están descritas en [README-ticket-17.md](README-ticket-17.md).
+La preparación y las evaluaciones del modo Gemini están descritas en [README-ticket-17.md](README-ticket-17.md). El punto de entrada Gemini (`app/gemini_main:app`) incorpora además la protección contra inyección y las evaluaciones del ticket 28, descritas en [README-ticket-28.md](README-ticket-28.md).
 
 ## Preparación local
 

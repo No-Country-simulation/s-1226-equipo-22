@@ -1,4 +1,8 @@
-"""Ejecuta el cliente Java contra el punto de entrada seguro del #28 con un proveedor simulado.
+"""Ejecuta el cliente Java contra el punto de entrada operativo (gemini_main) del #28.
+
+Arranca `app.gemini_main:app` —el mismo punto de entrada que consume Backend— con un
+proveedor simulado, de modo que el contrato comprueba la protección real y no una
+aplicación alternativa.
 
 Requiere Python con requirements-dev.txt y requirements-gemini.txt, JDK 25 y Docker.
 """
@@ -44,7 +48,7 @@ def main():
     env = os.environ.copy()
     env.update(INTERNAL_API_KEY="contract-test", DEMO_COUNTRY="MX", SECURITY_CONTRACT_URL=url)
     server = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "security_http_fixture:app", "--app-dir", "tests",
+        [sys.executable, "-m", "uvicorn", "gemini_http_fixture:app", "--app-dir", "tests",
          "--host", "127.0.0.1", "--port", str(port)],
         cwd=ROOT / "ai-core", env=env,
     )

@@ -15,7 +15,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Contrato HTTP real con secure_main (issue #28) y un proveedor determinista. */
+/** Contrato HTTP real con el punto de entrada operativo gemini_main (issue #28) y un proveedor determinista. */
 @EnabledIfEnvironmentVariable(named = "SECURITY_CONTRACT_URL", matches = ".+")
 @SpringBootTest(properties = {
         "ecoshop.demo.country=MX",
