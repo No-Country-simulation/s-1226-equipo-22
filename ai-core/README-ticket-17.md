@@ -81,7 +81,7 @@ activar ese verificador. La fundamentación completa sigue sin estar garantizada
 
 El workflow ejecuta las pruebas funcionales de Gemini, formato, huella,
 atribución de productos y expectativas del evaluador. La ejecución local de
-esta revisión aprobó 29 casos de Gemini y 48 casos adicionales. Las pruebas
+esta revisión aprobó 30 casos de Gemini y 48 casos adicionales. Las pruebas
 usan respuestas simuladas. La aceptación formal del criterio de español,
 texto plano y cifras en #17 permanece pendiente de revisión del equipo.
 
@@ -93,6 +93,9 @@ autorización y todavía no se ha ejecutado en esta revisión.
 Para falta de contexto y fuera de alcance se exige el mensaje fijo indicado
 en el prompt. Una respuesta distinta produce 502, incluso si incluye el motivo
 correcto. Esta restricción permite verificar explícitamente ambos escenarios.
+Para una solicitud de atención humana, IA Core devuelve `HUMAN_HANDOFF` y el
+acuse «Has solicitado atención humana.» sin requerir contexto. Backend decide
+`NEEDS_HUMAN` y deriva `handoff.offered = true` incluso con motivos vacíos.
 
 La integración HTTP con Backend (#16) se verifica con el comando de contrato indicado abajo. Las pruebas locales con proveedor simulado no verifican el servicio externo de Gemini.
 
@@ -125,5 +128,5 @@ Testcontainers. La prueba de contrato se omite en la suite normal si no se
 define `GEMINI_CONTRACT_URL`. No consume cuota de Gemini.
 
 El workflow `Contrato Gemini y Backend` ejecuta el comando en cada PR y en
-los cambios a `develop`. El comando exige un informe con las cuatro pruebas
+los cambios a `develop`. El comando exige un informe con las cinco pruebas
 ejecutadas sin omisiones ni errores.

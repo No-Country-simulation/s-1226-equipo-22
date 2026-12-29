@@ -31,3 +31,6 @@ jobs:
       - name: Ejecutar contrato HTTP con Backend
         working-directory: ai-core
         run: python -m evals.check_backend_contract
+      - name: Validar derivación humana en el contrato público
+        working-directory: backend
+        run: ./mvnw -B '-Dtest=AgentServiceTest#humanIntentOffersHandoffInPublicContractWithoutReasons' test

@@ -17,8 +17,8 @@ import org.springframework.stereotype.Service;
  * PII, construye el contexto y decide el estado final del chat. El navegador nunca conoce la URL ni
  * la clave interna del IA Core.
  *
- * <p>Regla de estado (§8.1): fallo técnico → {@code FALLBACK}; algún motivo semántico →
- * {@code NEEDS_HUMAN}; en otro caso → {@code ANSWERED}. El {@code handoff} es derivado:
+ * <p>Regla de estado (§8.1): fallo técnico → {@code FALLBACK}; intención HUMAN_HANDOFF o algún
+ * motivo semántico → {@code NEEDS_HUMAN}; en otro caso → {@code ANSWERED}. El {@code handoff} es derivado:
  * {@code status != ANSWERED}.
  */
 @Service
@@ -126,7 +126,8 @@ public class AgentService {
             intent = answer.intent();
             confidence = answer.confidence();
             reasons = answer.escalationReasons();
-            status = reasons.isEmpty() ? ChatStatus.ANSWERED : ChatStatus.NEEDS_HUMAN;
+            status = intent == AgentIntent.HUMAN_HANDOFF || !reasons.isEmpty()
+                    ? ChatStatus.NEEDS_HUMAN : ChatStatus.ANSWERED;
             sources = sources(answer.usedContextIds(), blocks);
             answerText = answer.answer();
         } else {

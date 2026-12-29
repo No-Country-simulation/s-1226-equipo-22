@@ -51,16 +51,22 @@ def test_grounded_response_and_minimum_confidence():
     assert result.used_context_ids == ["prd_1"]
 
 
-def test_human_handoff_intent_is_preserved_without_business_status():
+@pytest.mark.parametrize("has_context", [False, True])
+def test_human_handoff_intent_is_preserved_without_business_status(has_context):
+    request = request_body()
+    if not has_context:
+        request["context_blocks"] = []
     output = provider_body() | {
-        "answer": "Has solicitado atención humana para este producto.",
+        "answer": gemini_agent.HUMAN_HANDOFF_ANSWER,
         "intent": "HUMAN_HANDOFF",
+        "used_context_ids": [],
     }
     result = gemini_agent.validate_provider_output(
-        json.dumps(output), AiChatRequest.model_validate(request_body())
+        json.dumps(output), AiChatRequest.model_validate(request)
     )
     assert result.intent.value == "HUMAN_HANDOFF"
     assert result.escalation_reasons == []
+    assert result.used_context_ids == []
     assert "status" not in result.model_dump()
 
 

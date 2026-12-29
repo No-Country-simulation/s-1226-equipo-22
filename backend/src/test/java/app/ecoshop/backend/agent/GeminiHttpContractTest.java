@@ -58,6 +58,18 @@ class GeminiHttpContractTest {
     }
 
     @Test
+    void preservesHumanIntentWithoutContextOrReasons() {
+        AiChatRequest request = new AiChatRequest(UuidV7.generate(), "es", "MX",
+                "Quiero hablar con una persona", List.of(), List.of());
+        AiCoreClient.Result result = client.chat(request);
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.response().intent()).isEqualTo(AgentIntent.HUMAN_HANDOFF);
+        assertThat(result.response().escalationReasons()).isEmpty();
+        assertThat(result.response().usedContextIds()).isEmpty();
+    }
+
+    @Test
     void invalidProviderOutputIsReported() {
         assertThat(client.chat(request("Salida inválida")).failure())
                 .isEqualTo(EscalationReason.INVALID_AI_RESPONSE);

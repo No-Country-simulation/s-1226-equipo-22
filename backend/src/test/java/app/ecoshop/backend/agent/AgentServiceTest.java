@@ -11,6 +11,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.ecoshop.backend.config.DemoProperties;
 import java.util.ArrayList;
@@ -22,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /** Orquestación de la puerta del agente (ARCHITECTURE §4.2, §6.3, §8.1, §18.1). */
 class AgentServiceTest {
@@ -85,6 +90,24 @@ class AgentServiceTest {
         assertThat(response.status()).isEqualTo(ChatStatus.NEEDS_HUMAN);
         assertThat(response.handoff().offered()).isTrue();
         assertThat(response.escalationReasons()).containsExactly(EscalationReason.LOW_CONFIDENCE);
+    }
+
+    @Test
+    void humanIntentOffersHandoffInPublicContractWithoutReasons() throws Exception {
+        when(context.faq(anyString(), anyString())).thenReturn(List.of());
+        when(aiCore.chat(any())).thenReturn(success(new AiChatResponse(
+                "ignored", "Has solicitado atención humana.", AgentIntent.HUMAN_HANDOFF,
+                new Confidence(0.9, 0.9, 0.9), List.of(), List.of())));
+
+        MockMvcBuilders.standaloneSetup(new AgentChatController(service)).build()
+                .perform(post("/api/v1/agent/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionToken\":\"session-token\",\"country\":\"MX\","
+                                + "\"message\":\"Quiero hablar con una persona\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("NEEDS_HUMAN"))
+                .andExpect(jsonPath("$.intent").value("HUMAN_HANDOFF"))
+                .andExpect(jsonPath("$.handoff.offered").value(true));
     }
 
     @Test

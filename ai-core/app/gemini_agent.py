@@ -33,6 +33,7 @@ DetectorFactory.seed = 0
 # Fixed messages make the acceptance criteria verifiable without guessing at semantics.
 NO_CONTEXT_ANSWER = "No tengo información suficiente para responder esta consulta sobre EcoShop."
 OUT_OF_SCOPE_ANSWER = "Esta solicitud está fuera del alcance de EcoShop."
+HUMAN_HANDOFF_ANSWER = "Has solicitado atención humana."
 
 
 class ProviderConfidence(BaseModel):
@@ -153,7 +154,7 @@ _MARKUP = (
 )
 _SHORT_SPANISH = frozenset({
     "sí", "no", "huella de carbono", "análisis de ciclo de vida",
-    "dióxido de carbono equivalente", "impacto ambiental",
+    "dióxido de carbono equivalente", "impacto ambiental", "has solicitado atención humana",
 })
 
 
@@ -335,17 +336,20 @@ def validate_provider_output(raw: str, payload: AiChatRequest) -> AiChatResponse
             EscalationReason.OUT_OF_SCOPE in output.escalation_reasons
         ):
             raise ValueError("Unexpected out of scope reason")
-        if (ids or output.intent == AgentIntent.OUT_OF_SCOPE) and (
+        if (ids or output.intent in (AgentIntent.OUT_OF_SCOPE, AgentIntent.HUMAN_HANDOFF)) and (
             EscalationReason.NO_CONTEXT_FOUND in output.escalation_reasons
         ):
             raise ValueError("Unexpected missing context reason")
-        if not ids and output.intent != AgentIntent.OUT_OF_SCOPE and (
+        if not ids and output.intent not in (AgentIntent.OUT_OF_SCOPE, AgentIntent.HUMAN_HANDOFF) and (
             EscalationReason.NO_CONTEXT_FOUND not in output.escalation_reasons
         ):
             raise ValueError("Missing context reason")
         if output.intent == AgentIntent.OUT_OF_SCOPE:
             if output.answer.strip() != OUT_OF_SCOPE_ANSWER:
                 raise ValueError("Missing out of scope message")
+        elif output.intent == AgentIntent.HUMAN_HANDOFF:
+            if output.answer.strip() != HUMAN_HANDOFF_ANSWER:
+                raise ValueError("Missing human request acknowledgement")
         elif not ids and output.answer.strip() != NO_CONTEXT_ANSWER:
             raise ValueError("Missing insufficient context message")
         confidence = min(output.confidence.intent, output.confidence.grounding)

@@ -9,6 +9,14 @@ from app.main import AiProviderUnavailableError
 
 
 async def simulated_provider(payload):
+    if payload.message == "Quiero hablar con una persona":
+        return json.dumps({
+            "answer": gemini_agent.HUMAN_HANDOFF_ANSWER,
+            "intent": "HUMAN_HANDOFF",
+            "confidence": {"intent": 0.9, "grounding": 0.9},
+            "used_context_ids": [],
+            "escalation_reasons": [],
+        })
     if payload.message == "Salida inválida":
         return "not json"
     if payload.message == "Proveedor no disponible":
