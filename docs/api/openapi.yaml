@@ -13,6 +13,10 @@ tags:
     description: Endpoints fuera de /api/v1
   - name: identity
     description: Perfil y direcciones del cliente autenticado (requieren JWT de Auth0)
+  - name: agent
+    description: >
+      Puerta Backend del agente de IA (issue #16). El navegador solo llama a este endpoint;
+      el Backend habla con el IA Core con la clave interna, que nunca se expone.
 paths:
   /api/v1/catalog/products:
     $ref: './catalog.yaml#/paths/~1api~1v1~1catalog~1products'
@@ -138,6 +142,44 @@ paths:
                       properties:
                         level: {type: string}
                         units: {type: integer}
+  /api/v1/agent/chat:
+    post:
+      tags: [agent]
+      operationId: agentChat
+      summary: Envía un mensaje al agente de IA.
+      description: >
+        Punto único del navegador hacia el agente. El primer mensaje exige `turnstile_token`
+        (Cloudflare Turnstile); los siguientes reutilizan el `session_token` firmado de 30 minutos.
+        El Backend redacta PII, construye el contexto público, aplica los límites de uso y traduce
+        los fallos de integración al estado del contrato. Un fallo técnico del IA Core se responde
+        con `200` y `status: FALLBACK`, nunca con un error de red.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentChatRequest"
+      responses:
+        "200":
+          description: >
+            Respuesta del agente. `handoff.offered` es derivado: es `true` cuando `status` no es
+            `ANSWERED`. `intent` y `confidence` son `null` en `FALLBACK`.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentChatResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "403":
+          $ref: "#/components/responses/CaptchaFailed"
+        "422":
+          $ref: "#/components/responses/CountryNotEnabled"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /health/live:
     get:
       tags: [health]
@@ -412,7 +454,143 @@ components:
             error:
               code: COUNTRY_NOT_ENABLED
               message: Country is not enabled.
+    CaptchaFailed:
+      description: >
+        No se pudo verificar Cloudflare Turnstile (token ausente, inválido o `session_token`
+        expirado o manipulado).
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: CAPTCHA_FAILED
+              message: No se pudo verificar el captcha. Vuelve a intentarlo.
+    RateLimited:
+      description: Se superó el límite de mensajes (20 por hora por sesión o 60 por hora por IP).
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+        Retry-After:
+          description: Segundos hasta que se reinicie la ventana.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Se superó el límite de mensajes. Inténtalo más tarde.
   schemas:
+    AgentChatRequest:
+      type: object
+      required: [message]
+      properties:
+        session_token:
+          type: [string, 'null']
+          description: >
+            Token de sesión firmado de 30 minutos emitido por el Backend. `null` en el primer
+            mensaje, donde se exige `turnstile_token`.
+        turnstile_token:
+          type: [string, 'null']
+          description: Token del widget de Cloudflare Turnstile. Obligatorio en el primer mensaje.
+        country:
+          type: [string, 'null']
+          description: >
+            País de la demo. Si se omite o se envía vacío usa el país habilitado; otro valor
+            devuelve `422 COUNTRY_NOT_ENABLED`.
+        message:
+          type: string
+          minLength: 1
+          maxLength: 500
+        history:
+          type: [array, 'null']
+          description: >
+            Turnos previos. Se rechaza por encima de 6 elementos y el Backend conserva como máximo
+            los últimos seis turnos válidos.
+          maxItems: 6
+          items:
+            $ref: "#/components/schemas/AgentHistoryTurn"
+        product_id:
+          type: [string, 'null']
+          format: uuid
+          description: Ficha de producto para acotar impacto y alternativas en el contexto.
+    AgentHistoryTurn:
+      type: object
+      required: [role, text]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        text:
+          type: string
+          maxLength: 500
+    AgentConfidence:
+      type: object
+      required: [intent, grounding, global]
+      properties:
+        intent: {type: number, minimum: 0, maximum: 1}
+        grounding: {type: number, minimum: 0, maximum: 1}
+        global:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Mínimo de `intent` y `grounding`.
+    AgentChatResponse:
+      type: object
+      required: [session_token, status, answer, escalation_reasons, handoff, sources]
+      properties:
+        session_token:
+          type: string
+          description: Token firmado para los siguientes mensajes, con la misma vigencia de 30 minutos.
+        status:
+          type: string
+          enum: [ANSWERED, NEEDS_HUMAN, FALLBACK]
+        answer:
+          type: string
+        intent:
+          type: [string, 'null']
+          enum: [FAQ, PRODUCT_IMPACT, ALTERNATIVES, HUMAN_HANDOFF, OUT_OF_SCOPE, null]
+          description: Null en `FALLBACK`.
+        confidence:
+          oneOf:
+            - $ref: "#/components/schemas/AgentConfidence"
+            - type: 'null'
+          description: Null en `FALLBACK`.
+        escalation_reasons:
+          type: array
+          items:
+            type: string
+            enum:
+              - LOW_CONFIDENCE
+              - NO_CONTEXT_FOUND
+              - OUT_OF_SCOPE
+              - AI_TIMEOUT
+              - AI_UNAVAILABLE
+              - INVALID_AI_RESPONSE
+        handoff:
+          type: object
+          required: [offered]
+          properties:
+            offered:
+              type: boolean
+              description: Derivado del estado; es `true` cuando `status` no es `ANSWERED`.
+        sources:
+          type: array
+          items:
+            type: object
+            required: [type, id, title]
+            properties:
+              type: {type: string, enum: [FAQ, PRODUCT_IMPACT, ALTERNATIVES, POLICY]}
+              id: {type: string}
+              title: {type: string}
     ImpactRecalculation:
       type: object
       properties:
