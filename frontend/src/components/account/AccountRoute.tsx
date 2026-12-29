@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Button from "@mui/material/Button";
 import { EmptyState } from "@/components/feedback/EmptyState/EmptyState";
 import {
@@ -26,14 +26,14 @@ export function AccountRoute() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [sessionExpired, setSessionExpired] = useState(false);
-  const started = useRef(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    if (!ready || !authenticated || started.current) return;
-    started.current = true;
+    if (!ready || !authenticated) return;
     let active = true;
     (async () => {
       setBusy(true);
+      setError(undefined);
       const saved = await api.upsertProfile();
       if (!active) return;
       if (!saved.ok) {
@@ -50,10 +50,16 @@ export function AccountRoute() {
       else setError(listed.error);
       setBusy(false);
     })();
+    // Cada ejecución descarta únicamente su propio resultado. En desarrollo,
+    // React Strict Mode repite el ciclo setup/cleanup/setup: la segunda
+    // ejecución inicia una carga nueva y la primera se descarta sin dejar la
+    // pantalla bloqueada.
     return () => {
       active = false;
     };
-  }, [ready, authenticated, api]);
+  }, [ready, authenticated, api, reload]);
+
+  const retry = useCallback(() => setReload((value) => value + 1), []);
 
   const updateProfile = useCallback(
     async (value: ProfileUpdate) => {
@@ -148,7 +154,12 @@ export function AccountRoute() {
 
   if (!profile) {
     return error ? (
-      <EmptyState title="No se pudo cargar tu cuenta" message={error} />
+      <EmptyState
+        title="No se pudo cargar tu cuenta"
+        message={error}
+        actionLabel="Reintentar"
+        onAction={retry}
+      />
     ) : (
       <EmptyState
         title="Cargando tu cuenta"
