@@ -60,7 +60,7 @@ public class QuoteService {
         BigDecimal footprint = BigDecimal.ZERO;
         BigDecimal avoided = BigDecimal.ZERO;
         boolean completeImpact = true;
-        boolean hasBaseline = false;
+        boolean completeBaseline = true;
         for (var line : request.lines()) {
             if (line == null || line.skuId() == null || line.quantity() == null
                     || line.quantity() < 1 || line.quantity() > 20 || !seen.add(line.skuId())) {
@@ -86,10 +86,11 @@ public class QuoteService {
             } else {
                 versions.add(sku.factorSetVersion());
                 footprint = footprint.add(sku.footprint().multiply(quantity));
-                if (sku.baseline() != null) {
-                    hasBaseline = true;
-                    avoided = avoided.add(sku.baseline().subtract(sku.footprint()).multiply(quantity));
-                }
+            }
+            if (sku.baseline() == null) {
+                completeBaseline = false;
+            } else if (sku.footprint() != null) {
+                avoided = avoided.add(sku.baseline().subtract(sku.footprint()).multiply(quantity));
             }
         }
         BigDecimal shipping = BigDecimal.ZERO;
@@ -101,7 +102,7 @@ public class QuoteService {
         }
         var impact = new QuoteModels.ImpactSummary(
                 completeImpact ? impact(footprint) : null,
-                completeImpact && hasBaseline ? impact(avoided) : null,
+                completeImpact && completeBaseline ? impact(avoided) : null,
                 "Estimado frente a un producto de referencia de la categoría",
                 completeImpact && versions.size() == 1 ? versions.iterator().next() : null);
         return new QuoteModels.Response(request.country(), demo.currency(), items,

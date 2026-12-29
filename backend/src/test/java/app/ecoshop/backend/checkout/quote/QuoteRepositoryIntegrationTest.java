@@ -26,14 +26,17 @@ class QuoteRepositoryIntegrationTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired QuoteService service;
+    private UUID brand;
+    private UUID category;
+    private UUID product;
     private UUID sku;
     private UUID address;
 
     @BeforeEach
     void seed() {
-        UUID brand = UUID.randomUUID();
-        UUID category = UUID.randomUUID();
-        UUID product = UUID.randomUUID();
+        brand = UUID.randomUUID();
+        category = UUID.randomUUID();
+        product = UUID.randomUUID();
         UUID user = UUID.randomUUID();
         sku = UUID.randomUUID();
         address = UUID.randomUUID();
@@ -47,6 +50,8 @@ class QuoteRepositoryIntegrationTest {
                 UUID.randomUUID(), sku);
         jdbc.update("INSERT INTO shipping_rates(id,brand_id,country,amount) VALUES (?, ?, 'MX', 80)",
                 UUID.randomUUID(), brand);
+        jdbc.update("INSERT INTO emission_factor_sets(id,version,status,published_at) "
+                + "VALUES (?, '2026.1', 'ACTIVE', now())", UUID.randomUUID());
         jdbc.update("INSERT INTO users(id,auth_subject,email) VALUES (?, 'auth|quote', 'test@example.invalid')", user);
         jdbc.update("INSERT INTO addresses(id,user_id,country,recipient_name,line1,city,state_region,postal_code,phone) "
                 + "VALUES (?, ?, 'MX', 'Prueba', 'Calle', 'Ciudad', 'Estado', '00000', '0000000000')", address, user);
@@ -58,9 +63,35 @@ class QuoteRepositoryIntegrationTest {
         var result = service.quote(request, new CurrentUser("auth|quote", null, false));
         assertThat(result.totals()).isEqualTo(new QuoteModels.Totals("698.00", "80.00", "778.00"));
         assertThat(result.impactSummary().footprintKgCo2e()).isNull();
+        service.quote(request, new CurrentUser("auth|quote", null, false));
         assertThat(jdbc.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
                 .isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM orders", Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM stock_reservations", Long.class)).isZero();
+    }
+
+    @Test
+    void avoidedIsNullWhenAnyLineLacksBaseline() {
+        jdbc.update("INSERT INTO product_impact(id,product_id,country,footprint_kg_co2e,kg_materials,"
+                + "kg_packaging,kg_transport,quality,level,baseline_kg_co2e,factor_set_version,computed_at) "
+                + "VALUES (?, ?, 'MX', 0.291, 0, 0, 0, 'ESTIMATED', 'LOW_IMPACT', 0.513, '2026.1', now())",
+                UUID.randomUUID(), product);
+        UUID secondProduct = UUID.randomUUID();
+        UUID secondSku = UUID.randomUUID();
+        jdbc.update("INSERT INTO products(id,brand_id,category_id,slug,name,status) "
+                + "VALUES (?, ?, ?, 'quote-product-2', 'Producto 2', 'ACTIVE')", secondProduct, brand, category);
+        jdbc.update("INSERT INTO product_skus(id,product_id,sku_code,stock_on_hand,stock_reserved) "
+                + "VALUES (?, ?, 'QUOTE-2', 5, 0)", secondSku, secondProduct);
+        jdbc.update("INSERT INTO product_prices(id,sku_id,country,currency,amount) VALUES (?, ?, 'MX', 'MXN', 100)",
+                UUID.randomUUID(), secondSku);
+        jdbc.update("INSERT INTO product_impact(id,product_id,country,footprint_kg_co2e,kg_materials,"
+                + "kg_packaging,kg_transport,quality,level,baseline_kg_co2e,factor_set_version,computed_at) "
+                + "VALUES (?, ?, 'MX', 0.400, 0, 0, 0, 'ESTIMATED', 'LOW_IMPACT', NULL, '2026.1', now())",
+                UUID.randomUUID(), secondProduct);
+        var request = new QuoteModels.Request("MX",
+                List.of(new QuoteModels.Line(sku, 1), new QuoteModels.Line(secondSku, 1)), null);
+        var result = service.quote(request, null);
+        assertThat(result.impactSummary().footprintKgCo2e()).isEqualTo("0.69");
+        assertThat(result.impactSummary().avoidedVsBaselineKgCo2e()).isNull();
     }
 }

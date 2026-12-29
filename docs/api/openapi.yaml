@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: EcoShop API
-  version: 1.1.0
+  version: 1.2.0
   description: >
-    Contrato del backend. Incluye health y sobre de error común (issue #4) e identidad
-    CUSTOMER con JWT de Auth0: perfil y direcciones propias (issue #7).
+    Contrato del backend. Incluye health y sobre de error común (issue #4), identidad
+    CUSTOMER con JWT de Auth0: perfil y direcciones propias (issue #7) y cotización
+    previa de checkout de solo lectura (issue #31).
 servers:
   - url: http://localhost:8080
     description: Local
@@ -13,6 +14,8 @@ tags:
     description: Endpoints fuera de /api/v1
   - name: identity
     description: Perfil y direcciones del cliente autenticado (requieren JWT de Auth0)
+  - name: checkout
+    description: Cotización previa sin crear pedidos, reservas ni pagos (issue #31)
 paths:
   /api/v1/brand/products/{id}/impact-preview:
     get:
@@ -336,6 +339,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/checkout/quote:
+    post:
+      tags: [checkout]
+      operationId: quoteCheckout
+      summary: Cotiza sin crear pedidos, reservas ni pagos
+      description: >
+        Operación de solo lectura que usa precios, stock y tarifas de la base de datos.
+        Comparte las reglas de cálculo con el checkout (issue #18). Sin dirección, el
+        envío y el total quedan pendientes. Con dirección, la sesión debe ser dueña de
+        la dirección y el país debe coincidir con el alcance de demo.
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteRequest"
+            example:
+              country: MX
+              lines:
+                - sku_id: 0192f3a1-1111-7000-8000-000000000001
+                  quantity: 2
+              shipping_address_id: null
+      responses:
+        "200":
+          description: Cotización vigente, sin reserva ni pedido
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AddressNotFound"
+        "409":
+          $ref: "#/components/responses/InsufficientStock"
+        "422":
+          $ref: "#/components/responses/QuoteUnprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 components:
   securitySchemes:
     bearerAuth:
@@ -390,6 +443,73 @@ components:
             error:
               code: COUNTRY_NOT_ENABLED
               message: Country is not enabled.
+    AddressNotFound:
+      description: La dirección no existe o no pertenece a un usuario activo
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: ADDRESS_NOT_FOUND
+              message: No se encontró la dirección.
+    InsufficientStock:
+      description: La cantidad solicitada supera el stock disponible
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: INSUFFICIENT_STOCK
+              message: Stock insuficiente.
+    QuoteUnprocessable:
+      description: País no habilitado para la demo o dirección de otro país
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            country:
+              value:
+                error:
+                  code: COUNTRY_NOT_ENABLED
+                  message: El país no está habilitado para la demo.
+            address:
+              value:
+                error:
+                  code: ADDRESS_COUNTRY_MISMATCH
+                  message: La dirección pertenece a otro país.
+    RateLimited:
+      description: Límite de consultas alcanzado (120 por minuto e IP remota por instancia)
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+        Retry-After:
+          description: Segundos antes de reintentar
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Se alcanzó el límite de consultas. Intente nuevamente más tarde.
   schemas:
     ImpactRecalculation:
       type: object
@@ -570,3 +690,86 @@ components:
                 additionalProperties: true
             request_id:
               type: string
+    QuoteRequest:
+      type: object
+      required: [country, lines]
+      properties:
+        country:
+          type: string
+          example: MX
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 30
+          description: Máximo 30 líneas; no se admiten SKU duplicados.
+          items:
+            type: object
+            required: [sku_id, quantity]
+            properties:
+              sku_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 20
+        shipping_address_id:
+          type: [string, 'null']
+          format: uuid
+          description: Opcional; si se omite, el envío y el total quedan pendientes.
+    QuoteResponse:
+      type: object
+      required: [country, currency, items, totals, impact_summary, shipping_pending]
+      properties:
+        country:
+          type: string
+        currency:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            required: [sku_id, quantity, unit_price, line_total, available_quantity]
+            properties:
+              sku_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+              unit_price:
+                type: string
+                description: Importe con dos decimales.
+              line_total:
+                type: string
+                description: Importe con dos decimales.
+              available_quantity:
+                type: integer
+        totals:
+          type: object
+          required: [items, shipping, total]
+          properties:
+            items:
+              type: string
+            shipping:
+              type: [string, 'null']
+              description: null cuando shipping_pending es true.
+            total:
+              type: [string, 'null']
+              description: null cuando shipping_pending es true.
+        impact_summary:
+          type: object
+          required: [footprint_kg_co2e, avoided_vs_baseline_kg_co2e, method_note, factor_set_version]
+          properties:
+            footprint_kg_co2e:
+              type: [string, 'null']
+              description: null si falta la huella de algún SKU.
+            avoided_vs_baseline_kg_co2e:
+              type: [string, 'null']
+              description: null si falta la huella o la línea base de cualquier SKU.
+            method_note:
+              type: string
+            factor_set_version:
+              type: [string, 'null']
+              description: null si el carrito mezcla versiones de factores.
+        shipping_pending:
+          type: boolean

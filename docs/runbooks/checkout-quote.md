@@ -2,7 +2,7 @@
 
 `POST /api/v1/checkout/quote` calcula importes a partir de precios, stock y tarifas
 de la base de datos. La operación es de lectura y no crea pedidos, reservas ni pagos.
-El contrato complementario está en `docs/api/checkout-quote.yaml`.
+El contrato está integrado en `docs/api/openapi.yaml` (etiqueta `checkout`).
 
 ## Uso
 
@@ -18,14 +18,31 @@ despliegue con proxy o varias instancias se debe acordar el límite compartido.
 marca. El ticket #18 deberá reutilizar estas reglas al confirmar la compra y
 revalidar precios, envío y stock dentro de su transacción.
 
+## Validación del catálogo
+
+Cada SKU debe estar activo, con producto `ACTIVE`, precio en la moneda de la demo y
+tarifa de envío configurada, incluso cuando no se envía dirección. Un SKU sin precio
+o sin tarifa no es cotizable y responde `INVALID_REQUEST` (400). Es una decisión
+deliberada alineada con ARCHITECTURE §3.6 y §10.2: el flujo de compra solo se expone
+con precios, tarifa y datos completos.
+
+## Información ambiental incompleta
+
+La huella total (`footprint_kg_co2e`) es `null` si algún SKU carece de huella o de
+versión de factores. El ahorro frente a la línea base (`avoided_vs_baseline_kg_co2e`)
+es `null` salvo que **todos** los SKU del carrito tengan huella y línea base; nunca se
+presenta el ahorro parcial de parte del carrito como si fuera el total. La versión de
+factores (`factor_set_version`) es `null` si el carrito mezcla más de una versión.
+
 ## Validación
 
 Desde `backend/` con JDK 25, ejecutar `./mvnw test` en Linux o
 `.\mvnw.cmd test` en PowerShell. Las pruebas de integración usan PostgreSQL mediante
 Testcontainers y requieren Docker. Sin Docker esas pruebas se omiten.
 
-La incorporación del YAML a `docs/api/openapi.yaml` queda pendiente de coordinación
-con el responsable del contrato compartido.
+El endpoint está integrado en el contrato principal `docs/api/openapi.yaml`. Las reglas
+monetarias viven en `CheckoutPricing`; el issue #18 (checkout) todavía no está
+implementado, por lo que el reuso efectivo se demostrará cuando ese endpoint exista.
 
 ### Comprobación manual con PostgreSQL y datos de demo
 
