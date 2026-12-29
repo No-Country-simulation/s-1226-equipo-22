@@ -228,6 +228,23 @@ def test_x_request_id_reuses_body_request_id_on_contract_error(monkeypatch) -> N
     assert response.headers["X-Request-Id"] == payload["request_id"]
 
 
+def test_unexpected_500_preserves_request_id_without_exposing_details(monkeypatch) -> None:
+    monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
+    payload = valid_payload()
+
+    def fail(_: main.AiChatRequest) -> None:
+        raise RuntimeError("private diagnostic")
+
+    monkeypatch.setattr(main, "deterministic_mock", fail)
+    with TestClient(main.app, raise_server_exceptions=False) as error_client:
+        response = error_client.post("/api/v1/ai/chat", json=payload, headers=headers())
+
+    assert response.status_code == 500
+    assert response.headers["X-Request-Id"] == payload["request_id"]
+    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+    assert "private diagnostic" not in response.text
+
+
 def test_x_request_id_is_generated_when_body_id_is_unavailable(monkeypatch) -> None:
     monkeypatch.setenv("INTERNAL_API_KEY", API_KEY)
 

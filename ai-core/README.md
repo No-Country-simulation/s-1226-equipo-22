@@ -11,7 +11,9 @@ La arquitectura vigente fija Python 3.12+, FastAPI y Pydantic v2. El endpoint re
 
 ## Alcance
 
-Este módulo implementa el contrato HTTP y un mock determinista reproducible sin credenciales de Gemini, permitiendo que Backend valide solicitudes, respuestas y manejo de errores mientras la integración con el modelo generativo se aborda en el issue #17.
+Este módulo ofrece el contrato HTTP en dos modos. El mock determinista permite probar la integración de Backend sin credenciales. El modo Gemini genera respuestas fundamentadas en el contexto recibido y valida la salida en español.
+
+La preparación y las evaluaciones del modo Gemini están descritas en [README-ticket-17.md](README-ticket-17.md).
 
 ## Preparación local
 
@@ -26,10 +28,17 @@ Copy-Item .env.example .env
 
 Edita `.env` y asigna a `INTERNAL_API_KEY` una clave aleatoria local (si queda vacía, el endpoint de chat responderá `401`). No subas el archivo `.env` al repositorio.
 
-Para iniciar el servidor en modo desarrollo:
+Para iniciar el mock en modo desarrollo:
 
 ```powershell
 uvicorn app.main:app --reload
+```
+
+Para iniciar Gemini, instala `requirements-gemini.txt`, configura `GEMINI_API_KEY` y `GEMINI_MODEL` en el entorno local y ejecuta:
+
+```powershell
+python -m pip install -r requirements-gemini.txt
+uvicorn app.gemini_main:app --reload
 ```
 
 - Documentación interactiva local: `http://127.0.0.1:8000/docs`
@@ -46,7 +55,7 @@ pytest -q
 
 ## Contrato de chat
 
-`POST /api/v1/ai/chat` requiere la cabecera `X-Internal-Key`. El cuerpo sigue la sección 5 de `ARCHITECTURE.md` v1.4:
+`POST /api/v1/ai/chat` requiere la cabecera `X-Internal-Key`. El cuerpo sigue la sección 5 de `ARCHITECTURE.md` v1.6:
 
 - `request_id`: UUID v7
 - `locale`: español (`es` o `es-XX`)

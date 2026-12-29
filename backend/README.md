@@ -67,6 +67,14 @@ Endpoints:
 - `POST /api/v1/me/addresses` — crea una dirección propia (el país debe pertenecer al alcance de demo).
 - `DELETE /api/v1/me/addresses/{id}` — elimina una dirección propia (404 si no existe o no pertenece al cliente).
 
+## Inventario y reservas
+
+`InventoryService` reserva las líneas de un pedido persistido mediante actualizaciones condicionales y transacciones. El checkout debe crear el pedido y sus líneas y llamar a `reserve` en la misma transacción. Para pagos y cancelaciones, el llamador debe actualizar el estado del pedido en la misma transacción que `consume` o `release`. `reholdReleased` permite intentar recuperar stock para un pedido expirado antes de consumirlo.
+
+La variable `RESERVATION_TTL_MINUTES` tiene valor inicial 30. La tarea corre al arrancar y cada cinco minutos. Requiere un bean `ReservationPaymentProbe` para liberar reservas vencidas. La integración real se entrega en #18. Un fallo de consulta conserva la reserva para reintentar. Las pruebas usan un adaptador de prueba.
+
+El ajuste de stock se expone en `PATCH /api/v1/brand/skus/{id}/stock` según el contrato OpenAPI.
+
 ## Migraciones
 
 Flyway aplica `src/main/resources/db/migration/*.sql`. No hay generación ORM ni `ddl-auto`.

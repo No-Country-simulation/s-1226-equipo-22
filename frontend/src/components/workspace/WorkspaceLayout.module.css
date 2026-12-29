@@ -1,0 +1,44 @@
+.workspace {
+  width: min(100%, 80rem);
+  margin: auto;
+  padding: 24px 4%;
+}
+.workspace h1 {
+  color: var(--mui-palette-primary-main);
+  margin-bottom: 16px;
+}
+.body {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) 1fr;
+  gap: 20px;
+}
+.body nav,
+.content {
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--mui-palette-background-paper);
+}
+.body nav {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: 8px;
+}
+.body nav a {
+  padding: 8px;
+  border-radius: 6px;
+}
+.body nav a[aria-current] {
+  color: var(--mui-palette-primary-main);
+  font-weight: 700;
+  background: var(--mui-palette-action-hover);
+}
+.content {
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  .body {
+    grid-template-columns: 1fr;
+  }
+}

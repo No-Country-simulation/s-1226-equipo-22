@@ -1,0 +1,157 @@
+import fs from "node:fs";
+import path from "node:path";
+import http from "node:http";
+import { createRequire } from "node:module";
+import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+
+const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+const { entries: infoEntries } = JSON.parse(
+  fs.readFileSync(new URL("../src/data/demo-content.json", import.meta.url), "utf8"),
+);
+const root = path.resolve("out");
+const types = {
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".html": "text/html",
+  ".woff2": "font/woff2",
+  ".webp": "image/webp",
+  ".txt": "text/plain",
+};
+const server = http.createServer((request, response) => {
+  const pathname = new URL(request.url, "http://localhost").pathname;
+  const file = path.resolve(
+    root,
+    "." + (pathname === "/" ? "/index.html" : pathname),
+  );
+  const resolved = path.extname(file) ? file : file + ".html";
+  if (
+    !resolved.startsWith(root + path.sep) ||
+    !fs.statSync(resolved, { throwIfNoEntry: false })?.isFile()
+  ) {
+    response.writeHead(404);
+    return response.end();
+  }
+  response.setHeader(
+    "Content-Type",
+    types[path.extname(resolved)] || "application/octet-stream",
+  );
+  fs.createReadStream(resolved).pipe(response);
+});
+
+server.listen(0, "127.0.0.1", async () => {
+  let browser;
+  try {
+    browser = await chromium.launch({
+      channel: process.env.BROWSER_CHANNEL,
+      headless: true,
+    });
+    const base = "http://127.0.0.1:" + server.address().port;
+    for (const colorScheme of ["light", "dark"]) {
+      for (const width of [320, 1200]) {
+        const page = await browser.newPage({
+          colorScheme,
+          viewport: { width, height: 800 },
+          reducedMotion: "reduce",
+        });
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        page.setDefaultTimeout(15000);
+        const audit = async () => {
+          await page.addScriptTag({ path: axe });
+          const result = await page.evaluate(async () => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            violations: (
+              await axe.run({
+                runOnly: {
+                  type: "tag",
+                  values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"],
+                },
+              })
+            ).violations.map((v) => ({
+              id: v.id,
+              targets: v.nodes.map((node) => node.target),
+            })),
+          }));
+          assert.equal(result.scrollWidth, width);
+          assert.deepEqual(result.violations, []);
+        };
+        await page.goto(base + "/");
+        await page.getByRole("button", { name: /Abrir carrito/ }).waitFor();
+        await page.getByRole("heading", { name: /Compra mejor/ }).waitFor();
+        await audit();
+        await page.keyboard.press("Tab");
+        assert.equal(
+          await page.evaluate(
+            () => getComputedStyle(document.activeElement).outlineStyle,
+          ),
+          "solid",
+        );
+        if (width === 320) {
+          await page
+            .getByRole("button", { name: "Abrir menú de navegación" })
+            .click();
+          await page
+            .getByRole("dialog", { name: "Menú de navegación" })
+            .waitFor();
+          await page.keyboard.press("Escape");
+          await page
+            .getByRole("dialog", { name: "Menú de navegación" })
+            .waitFor({ state: "hidden" });
+        }
+        await page
+          .getByRole("button", { name: "Agregar al carrito" })
+          .first()
+          .click();
+        await page
+          .getByRole("button", { name: "Abrir carrito, 1 productos" })
+          .click();
+        await page
+          .getByRole("dialog", { name: "Carrito de demostración" })
+          .waitFor();
+        await page.getByRole("button", { name: "Quitar" }).click();
+        await page.getByText("Tu carrito está vacío.").waitFor();
+        await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+        await page.getByRole("link", { name: "Moda sostenible" }).click();
+        await page
+          .getByRole("heading", { name: "Camiseta de algodón" })
+          .waitFor();
+        await audit();
+        await page
+          .getByRole("combobox", { name: "Apariencia" })
+          .selectOption(colorScheme === "dark" ? "light" : "dark");
+        await page.reload();
+        await page.waitForSelector(
+          colorScheme === "dark" ? "html.light" : "html.dark",
+        );
+        await page.getByRole("searchbox", { name: "Buscar productos" }).count();
+        await page
+          .getByRole("textbox", { name: "Buscar productos" })
+          .fill("inexistente");
+        await page
+          .getByRole("textbox", { name: "Buscar productos" })
+          .press("Enter");
+        await page
+          .getByRole("heading", { name: "No encontramos productos" })
+          .waitFor();
+        await page.goto(base + "/information");
+        const questions = await page.locator("summary").allTextContents();
+        assert.equal(new Set(questions).size, questions.length);
+        assert.deepEqual(
+          [...questions].sort(),
+          infoEntries.map((entry) => entry.question).sort(),
+        );
+        await audit();
+        assert.deepEqual(errors, []);
+        console.log(width, colorScheme, "OK");
+        await page.close();
+      }
+    }
+  } catch (error) {
+    console.error(error.stack);
+    process.exitCode = 1;
+  } finally {
+    if (browser) await browser.close();
+    server.close();
+  }
+});

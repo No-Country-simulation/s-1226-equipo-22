@@ -14,6 +14,7 @@ app.middleware("http")(contract.add_request_id_header)
 app.add_exception_handler(contract.InvalidRequestError, contract.request_validation_error_handler)
 app.add_exception_handler(RequestValidationError, contract.request_validation_error_handler)
 app.add_exception_handler(HTTPException, contract.http_error_handler)
+app.add_exception_handler(Exception, contract.unexpected_error_handler)
 app.add_exception_handler(contract.AiOutputInvalidError, contract.ai_output_invalid_handler)
 app.add_exception_handler(
     contract.AiProviderUnavailableError, contract.ai_provider_unavailable_handler
