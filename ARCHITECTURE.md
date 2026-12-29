@@ -899,6 +899,10 @@ Si alguna actualización no afecta una fila, se revierte toda la transacción y 
 
 La demo carga el stock inicial como dato reproducible y permite ajustes por BRAND_ADMIN desde el panel. El stock no puede quedar por debajo de las reservas existentes.
 
+Para MX el inventario es compartido por SKU. El país del pedido debe estar habilitado y el SKU debe tener precio en ese país. El ajuste recibe `stock_on_hand` y devuelve `stock_on_hand`, `stock_reserved` y `available_quantity`.
+
+El servicio de inventario reserva las líneas persistidas del pedido dentro de la transacción del checkout. Consumo, liberación y nueva reserva por pago tardío deben ejecutarse en la misma transacción que la transición del pedido. La tarea de vencimiento consulta el puerto `ReservationPaymentProbe` antes de liberar. Sin un adaptador de consulta disponible, o ante un fallo, conserva la reserva para el siguiente intento. La conexión real al proveedor corresponde a #18 y la conciliación de pagos a #19.
+
 ---
 
 ## 12. Human-in-the-Loop

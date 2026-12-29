@@ -27,7 +27,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ApiError> handleApi(ApiException ex, HttpServletRequest request) {
-        return error(ex.status(), ex.code().name(), ex.getMessage(), request);
+        if (ex.details() == null) return error(ex.status(), ex.code().name(), ex.getMessage(), request);
+        String id = (String) request.getAttribute(RequestIdFilter.MDC_KEY);
+        var response = ResponseEntity.status(ex.status());
+        if (id != null) response.header(RequestIdFilter.HEADER, id);
+        return response.body(ApiError.of(ex.code().name(), ex.getMessage(), ex.details(), id));
     }
 
     @ExceptionHandler(AuthenticationException.class)

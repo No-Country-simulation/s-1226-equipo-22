@@ -18,6 +18,54 @@ tags:
       Puerta Backend del agente de IA (issue #16). El navegador solo llama a este endpoint;
       el Backend habla con el IA Core con la clave interna, que nunca se expone.
 paths:
+  /api/v1/brand/skus/{id}/stock:
+    patch:
+      summary: Ajusta las existencias de un SKU respetando las reservas
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stock_on_hand]
+              properties:
+                stock_on_hand: {type: integer, minimum: 0}
+            example: {stock_on_hand: 12}
+      responses:
+        "200":
+          description: Existencias actuales
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stock_on_hand, stock_reserved, available_quantity]
+                properties:
+                  stock_on_hand: {type: integer, minimum: 0}
+                  stock_reserved: {type: integer, minimum: 0}
+                  available_quantity: {type: integer, minimum: 0}
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "401":
+          description: Sesión requerida
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "404":
+          description: SKU inexistente o no disponible para la marca
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "409":
+          description: STOCK_BELOW_RESERVED
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /api/v1/catalog/products:
     $ref: './catalog.yaml#/paths/~1api~1v1~1catalog~1products'
   /api/v1/catalog/products/{slug}:
