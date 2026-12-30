@@ -87,6 +87,8 @@ public class PaymentEventHandler {
         String key = REFUND_KEY_PREFIX + orderId;
         if (existing.isEmpty()) {
             transactions.beginRefund(orderId, payment, key);
+        } else if ("FAILED".equals(existing.get().status())) {
+            transactions.retryRefund(orderId);
         }
         try {
             var result = provider.refund(new PaymentProvider.RefundRequest(

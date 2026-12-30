@@ -41,6 +41,8 @@ import org.springframework.web.client.RestClientException;
 @Component
 public class MercadoPagoAdapter implements PaymentProvider {
 
+    private static final long WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS = 300;
+
     private static final Logger log = LoggerFactory.getLogger(MercadoPagoAdapter.class);
     private static final String DEFAULT_BASE_URL = "https://api.mercadopago.com";
     private static final String AUTHORIZATION = "Authorization";
@@ -153,6 +155,16 @@ public class MercadoPagoAdapter implements PaymentProvider {
             }
         }
         if (!hasText(timestamp) || !hasText(hash)) {
+            return false;
+        }
+        try {
+            long signedAt = Long.parseLong(timestamp);
+            long now = Instant.now().getEpochSecond();
+            if (signedAt < now - WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS
+                    || signedAt > now + WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS) {
+                return false;
+            }
+        } catch (NumberFormatException ex) {
             return false;
         }
         String manifest = "id:" + request.dataId() + ";request-id:" + request.requestId()

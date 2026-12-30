@@ -43,6 +43,21 @@ class PaymentWebhookControllerTest {
     }
 
     @Test
+    void usesTopicFallbackAndReturnsControlledUnauthorizedResponseWhenSignatureHeadersAreMissing() throws Exception {
+        doThrow(new ApiException(ErrorCode.INVALID_WEBHOOK_SIGNATURE, HttpStatus.UNAUTHORIZED,
+                "La firma de la notificación no es válida."))
+                .when(service).receive("MX", "123", null, null, "payment");
+
+        mockMvc.perform(post("/api/v1/webhooks/mercadopago")
+                        .queryParam("country", "MX")
+                        .queryParam("data.id", "123")
+                        .queryParam("topic", "payment"))
+                .andExpect(status().isUnauthorized());
+
+        verify(service).receive("MX", "123", null, null, "payment");
+    }
+
+    @Test
     void returns401WhenSignatureVerificationFails() throws Exception {
         doThrow(new ApiException(ErrorCode.INVALID_WEBHOOK_SIGNATURE, HttpStatus.UNAUTHORIZED,
                 "La firma de la notificación no es válida.")).when(service).receive(

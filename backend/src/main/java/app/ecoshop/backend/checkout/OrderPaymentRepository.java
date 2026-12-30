@@ -178,6 +178,15 @@ public class OrderPaymentRepository {
                 """, errorCode, orderId);
     }
 
+    /** Reabre únicamente un rechazo FAILED cuando una sincronización explícita inicia otro intento. */
+    public void retryRefund(UUID orderId) {
+        db.update("""
+                UPDATE refund_operations SET status = 'REQUESTED', attempts = attempts + 1,
+                       last_error_code = NULL, updated_at = now()
+                WHERE order_id = ? AND status = 'FAILED'
+                """, orderId);
+    }
+
     public void setRefundReason(UUID orderId, String reason) {
         db.update("UPDATE orders SET refund_reason = ?, updated_at = now() WHERE id = ?", reason, orderId);
     }

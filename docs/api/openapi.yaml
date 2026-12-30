@@ -661,7 +661,9 @@ paths:
         identifican el pago: el Backend consulta su estado y external_reference al
         proveedor antes de aplicar el manejador idempotente compartido con /orders/{id}/sync.
         Los eventos duplicados se aceptan sin repetir efectos y los pedidos desconocidos
-        quedan registrados como ignorados. El parámetro country debe ser el país de demo.
+        quedan registrados como ignorados. Acepta el topic payment como alternativa al type
+        del cuerpo. Los headers de firma se reciben opcionalmente para devolver un error 401
+        controlado cuando falten. El parámetro country debe ser el país de demo.
       parameters:
         - name: country
           in: query
@@ -675,14 +677,21 @@ paths:
           schema:
             type: string
           description: Identificador del pago incluido en el manifiesto de firma.
+        - name: topic
+          in: query
+          required: false
+          schema:
+            type: string
+            example: payment
+          description: Alternativa al campo type del cuerpo; solo se procesa el tópico payment.
         - name: x-request-id
           in: header
-          required: true
+          required: false
           schema:
             type: string
         - name: x-signature
           in: header
-          required: true
+          required: false
           schema:
             type: string
       requestBody:

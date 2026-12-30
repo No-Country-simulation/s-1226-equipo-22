@@ -163,7 +163,7 @@ class MercadoPagoAdapterTest {
     void verifyWebhookAcceptsTheProviderSignatureAndRejectsTampering() throws Exception {
         String dataId = "123456";
         String requestId = "req-1";
-        String timestamp = "1700000000";
+        String timestamp = Long.toString(Instant.now().getEpochSecond());
         String signature = "ts=" + timestamp + ",v1=" + hmac(dataId, requestId, timestamp);
 
         assertThat(adapter.verifyWebhook(new PaymentProvider.WebhookRequest(dataId, requestId, signature))).isTrue();
@@ -177,12 +177,22 @@ class MercadoPagoAdapterTest {
     void verifyWebhookPreservesAlphanumericDataIdExactlyAsSigned() throws Exception {
         String dataId = "AbC-123xyz";
         String requestId = "req-alphanumeric";
-        String timestamp = "1700000001";
+        String timestamp = Long.toString(Instant.now().getEpochSecond());
         String signature = "ts=" + timestamp + ",v1=" + hmac(dataId, requestId, timestamp);
 
         assertThat(adapter.verifyWebhook(new PaymentProvider.WebhookRequest(dataId, requestId, signature))).isTrue();
         assertThat(adapter.verifyWebhook(new PaymentProvider.WebhookRequest(dataId.toLowerCase(), requestId, signature)))
                 .isFalse();
+    }
+
+    @Test
+    void verifyWebhookRejectsSignaturesOutsideTheFiveMinuteTimestampWindow() throws Exception {
+        String dataId = "123456";
+        String requestId = "req-stale";
+        String staleTimestamp = Long.toString(Instant.now().getEpochSecond() - 301);
+        String signature = "ts=" + staleTimestamp + ",v1=" + hmac(dataId, requestId, staleTimestamp);
+
+        assertThat(adapter.verifyWebhook(new PaymentProvider.WebhookRequest(dataId, requestId, signature))).isFalse();
     }
 
     private static PaymentProperties properties(String url) {

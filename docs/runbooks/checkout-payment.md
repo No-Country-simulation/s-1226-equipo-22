@@ -23,7 +23,8 @@ El país y la moneda provienen de `ECOSHOP_DEMO_COUNTRY` y `ECOSHOP_DEMO_CURRENC
 ## Confirmación desde Mercado Pago
 
 Mercado Pago envía `POST /api/v1/webhooks/mercadopago?country=<ECOSHOP_DEMO_COUNTRY>`.
-El Backend valida `x-signature` y `x-request-id` con `MP_WEBHOOK_SECRET`, toma el
+El Backend valida `x-signature` y `x-request-id` con `MP_WEBHOOK_SECRET`, rechaza firmas
+con timestamps a más de 300 segundos del reloj del servidor y toma el
 identificador firmado del pago, lo consulta con el proveedor y solo entonces utiliza
 `external_reference` para encontrar el pedido. El estado del cuerpo del webhook y el
 retorno del navegador no confirman pagos.
@@ -31,7 +32,9 @@ retorno del navegador no confirman pagos.
 La clave única de `provider_events` evita repetir efectos para la misma combinación de
 proveedor, identificador, estado y fecha de actualización. El resultado se escribe al
 terminar el manejo. Los resultados finales ignoran duplicados; `RETRYABLE_REFUND` permite
-reintentar el mismo evento mientras su reembolso siga pendiente o haya fallado. Firmas
+reintentar el mismo evento mientras su reembolso siga en `REQUESTED` por timeout, error o
+respuesta no terminal. Un rechazo explícito queda `FAILED` y el evento se marca `PROCESSED`,
+para evitar volver a enviar automáticamente un reembolso que el proveedor rechazó. Firmas
 inválidas responden 401 sin consultar pagos ni cambiar pedidos o stock. Los pagos de pedidos
 desconocidos se registran como `IGNORED_UNKNOWN_ORDER` y responden 200 para evitar reintentos
 permanentes. Los errores al consultar al proveedor o persistir el resultado responden 500
@@ -108,8 +111,9 @@ ORDER BY updated_at;
 ```
 
 Después de corregir el importe en el proveedor, o cuando Mercado Pago permita recuperar un
-reembolso fallido, volver a sincronizar el pedido o dejar que el proveedor reenvíe el mismo
-webhook. El reintento del reembolso reutiliza la misma clave
+reembolso rechazado, iniciar una sincronización bajo demanda del pedido. El webhook duplicado
+no reintenta un rechazo explícito. Los fallos transitorios sí se reintentan al recibir de
+nuevo el evento. Todo intento reutiliza la misma clave
 `late-payment-no-stock:<order_id>`. La alerta se resuelve cuando el Backend confirma el
 reembolso; la discrepancia de importe se resuelve al recibir un pago aprobado que coincide
 con el total guardado.

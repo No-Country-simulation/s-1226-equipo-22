@@ -98,6 +98,11 @@ public class OrderPaymentTransactionService {
     }
 
     @Transactional
+    public void retryRefund(UUID orderId) {
+        payments.retryRefund(orderId);
+    }
+
+    @Transactional
     public void alertPaymentAmountMismatch(UUID orderId, String expected, String actual, String providerPaymentId) {
         payments.openPaymentAmountMismatchAlert(orderId, expected, actual, providerPaymentId);
     }
