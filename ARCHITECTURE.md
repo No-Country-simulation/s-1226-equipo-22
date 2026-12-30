@@ -168,7 +168,7 @@ Las tablas describen los contratos del sistema. La demo implementa las rutas nec
 | `GET /me`, `PATCH /me`, `DELETE /me` | Perfil; eliminación durable posterior a demo (#7). |
 | `GET /me/addresses`, `POST /me/addresses`, `DELETE /me/addresses/{id}` | Direcciones de envío. |
 | `POST /checkout` | Crea pedido y preferencia de pago. Exige `Idempotency-Key`. |
-| `GET /orders`, `GET /orders/{id}` | Historial y detalle (solo los propios). |
+| `GET /orders`, `GET /orders/{id}` | Historial y detalle (solo los propios, ordenados del más reciente al más antiguo; #20). |
 | `POST /orders/{id}/sync` | Verifica el pago contra Mercado Pago (límite: 1 cada 10 s). |
 | `POST /orders/{id}/cancel` | Cancela solo si está en `PENDING_PAYMENT`. |
 | `GET /me/impact` | Reporte de impacto del usuario (sección 9.7). |
@@ -526,6 +526,14 @@ El Backend traduce estos resultados según la sección 18.1.
 - Todo número de huella se muestra junto a `quality` y a su metodología (sección 9.6).
 
 ### 6.2 Pedido: `GET /api/v1/orders/{id}`
+
+`GET /api/v1/orders` devuelve una lista de estos mismos pedidos canónicos, solo del
+CUSTOMER autenticado y ordenada por `created_at` descendente (desempate por `id`
+descendente). Una lista sin pedidos es `200 []`. El detalle de un pedido ajeno responde
+`404 ORDER_NOT_FOUND` para no revelar su existencia. Ambos endpoints son de solo lectura;
+los estados y los snapshots los conserva el Backend. El progreso de fulfillment se incluye
+cuando existe y no agrega operaciones de administración de envíos por marca, que quedan
+fuera de la demo (#20).
 
 ```json
 {

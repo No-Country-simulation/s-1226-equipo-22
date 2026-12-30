@@ -608,6 +608,92 @@ paths:
           $ref: "#/components/responses/PaymentProviderError"
         "503":
           $ref: "#/components/responses/PaymentUnavailable"
+  /api/v1/orders:
+    get:
+      tags: [checkout]
+      operationId: listCustomerOrders
+      summary: Lista los pedidos propios del cliente
+      description: >
+        Requiere sesión CUSTOMER. Devuelve únicamente pedidos asociados a la identidad
+        autenticada, del más reciente al más antiguo. Cada elemento contiene los snapshots
+        de compra, pago e impacto y el progreso de fulfillments disponible. Las tarifas y
+        moneda corresponden al país guardado en el pedido; no se convierten importes.
+        La respuesta se pagina con `page` (base cero, predeterminado 0; valores negativos
+        se normalizan a 0) y `size` (predeterminado 20; se limita al rango 1–100).
+        La consulta es de solo lectura. La gestión de fulfillments por marca queda fuera
+        de la demo.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Índice de página basado en cero; valores negativos se normalizan a cero.
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          required: false
+          description: Cantidad de pedidos por página; el backend limita el valor al rango 1–100.
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Pedidos propios ordenados por fecha descendente (lista vacía si no hay pedidos)
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CheckoutResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/orders/{id}:
+    get:
+      tags: [checkout]
+      operationId: getCustomerOrder
+      summary: Consulta un pedido propio
+      description: >
+        Requiere sesión CUSTOMER. Solo devuelve pedidos asociados a la identidad
+        autenticada; un pedido ajeno responde como inexistente. Devuelve snapshots de
+        compra, pago e impacto y los fulfillments disponibles. Es una consulta de solo
+        lectura: el Backend mantiene la autoridad sobre los estados.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Identificador del pedido.
+      responses:
+        "200":
+          description: Pedido canónico
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutResponse"
+        "400":
+          description: El identificador no tiene formato UUID válido.
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/OrderNotFound"
   /api/v1/orders/{id}/sync:
     post:
       tags: [checkout]
