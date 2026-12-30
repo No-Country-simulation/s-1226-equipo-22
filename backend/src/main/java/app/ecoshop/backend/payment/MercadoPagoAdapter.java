@@ -41,6 +41,8 @@ import org.springframework.web.client.RestClientException;
 @Component
 public class MercadoPagoAdapter implements PaymentProvider {
 
+    private static final long WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS = 300;
+
     private static final Logger log = LoggerFactory.getLogger(MercadoPagoAdapter.class);
     private static final String DEFAULT_BASE_URL = "https://api.mercadopago.com";
     private static final String AUTHORIZATION = "Authorization";
@@ -109,7 +111,7 @@ public class MercadoPagoAdapter implements PaymentProvider {
             throw new PaymentProviderException("Mercado Pago returned an invalid payment");
         }
         return new Payment(String.valueOf(payment.id()), payment.status(), method(payment),
-                money(payment.transactionAmount()));
+                money(payment.transactionAmount()), payment.externalReference(), instant(payment.dateLastUpdated()));
     }
 
     @Override
@@ -155,6 +157,16 @@ public class MercadoPagoAdapter implements PaymentProvider {
         if (!hasText(timestamp) || !hasText(hash)) {
             return false;
         }
+        try {
+            long signedAt = Long.parseLong(timestamp);
+            long now = Instant.now().getEpochSecond();
+            if (signedAt < now - WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS
+                    || signedAt > now + WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS) {
+                return false;
+            }
+        } catch (NumberFormatException ex) {
+            return false;
+        }
         String manifest = "id:" + request.dataId() + ";request-id:" + request.requestId()
                 + ";ts:" + timestamp + ";";
         try {
@@ -183,7 +195,7 @@ public class MercadoPagoAdapter implements PaymentProvider {
     public List<Payment> findPayments(String externalReference) {
         return searchPayments(externalReference).stream()
                 .map(payment -> new Payment(String.valueOf(payment.id()), payment.status(), method(payment),
-                        money(payment.transactionAmount())))
+                        money(payment.transactionAmount()), payment.externalReference(), instant(payment.dateLastUpdated())))
                 .toList();
     }
 
@@ -288,6 +300,10 @@ public class MercadoPagoAdapter implements PaymentProvider {
         return amount == null ? null : amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
+    private static Instant instant(OffsetDateTime value) {
+        return value == null ? null : value.toInstant();
+    }
+
     private void requireConfigured() {
         if (!properties.configured()) {
             throw new PaymentProviderException("Mercado Pago credentials are not configured");
@@ -348,7 +364,14 @@ public class MercadoPagoAdapter implements PaymentProvider {
             String paymentTypeId,
             BigDecimal transactionAmount,
             OffsetDateTime dateOfExpiration,
-            String externalReference) {}
+            String externalReference,
+            OffsetDateTime dateLastUpdated) {
+        PaymentResponse(Long id, String status, String paymentMethodId, String paymentTypeId,
+                BigDecimal transactionAmount, OffsetDateTime dateOfExpiration, String externalReference) {
+            this(id, status, paymentMethodId, paymentTypeId, transactionAmount, dateOfExpiration,
+                    externalReference, null);
+        }
+    }
 
     record PaymentSearchResponse(List<PaymentResponse> results) {}
 

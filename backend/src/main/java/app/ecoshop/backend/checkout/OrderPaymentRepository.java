@@ -1,9 +1,11 @@
 package app.ecoshop.backend.checkout;
 
 import app.ecoshop.backend.common.UuidV7;
+import app.ecoshop.backend.payment.PaymentProvider;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +43,30 @@ public class OrderPaymentRepository {
                 rs.getString("currency"), rs.getBigDecimal("total"), timestamp(rs, "expired_at"),
                 timestamp(rs, "created_at")), orderId)
                 .stream().findFirst();
+    }
+
+    public Optional<String> providerEventResult(PaymentProvider.Payment payment) {
+        return db.query("""
+                SELECT processing_result FROM provider_events
+                WHERE provider = 'MERCADO_PAGO' AND provider_payment_id = ?
+                  AND provider_status = ? AND provider_updated_at = ?
+                """, (rs, n) -> rs.getString(1), payment.providerPaymentId(), payment.providerStatus(),
+                providerUpdatedAt(payment)).stream().findFirst();
+    }
+
+    /** Guarda el resultado al final; una notificación duplicada concurrente vuelve a entrar al handler idempotente. */
+    public void recordProviderEvent(PaymentProvider.Payment payment, String result) {
+        db.update("""
+                INSERT INTO provider_events(id, provider, provider_payment_id, provider_status,
+                                            provider_updated_at, processing_result)
+                VALUES (?, 'MERCADO_PAGO', ?, ?, ?, ?)
+                ON CONFLICT (provider, provider_payment_id, provider_status, provider_updated_at) DO UPDATE
+                SET processing_result = CASE
+                    WHEN provider_events.processing_result = 'PROCESSED' THEN 'PROCESSED'
+                    ELSE EXCLUDED.processing_result
+                END
+                """, UuidV7.generate(), payment.providerPaymentId(), payment.providerStatus(),
+                providerUpdatedAt(payment), result);
     }
 
     public void openRefundAlert(UUID orderId, String errorCode) {
@@ -152,6 +178,15 @@ public class OrderPaymentRepository {
                 """, errorCode, orderId);
     }
 
+    /** Reabre únicamente un rechazo FAILED cuando una sincronización explícita inicia otro intento. */
+    public void retryRefund(UUID orderId) {
+        db.update("""
+                UPDATE refund_operations SET status = 'REQUESTED', attempts = attempts + 1,
+                       last_error_code = NULL, updated_at = now()
+                WHERE order_id = ? AND status = 'FAILED'
+                """, orderId);
+    }
+
     public void setRefundReason(UUID orderId, String reason) {
         db.update("UPDATE orders SET refund_reason = ?, updated_at = now() WHERE id = ?", reason, orderId);
     }
@@ -159,5 +194,9 @@ public class OrderPaymentRepository {
     private static Instant timestamp(java.sql.ResultSet rs, String column) throws java.sql.SQLException {
         OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
         return value == null ? null : value.toInstant();
+    }
+
+    private static OffsetDateTime providerUpdatedAt(PaymentProvider.Payment payment) {
+        return OffsetDateTime.ofInstant(payment.providerUpdatedAt(), ZoneOffset.UTC);
     }
 }
