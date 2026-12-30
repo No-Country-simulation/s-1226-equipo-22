@@ -14,6 +14,7 @@ import app.ecoshop.backend.payment.MercadoPagoAdapter;
 import app.ecoshop.backend.payment.PaymentProvider;
 import app.ecoshop.backend.payment.PaymentProviderException;
 import app.ecoshop.backend.security.CurrentUser;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +48,8 @@ class CheckoutIntegrationTest {
     JdbcTemplate db;
     @Autowired
     CheckoutService checkout;
+    @Autowired
+    CheckoutTransactionService transactions;
 
     @MockitoBean
     MercadoPagoAdapter provider;
@@ -142,6 +145,27 @@ class CheckoutIntegrationTest {
         assertThat(db.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
                 .isZero();
         verifyNoInteractions(provider);
+    }
+
+    @Test
+    void transactionRejectsACatalogPriceChangedAfterTheQuote() {
+        var staleLine = new CheckoutRepository.NewLine(sku, product, brand, "Producto", "{}", 1,
+                new BigDecimal("348.00"), new BigDecimal("348.00"), BigDecimal.ZERO,
+                BigDecimal.ZERO, "LOW_IMPACT");
+
+        assertThatThrownBy(() -> transactions.start(UUID.randomUUID(), "key-stale", "hash", List.of(staleLine),
+                new CheckoutModels.ShippingAddress("Buyer", "Calle 1", null, "Ciudad", "Estado", "00000",
+                        "5555555555"),
+                "MX", "MXN", new BigDecimal("348.00"), new BigDecimal("80.00"), new BigDecimal("428.00"),
+                BigDecimal.ZERO, BigDecimal.ZERO, "2026.1"))
+                .isInstanceOfSatisfying(ApiException.class,
+                        ex -> assertThat(ex.code()).isEqualTo(ErrorCode.PRICE_CHANGED));
+
+        assertThat(count("orders")).isZero();
+        assertThat(count("stock_reservations")).isZero();
+        assertThat(count("idempotency_keys")).isZero();
+        assertThat(db.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isZero();
     }
 
     @Test
