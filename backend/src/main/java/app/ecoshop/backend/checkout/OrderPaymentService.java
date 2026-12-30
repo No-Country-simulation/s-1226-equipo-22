@@ -106,8 +106,17 @@ public class OrderPaymentService {
         try {
             var result = provider.refund(new PaymentProvider.RefundRequest(
                     payment.providerPaymentId(), payment.amount(), key));
-            transactions.confirmRefund(orderId, result.providerRefundId());
-            log.warn("Reembolso por pago tardío sin stock confirmado para el pedido {}", orderId);
+            if ("approved".equalsIgnoreCase(result.providerStatus())) {
+                transactions.confirmRefund(orderId, result.providerRefundId());
+                log.warn("Reembolso por pago tardío sin stock confirmado para el pedido {}", orderId);
+            } else if ("rejected".equalsIgnoreCase(result.providerStatus())) {
+                transactions.rejectRefund(orderId, "PROVIDER_REFUND_REJECTED");
+                log.error("El proveedor rechazó el reembolso por pago tardío sin stock del pedido {}", orderId);
+            } else {
+                transactions.failRefund(orderId, "PROVIDER_REFUND_" + result.providerStatus());
+                log.warn("El reembolso por pago tardío sin stock sigue sin confirmar para el pedido {}: {}",
+                        orderId, result.providerStatus());
+            }
         } catch (RuntimeException ex) {
             log.error("No se pudo confirmar el reembolso por pago tardío sin stock del pedido {}", orderId, ex);
             transactions.failRefund(orderId, ErrorCode.PAYMENT_PROVIDER_ERROR.name());

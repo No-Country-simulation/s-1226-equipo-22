@@ -1,6 +1,8 @@
 package app.ecoshop.backend.checkout;
 
 import app.ecoshop.backend.common.UuidV7;
+import app.ecoshop.backend.error.ApiException;
+import app.ecoshop.backend.error.ErrorCode;
 import app.ecoshop.backend.inventory.InventoryProperties;
 import app.ecoshop.backend.inventory.InventoryService;
 import java.math.BigDecimal;
@@ -8,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +45,10 @@ public class CheckoutTransactionService {
             CheckoutModels.ShippingAddress address, String country, String currency, BigDecimal itemsTotal,
             BigDecimal shippingTotal, BigDecimal total, BigDecimal footprint, BigDecimal avoided,
             String factorVersion) {
+        if (!repository.lockAndValidateCatalog(lines, country, currency)) {
+            throw new ApiException(ErrorCode.PRICE_CHANGED, HttpStatus.CONFLICT,
+                    "El catálogo cambió durante el checkout. Vuelva a cotizar e intente con una clave nueva.");
+        }
         UUID orderId = UuidV7.generate();
         repository.insertIdempotency(UuidV7.generate(), key, userId, requestHash,
                 "{\"order_id\":\"" + orderId + "\"}", Instant.now().plus(IDEMPOTENCY_TTL));

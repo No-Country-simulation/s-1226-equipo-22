@@ -101,10 +101,25 @@ public class OrderPaymentRepository {
         db.update("UPDATE payments SET status = 'REFUNDED', updated_at = now() WHERE order_id = ?", orderId);
     }
 
-    /** Conserva el reembolso en REQUESTED para reintentarlo, registrando el error (§10.4). */
+    /**
+     * Conserva el reembolso en REQUESTED para reintentarlo cuando el proveedor no confirma ni rechaza
+     * (fallo transitorio, timeout o respuesta en proceso), registrando el error (§10.4).
+     */
     public void markRefundError(UUID orderId, String errorCode) {
         db.update("""
                 UPDATE refund_operations SET attempts = attempts + 1, last_error_code = ?, updated_at = now()
+                WHERE order_id = ? AND status = 'REQUESTED'
+                """, errorCode, orderId);
+    }
+
+    /**
+     * Cierra el reembolso como FAILED cuando el proveedor lo rechaza de forma definitiva; no se vuelve a
+     * solicitar automáticamente y el pago no se marca como reembolsado (§10.4).
+     */
+    public void rejectRefund(UUID orderId, String errorCode) {
+        db.update("""
+                UPDATE refund_operations SET status = 'FAILED', attempts = attempts + 1,
+                       last_error_code = ?, updated_at = now()
                 WHERE order_id = ? AND status = 'REQUESTED'
                 """, errorCode, orderId);
     }

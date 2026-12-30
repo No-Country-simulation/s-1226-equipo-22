@@ -162,6 +162,34 @@ class CheckoutIntegrationTest {
     }
 
     @Test
+    void definitiveFailureRequiresANewIdempotencyKeyForANewAttempt() {
+        when(provider.createCheckout(any()))
+                .thenThrow(new PaymentProviderException("rejected", null,
+                        PaymentProviderException.Failure.DEFINITIVE))
+                .thenReturn(new PaymentProvider.CheckoutResult("pref-2", "https://mp.example/pay-2"));
+
+        assertThatThrownBy(() -> checkout.confirm("key-fail", validRequest(), buyer))
+                .isInstanceOfSatisfying(ApiException.class,
+                        ex -> assertThat(ex.code()).isEqualTo(ErrorCode.PAYMENT_PROVIDER_ERROR));
+        assertThatThrownBy(() -> checkout.confirm("key-fail", validRequest(), buyer))
+                .isInstanceOfSatisfying(ApiException.class,
+                        ex -> assertThat(ex.code()).isEqualTo(ErrorCode.PAYMENT_PROVIDER_ERROR));
+        assertThat(count("orders")).isEqualTo(1);
+        assertThat(count("payments")).isZero();
+        assertThat(db.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isZero();
+
+        var recovered = checkout.confirm("key-fail-new", validRequest(), buyer);
+
+        assertThat(recovered.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(count("orders")).isEqualTo(2);
+        assertThat(count("payments")).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(2);
+        verify(provider, times(2)).createCheckout(any());
+    }
+
+    @Test
     void keepsTheOrderAndReservationWhenTheProviderFailureIsAmbiguous() {
         when(provider.createCheckout(any())).thenThrow(new PaymentProviderException("timeout"));
 

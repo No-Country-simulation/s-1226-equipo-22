@@ -10,6 +10,14 @@ CREATE SEQUENCE order_number_seq START 1;
 ALTER TABLE orders
     ALTER COLUMN order_number SET DEFAULT 'ECO-' || lpad(nextval('order_number_seq')::text, 6, '0');
 
+-- Conserva la secuencia por delante de los números ya existentes al aplicar esta
+-- migración sobre una base persistente. El formato ECO-<número> es el que usa la app.
+SELECT setval('order_number_seq', COALESCE((
+    SELECT max(substring(order_number FROM '^ECO-([0-9]+)$')::bigint)
+    FROM orders
+    WHERE order_number ~ '^ECO-[0-9]+$'
+), 0) + 1, false);
+
 -- URL de la preferencia (Checkout Pro). Solo se expone mientras el pedido está en
 -- PENDING_PAYMENT (ARCHITECTURE §6.2, §15.7).
 ALTER TABLE payments ADD COLUMN preference_redirect_url text;

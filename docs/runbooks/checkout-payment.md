@@ -54,9 +54,10 @@ La creación sigue ARCHITECTURE §18.3:
 3. Transacción 2: guardar el pago y la URL, y fijar la respuesta canónica.
 
 Si el proveedor falla de forma definitiva, se compensa cancelando el pedido (`CANCELLED`)
-y liberando el stock, y se responde `502 PAYMENT_PROVIDER_ERROR`. Un reintento con la misma
-clave repite el intento de preferencia porque el pedido sigue en `PENDING_PAYMENT` sin
-pago. Si el backend cae entre los pasos 1 y 3, la reserva vence a los 30 minutos
+y liberando el stock, y se responde `502 PAYMENT_PROVIDER_ERROR`. Ese pedido conserva la
+clave original como registro de idempotencia; repetirla devuelve el mismo error sin crear
+otro intento ni otra reserva. Para iniciar una compra nueva, el cliente debe corregir el
+problema del proveedor y usar una `Idempotency-Key` nueva. Si el backend cae entre los pasos 1 y 3, la reserva vence a los 30 minutos
 (`RESERVATION_TTL_MINUTES`) y se libera sola.
 
 El pedido devuelto es el canónico (ARCHITECTURE §6.2). `payment.redirect_url` solo se
@@ -66,9 +67,10 @@ cuando no hay una reserva viva.
 ## Alcance
 
 Fuera de #18: compra como invitado, países simultáneos, administración de tarifas,
-reembolsos administrativos/parciales y reconciliación automática (#19). El webhook, la
-confirmación de pago y `/orders/{id}/sync` pertenecen a #19; la lectura y cancelación del
-pedido a #20 y #24.
+reembolsos administrativos/parciales, webhook y reconciliación automática (#19). La
+sincronización bajo demanda `/orders/{id}/sync` y el reembolso automático por pago tardío
+sin stock se incluyen aquí; no completan el alcance de #19. La lectura y cancelación del
+pedido corresponden a #20 y #24.
 
 ## Validación
 

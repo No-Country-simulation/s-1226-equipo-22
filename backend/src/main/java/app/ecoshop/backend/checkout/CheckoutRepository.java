@@ -66,6 +66,25 @@ public class CheckoutRepository {
                 country, skuId).stream().findFirst();
     }
 
+    /** Bloquea las filas de catálogo y comprueba que la cotización siga vigente hasta confirmar la reserva. */
+    public boolean lockAndValidateCatalog(List<NewLine> lines, String country, String currency) {
+        for (NewLine line : lines) {
+            List<BigDecimal> prices = db.query("""
+                    SELECT pr.amount
+                    FROM product_skus s
+                    JOIN products p ON p.id = s.product_id AND p.status = 'ACTIVE'
+                    JOIN brands b ON b.id = p.brand_id AND b.status = 'ACTIVE'
+                    JOIN product_prices pr ON pr.sku_id = s.id
+                    WHERE s.id = ? AND s.active AND pr.country = ? AND pr.currency = ?
+                    FOR SHARE OF s, p, b, pr
+                    """, (rs, n) -> rs.getBigDecimal(1), line.skuId(), country, currency);
+            if (prices.size() != 1 || prices.get(0).compareTo(line.unitPrice()) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public Optional<Idempotency> findIdempotency(UUID userId, String key) {
         return db.query("""
                 SELECT request_hash, response_snapshot::text AS snapshot

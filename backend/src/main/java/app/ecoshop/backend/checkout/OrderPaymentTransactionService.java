@@ -89,6 +89,11 @@ public class OrderPaymentTransactionService {
         payments.markRefundError(orderId, errorCode);
     }
 
+    @Transactional
+    public void rejectRefund(UUID orderId, String errorCode) {
+        payments.rejectRefund(orderId, errorCode);
+    }
+
     private static ApiException invalidState() {
         return new ApiException(ErrorCode.INVALID_ORDER_STATE, HttpStatus.CONFLICT,
                 "El pedido no admite esta transición de pago.");

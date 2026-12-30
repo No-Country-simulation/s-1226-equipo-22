@@ -194,6 +194,42 @@ class OrderPaymentIntegrationTest {
     }
 
     @Test
+    void keepsAnInProcessRefundRequestedAndDoesNotMarkThePaymentRefunded() {
+        UUID orderId = createPendingOrder();
+        expireOrder(orderId);
+        db.update("UPDATE product_skus SET stock_on_hand = 0 WHERE id = ?", sku);
+        approveProviderPayment(orderId);
+        when(provider.refund(any())).thenReturn(new PaymentProvider.RefundResult("ref-pending", "in_process"));
+
+        orderPayments.sync(orderId, buyer);
+
+        assertThat(db.queryForObject("SELECT status FROM refund_operations WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("REQUESTED");
+        assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("APPROVED");
+        assertThat(db.queryForObject("SELECT attempts FROM refund_operations WHERE order_id = ?", Integer.class, orderId))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void recordsARejectedRefundAsFailedWithoutMarkingThePaymentRefunded() {
+        UUID orderId = createPendingOrder();
+        expireOrder(orderId);
+        db.update("UPDATE product_skus SET stock_on_hand = 0 WHERE id = ?", sku);
+        approveProviderPayment(orderId);
+        when(provider.refund(any())).thenReturn(new PaymentProvider.RefundResult("ref-rejected", "rejected"));
+
+        orderPayments.sync(orderId, buyer);
+
+        assertThat(db.queryForObject("SELECT status FROM refund_operations WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("FAILED");
+        assertThat(db.queryForObject("SELECT last_error_code FROM refund_operations WHERE order_id = ?", String.class,
+                orderId)).isEqualTo("PROVIDER_REFUND_REJECTED");
+        assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("APPROVED");
+    }
+
+    @Test
     void replayingTheSyncOnAPaidOrderDoesNotRepeatEffects() {
         UUID orderId = createPendingOrder();
         approveProviderPayment(orderId);
