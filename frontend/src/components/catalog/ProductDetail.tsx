@@ -28,11 +28,11 @@ export default function ProductDetail() {
   useEffect(() => {
     if (!slug) return;
     const controller = new AbortController();
-    Promise.all([getProduct(slug, controller.signal), getAlternatives(slug, controller.signal)])
+    Promise.all([getProduct(slug, controller.signal), getAlternatives(slug, controller.signal).catch(() => [])])
       .then(async ([item, options]) => {
         setProduct(item); setAlternatives(options); setImageIndex(0);
         try {
-          const live = await livePrices([item, ...options].flatMap((entry) => (entry.skus ?? []).map((sku) => sku.id ?? "")), controller.signal);
+          const live = await livePrices([item, ...options].map((entry) => entry.skus?.[0]?.id ?? ""), controller.signal);
           setPrices(Object.fromEntries(live.map((price) => [price.sku_id, price])));
         } catch { if (!controller.signal.aborted) setPrices({}); }
         if (!controller.signal.aborted) setLoadedSlug(slug);

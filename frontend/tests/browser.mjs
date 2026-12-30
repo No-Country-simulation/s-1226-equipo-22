@@ -60,14 +60,44 @@ server.listen(0, "127.0.0.1", async () => {
           { id: "bottle-product", slug: "botella-reutilizable", name: "Botella reutilizable", brand: { slug: "ecomarca", name: "EcoMarca" }, category: { slug: "hogar", name: "Hogar" }, images: [], skus: [{ id: "sku-bottle" }], impact: { footprint_kg_co2e: "0.28", quality: "ESTIMATED", level: "LOW_IMPACT" } },
           { id: "shirt-product", slug: "camiseta-algodon", name: "Camiseta de algodón", brand: { slug: "ecomoda", name: "EcoModa" }, category: { slug: "fashion", name: "Moda sostenible" }, images: [], skus: [{ id: "sku-shirt" }], impact: { footprint_kg_co2e: "0.42", quality: "ESTIMATED", level: "MEDIUM_IMPACT" } },
         ];
+        const detail = {
+          ...products[1],
+          description: "Camiseta fabricada con algodón orgánico.",
+          images: [
+            { file_path: "/products/shirt/front.webp", alt: "Camiseta de frente" },
+            { file_path: "/products/shirt/back.webp", alt: "Camiseta de espalda" },
+          ],
+          skus: [{ id: "sku-detail", attributes: { color: "Verde" } }],
+          materials: [{ name: "Algodón orgánico", mass_kg: "0.2", is_packaging: false }],
+          origin_country: "MX",
+          transport_mode: "ROAD",
+          certifications: [
+            { type: "FAIR_TRADE", issuer: "Sello vigente", valid_until: "2099-12-31" },
+            { type: "EXPIRED", issuer: "Sello vencido", valid_until: "2000-01-01" },
+          ],
+        };
+        const alternative = { ...products[0], id: "alternative-product", slug: "botella-alternativa", name: "Botella alternativa", skus: [{ id: "sku-alternative" }] };
+        const priceRequests = [];
         await page.route("**/api/v1/catalog/**", async (route) => {
           const url = new URL(route.request().url());
           const pathname = url.pathname;
           if (pathname.endsWith("/filters")) return route.fulfill({ json: { categories: [{ slug: "fashion", name: "Moda sostenible" }], materials: ["COTTON"], origins: ["MX"], brands: [{ slug: "ecomarca", name: "EcoMarca" }], impact_levels: ["LOW_IMPACT"] } });
-          if (pathname.endsWith("/prices")) return route.fulfill({ json: [{ sku_id: "sku-bottle", price: { amount: "299.00", currency: "MXN" }, available_quantity: 8, in_stock: true }, { sku_id: "sku-shirt", price: { amount: "399.00", currency: "MXN" }, available_quantity: 4, in_stock: true }] });
+          if (pathname.endsWith("/prices")) {
+            const ids = url.searchParams.get("ids")?.split(",") ?? [];
+            priceRequests.push(ids);
+            return route.fulfill({ json: ids.map((sku_id) => ({ sku_id, price: { amount: "399.00", currency: "MXN" }, available_quantity: 4, in_stock: true })) });
+          }
+          const alternativesMatch = pathname.match(/\/catalog\/products\/([^/]+)\/alternatives$/);
+          if (alternativesMatch) {
+            if (alternativesMatch[1] === "sin-alternativas") return route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "No disponible" } } });
+            return route.fulfill({ json: [alternative] });
+          }
+          const detailMatch = pathname.match(/\/catalog\/products\/([^/]+)$/);
+          if (detailMatch) return route.fulfill({ json: { ...detail, slug: detailMatch[1] } });
           if (pathname.endsWith("/products")) {
             let items = products;
             if (url.searchParams.get("category")) items = items.filter((item) => item.category.slug === url.searchParams.get("category"));
+            if (url.searchParams.get("brand")) items = items.filter((item) => item.brand.slug === url.searchParams.get("brand"));
             if (url.searchParams.get("q") === "inexistente") items = [];
             return route.fulfill({ json: { items, page: 0, page_size: 24, total: items.length } });
           }
@@ -129,10 +159,27 @@ server.listen(0, "127.0.0.1", async () => {
         await page.getByRole("button", { name: "Quitar" }).click();
         await page.getByText("Tu carrito está vacío.").waitFor();
         await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+        await page.locator("#marcas").getByRole("link", { name: /EcoMarca/ }).click();
+        await page.waitForURL(/brand=ecomarca/);
+        await page.getByRole("heading", { name: "Botella reutilizable" }).waitFor();
+        await page.goto(base + "/");
         await page.getByRole("link", { name: "Moda sostenible" }).click();
         await page
           .getByRole("heading", { name: "Camiseta de algodón" })
           .waitFor();
+        await audit();
+        await page.goto(base + "/product?slug=camiseta-algodon");
+        await page.getByRole("heading", { name: "Camiseta de algodón" }).waitFor();
+        await page.getByText("Sello vigente").waitFor();
+        assert.equal(await page.getByText("Sello vencido").count(), 0);
+        await page.getByRole("button", { name: "Ver imagen 2 de 2" }).click();
+        assert.equal(await page.getByRole("button", { name: "Ver imagen 2 de 2" }).getAttribute("aria-pressed"), "true");
+        await page.getByRole("heading", { name: "Alternativas de menor impacto" }).waitFor();
+        await page.getByText("Botella alternativa").waitFor();
+        assert.ok(priceRequests.every((ids) => ids.length <= 50));
+        await page.goto(base + "/product?slug=sin-alternativas");
+        await page.getByRole("heading", { name: "Camiseta de algodón" }).waitFor();
+        assert.equal(await page.getByRole("heading", { name: "Alternativas de menor impacto" }).count(), 0);
         await audit();
         await page
           .getByRole("combobox", { name: "Apariencia" })
@@ -141,13 +188,14 @@ server.listen(0, "127.0.0.1", async () => {
         await page.waitForSelector(
           colorScheme === "dark" ? "html.light" : "html.dark",
         );
-        await page.getByRole("searchbox", { name: "Buscar productos" }).count();
+        await page.goto(base + "/catalog");
         await page
-          .getByRole("textbox", { name: "Buscar productos" })
+          .getByRole("textbox", { name: "Buscar en el catálogo" })
           .fill("inexistente");
         await page
-          .getByRole("textbox", { name: "Buscar productos" })
-          .press("Enter");
+          .getByRole("button", { name: "Buscar" })
+          .last()
+          .click();
         await page
           .getByRole("heading", { name: "No encontramos productos" })
           .waitFor();

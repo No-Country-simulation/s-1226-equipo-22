@@ -19,11 +19,12 @@ export type HomeProduct = {
   footprint?: string | null;
   impactQuality?: string | null;
 };
+export type HomeBrand = { slug: string; name: string };
 export type HomeData = {
   source: "demo" | "api";
   categories: HomeCategory[];
   products: HomeProduct[];
-  brands: string[];
+  brands: HomeBrand[];
 };
 
 export interface HomeDataProvider {
@@ -81,7 +82,7 @@ export const demoHomeProvider: HomeDataProvider = {
           category: "shoes",
         },
       ],
-      brands: ["EcoMarca", "GreenLife", "NaturePlus", "Sustenta", "VidaVerde"],
+      brands: ["EcoMarca", "GreenLife", "NaturePlus", "Sustenta", "VidaVerde"].map((name) => ({ slug: name.toLocaleLowerCase("es").replaceAll(" ", "-"), name })),
     };
   },
 };

@@ -123,10 +123,10 @@ export default function HomeContent({
           <div className={styles.brands}>
             {data.brands.map((brand) => (
               <Link
-                key={brand}
-                href={`/catalog?brand=${encodeURIComponent(brand)}`}
+                key={brand.slug}
+                href={`/catalog?brand=${encodeURIComponent(brand.slug)}`}
               >
-                <SiteIcon name="leaf" /> {brand}
+                <SiteIcon name="leaf" /> {brand.name}
               </Link>
             ))}
           </div>

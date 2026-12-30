@@ -27,7 +27,7 @@ export const homeDataProvider: HomeDataProvider = {
         const price = current.get(sku?.id ?? "");
         return { id: product.id ?? sku?.id ?? "", name: product.name ?? "", brand: product.brand?.name ?? "", price: Number(price?.price?.amount ?? 0), currency: price?.price?.currency ?? "MXN", image: null, filePath: product.images?.[0]?.file_path ?? null, category: product.category?.slug ?? "", skuId: sku?.id, livePrice: price?.price?.amount ?? null, inStock: price?.in_stock ?? null, footprint: product.impact?.footprint_kg_co2e ?? null, impactQuality: product.impact?.quality ?? null };
       }),
-      brands: (facets.brands ?? []).map((brand) => brand.name ?? "").filter(Boolean),
+      brands: (facets.brands ?? []).flatMap((brand) => brand.slug && brand.name ? [{ slug: brand.slug, name: brand.name }] : []),
     };
   },
 };
