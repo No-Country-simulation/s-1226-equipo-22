@@ -31,15 +31,17 @@ export default function ProductCard({ product }: { product: HomeProduct }) {
       <div className={styles.productBody}>
         <h3>{product.name}</h3>
         <span className={styles.brandName}>{product.brand}</span>
-        <strong>{formatPrice(product.price, product.currency)}</strong>
+        <strong>{product.livePrice && product.inStock !== null && product.inStock !== undefined ? formatPrice(Number(product.livePrice), product.currency) : product.livePrice === null ? "Precio no disponible" : formatPrice(product.price, product.currency)}</strong>
+        {product.livePrice !== undefined && <span>{product.livePrice === null || product.inStock === null ? "Disponibilidad no disponible" : product.inStock ? "En stock" : "Agotado"}</span>}
         <span className={styles.footprint}>
           <SiteIcon name="leaf" /> Huella ambiental
-          <br /> estimada
+          <br /> {product.footprint ? `${product.footprint} kg CO₂e · ${product.impactQuality ?? "estimada"}` : product.livePrice !== undefined ? "no disponible" : "estimada"}
         </span>
         <button
           type="button"
+          disabled={product.livePrice !== undefined && (!product.livePrice || !product.inStock)}
           onClick={() => {
-            cart.add(product);
+            cart.add({ ...product, id: product.skuId ?? product.id });
             setAdded(true);
           }}
         >

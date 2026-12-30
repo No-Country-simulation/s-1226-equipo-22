@@ -18,11 +18,6 @@ export default function HomeContent({
   initialData: HomeData;
 }) {
   const { data, error, loading, retry } = useHomeData(initialData);
-  if (loading) return <LoadingState />;
-  if (error)
-    return (
-      <ErrorState message="No pudimos cargar la portada." onRetry={retry} />
-    );
   return (
     <>
       <Hero />
@@ -58,6 +53,8 @@ export default function HomeContent({
               </Link>
             ))}
           </div>
+          {loading && <LoadingState />}
+          {error && <ErrorState message="No pudimos cargar las categorías." onRetry={retry} />}
         </section>
         <section className={styles.section}>
           <div className={styles.heading}>
@@ -69,11 +66,10 @@ export default function HomeContent({
               Contenido de demostración · Precios ilustrativos en MXN
             </p>
           )}
-          <div className={styles.products}>
-            {data.products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          {loading ? <LoadingState /> : data.products.length > 0 ? <>
+            {error && <p className={styles.demoNote} role="status">No se pudo actualizar el catálogo. Se conserva el contenido pre-generado y el precio vigente no está disponible.</p>}
+            <div className={styles.products}>{data.products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+          </> : error ? <ErrorState message="No pudimos cargar los productos destacados." onRetry={retry} /> : null}
         </section>
         <section id="impacto" className={styles.impact}>
           <Image
@@ -128,10 +124,10 @@ export default function HomeContent({
           <div className={styles.brands}>
             {data.brands.map((brand) => (
               <Link
-                key={brand}
-                href={`/catalog?brand=${encodeURIComponent(brand)}`}
+                key={brand.slug}
+                href={`/catalog?brand=${encodeURIComponent(brand.slug)}`}
               >
-                <SiteIcon name="leaf" /> {brand}
+                <SiteIcon name="leaf" /> {brand.name}
               </Link>
             ))}
           </div>

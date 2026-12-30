@@ -4,6 +4,413 @@
  */
 
 export interface paths {
+    "/api/v1/brand/skus/{id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Ajusta las existencias de un SKU respetando las reservas */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "stock_on_hand": 12
+                     *     }
+                     */
+                    "application/json": {
+                        stock_on_hand: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Existencias actuales */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            stock_on_hand: number;
+                            stock_reserved: number;
+                            available_quantity: number;
+                        };
+                    };
+                };
+                /** @description Entrada inválida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Sesión requerida */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description SKU inexistente o no disponible para la marca */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description STOCK_BELOW_RESERVED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/catalog/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista productos activos */
+        get: {
+            parameters: {
+                query?: {
+                    country?: components["parameters"]["Country"];
+                    category?: string;
+                    material?: string;
+                    origin?: string;
+                    brand?: string;
+                    impact_level?: "LOW_IMPACT" | "MEDIUM_IMPACT" | "HIGH_IMPACT" | "NEUTRAL" | "UNRATED";
+                    q?: string;
+                    sort?: "name_asc" | "price_asc" | "price_desc" | "impact_asc";
+                    page?: number;
+                    page_size?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de productos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["Product"][];
+                            page?: number;
+                            page_size?: number;
+                            total?: number;
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/products/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ficha de producto */
+        get: {
+            parameters: {
+                query?: {
+                    country?: components["parameters"]["Country"];
+                };
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Producto */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Product"];
+                    };
+                };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/products/{slug}/alternatives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alternativas de menor huella con stock */
+        get: {
+            parameters: {
+                query?: {
+                    country?: components["parameters"]["Country"];
+                };
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Hasta tres alternativas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Product"][];
+                    };
+                };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Facetas disponibles */
+        get: {
+            parameters: {
+                query?: {
+                    country?: components["parameters"]["Country"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Facetas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            categories?: components["schemas"]["Category"][];
+                            materials?: string[];
+                            origins?: string[];
+                            brands?: components["schemas"]["Brand"][];
+                            impact_levels?: string[];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Precios y stock actuales */
+        get: {
+            parameters: {
+                query: {
+                    country?: components["parameters"]["Country"];
+                    ids: string[];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description SKUs disponibles para el país */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LivePrice"][];
+                    };
+                };
+                400: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportación completa del contenido público para el build
+         * @description Devuelve el país, las fichas canónicas, las marcas activas visibles y las categorías. El precio y el stock incluidos son una instantánea de la compilación; la tienda sigue consultando los valores vigentes en /api/v1/catalog/prices. La cabecera X-Build-Key es un secreto de build y no debe llegar al JavaScript ni al HTML publicado. Si falta, no coincide o el servidor no la tiene configurada, la respuesta es la misma.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    country?: components["parameters"]["Country"];
+                };
+                header: {
+                    /** @description Secreto configurado solo en el servidor. No documentar ni enviar un valor real. */
+                    "X-Build-Key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Contenido público visible para el país */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            country: string;
+                            products: components["schemas"]["Product"][];
+                            brands: (components["schemas"]["Brand"] & {
+                                description?: string | null;
+                            })[];
+                            categories: components["schemas"]["Category"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Perfil público de marca */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marca */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Brand"] & {
+                            description?: string | null;
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brand/products/{id}/impact-preview": {
         parameters: {
             query?: never;
@@ -270,6 +677,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envía un mensaje al agente de IA.
+         * @description Punto único del navegador hacia el agente. El primer mensaje exige `turnstile_token` (Cloudflare Turnstile); los siguientes reutilizan el `session_token` firmado de 30 minutos. El Backend redacta PII, construye el contexto público, aplica los límites de uso y traduce los fallos de integración al estado del contrato. Un fallo técnico del IA Core se responde con `200` y `status: FALLBACK`, nunca con un error de red.
+         */
+        post: operations["agentChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -364,10 +791,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checkout/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cotiza sin crear pedidos, reservas ni pagos
+         * @description Operación de solo lectura que usa precios, stock y tarifas de la base de datos. Comparte las reglas de cálculo con el checkout (issue #18). Sin dirección, el envío y el total quedan pendientes. Con dirección, la sesión debe ser dueña de la dirección y el país debe coincidir con el alcance de demo.
+         */
+        post: operations["quoteCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AgentChatRequest: {
+            /** @description Token de sesión firmado de 30 minutos emitido por el Backend. `null` en el primer mensaje, donde se exige `turnstile_token`. */
+            session_token?: string | null;
+            /** @description Token del widget de Cloudflare Turnstile. Obligatorio en el primer mensaje. */
+            turnstile_token?: string | null;
+            /** @description País de la demo. Si se omite o se envía vacío usa el país habilitado; otro valor devuelve `422 COUNTRY_NOT_ENABLED`. */
+            country?: string | null;
+            message: string;
+            /** @description Turnos previos. Se rechaza por encima de 6 elementos y el Backend conserva como máximo los últimos seis turnos válidos. */
+            history?: components["schemas"]["AgentHistoryTurn"][] | null;
+            /**
+             * Format: uuid
+             * @description Ficha de producto para acotar impacto y alternativas en el contexto.
+             */
+            product_id?: string | null;
+        };
+        AgentHistoryTurn: {
+            /** @enum {string} */
+            role: "user" | "assistant";
+            text: string;
+        };
+        AgentConfidence: {
+            intent: number;
+            grounding: number;
+            /** @description Mínimo de `intent` y `grounding`. */
+            global: number;
+        };
+        AgentChatResponse: {
+            /** @description Token firmado para los siguientes mensajes, con la misma vigencia de 30 minutos. */
+            session_token: string;
+            /** @enum {string} */
+            status: "ANSWERED" | "NEEDS_HUMAN" | "FALLBACK";
+            answer: string;
+            /**
+             * @description Null en `FALLBACK`.
+             * @enum {string|null}
+             */
+            intent?: "FAQ" | "PRODUCT_IMPACT" | "ALTERNATIVES" | "HUMAN_HANDOFF" | "OUT_OF_SCOPE" | null;
+            /** @description Null en `FALLBACK`. */
+            confidence?: components["schemas"]["AgentConfidence"] | null;
+            escalation_reasons: ("LOW_CONFIDENCE" | "NO_CONTEXT_FOUND" | "OUT_OF_SCOPE" | "AI_TIMEOUT" | "AI_UNAVAILABLE" | "INVALID_AI_RESPONSE")[];
+            handoff: {
+                /** @description Derivado del estado; es `true` cuando `status` no es `ANSWERED`. */
+                offered: boolean;
+            };
+            sources: {
+                /** @enum {string} */
+                type: "FAQ" | "PRODUCT_IMPACT" | "ALTERNATIVES" | "POLICY";
+                id: string;
+                title: string;
+            }[];
+        };
         ImpactRecalculation: {
             products?: number;
         };
@@ -460,6 +959,139 @@ export interface components {
                 request_id?: string;
             };
         };
+        QuoteRequest: {
+            /** @example MX */
+            country: string;
+            /** @description Máximo 30 líneas; no se admiten SKU duplicados. */
+            lines: {
+                /** Format: uuid */
+                sku_id: string;
+                quantity: number;
+            }[];
+            /**
+             * Format: uuid
+             * @description Opcional; si se omite, el envío y el total quedan pendientes.
+             */
+            shipping_address_id?: string | null;
+        };
+        QuoteResponse: {
+            country: string;
+            currency: string;
+            items: {
+                /** Format: uuid */
+                sku_id: string;
+                quantity: number;
+                /** @description Importe con dos decimales. */
+                unit_price: string;
+                /** @description Importe con dos decimales. */
+                line_total: string;
+                available_quantity: number;
+            }[];
+            totals: {
+                items: string;
+                /** @description null cuando shipping_pending es true. */
+                shipping: string | null;
+                /** @description null cuando shipping_pending es true. */
+                total: string | null;
+            };
+            impact_summary: {
+                /** @description null si falta la huella de algún SKU. */
+                footprint_kg_co2e: string | null;
+                /** @description null si falta la huella o la línea base de cualquier SKU. */
+                avoided_vs_baseline_kg_co2e: string | null;
+                method_note: string;
+                /** @description null si el carrito mezcla versiones de factores. */
+                factor_set_version: string | null;
+            };
+            shipping_pending: boolean;
+        };
+        Brand: {
+            /** Format: uuid */
+            id?: string;
+            slug?: string;
+            name?: string;
+            logo_path?: string | null;
+        };
+        Category: {
+            /** Format: uuid */
+            id?: string;
+            slug?: string;
+            name?: string;
+        };
+        Price: {
+            /** @example 349.00 */
+            amount?: string;
+            /** @example MXN */
+            currency?: string;
+        };
+        Product: {
+            /** Format: uuid */
+            id?: string;
+            slug?: string;
+            name?: string;
+            description?: string | null;
+            status?: string;
+            brand?: components["schemas"]["Brand"];
+            category?: components["schemas"]["Category"];
+            images?: {
+                file_path?: string;
+                width?: number | null;
+                height?: number | null;
+                alt?: string;
+            }[];
+            skus?: {
+                /** Format: uuid */
+                id?: string;
+                sku_code?: string;
+                attributes?: Record<string, never>;
+                price?: components["schemas"]["Price"] | null;
+                in_stock?: boolean;
+                available_quantity?: number;
+            }[];
+            materials?: {
+                code?: string;
+                name?: string;
+                mass_kg?: string;
+                is_packaging?: boolean;
+            }[];
+            origin_country?: string | null;
+            transport_mode?: string | null;
+            no_packaging?: boolean;
+            impact?: {
+                country?: string;
+                footprint_kg_co2e?: string;
+                breakdown?: {
+                    materials?: string;
+                    packaging?: string;
+                    transport?: string;
+                };
+                quality?: string;
+                level?: string;
+                category_baseline_kg_co2e?: string | null;
+                avoided_vs_baseline_kg_co2e?: string | null;
+                factor_set_version?: string;
+                /** Format: date-time */
+                computed_at?: string;
+                declared_footprint_kg_co2e?: string | null;
+            } | null;
+            certifications?: {
+                type?: string;
+                issuer?: string;
+                /** Format: date */
+                valid_until?: string | null;
+            }[];
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        LivePrice: {
+            /** Format: uuid */
+            sku_id?: string;
+            price?: components["schemas"]["Price"];
+            available_quantity?: number;
+            in_stock?: boolean;
+        };
     };
     responses: {
         /** @description La petición es inválida */
@@ -510,14 +1142,159 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description No se pudo verificar Cloudflare Turnstile (token ausente, inválido o `session_token` expirado o manipulado). */
+        CaptchaFailed: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "CAPTCHA_FAILED",
+                 *         "message": "No se pudo verificar el captcha. Vuelve a intentarlo."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description La dirección no existe o no pertenece a un usuario activo */
+        AddressNotFound: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "ADDRESS_NOT_FOUND",
+                 *         "message": "No se encontró la dirección."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description La cantidad solicitada supera el stock disponible */
+        InsufficientStock: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "INSUFFICIENT_STOCK",
+                 *         "message": "Stock insuficiente."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description País no habilitado para la demo o dirección de otro país */
+        QuoteUnprocessable: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Se superó el límite de mensajes (20 por hora por sesión o 60 por hora por IP). */
+        RateLimited: {
+            headers: {
+                "X-Request-Id"?: string;
+                /** @description Segundos hasta que se reinicie la ventana. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "RATE_LIMITED",
+                 *         "message": "Se superó el límite de mensajes. Inténtalo más tarde."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Límite de consultas alcanzado (120 por minuto e IP remota por instancia) */
+        QuoteRateLimited: {
+            headers: {
+                "X-Request-Id"?: string;
+                /** @description Segundos antes de reintentar */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "RATE_LIMITED",
+                 *         "message": "Se alcanzó el límite de consultas. Intente nuevamente más tarde."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Error según el sobre común de la API */
+        Error: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
     };
-    parameters: never;
+    parameters: {
+        Country: string;
+        Slug: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    agentChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Respuesta del agente. `handoff.offered` es derivado: es `true` cuando `status` no es `ANSWERED`. `intent` y `confidence` son `null` en `FALLBACK`. */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentChatResponse"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            403: components["responses"]["CaptchaFailed"];
+            422: components["responses"]["CountryNotEnabled"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
     getLiveness: {
         parameters: {
             query?: never;
@@ -741,6 +1518,50 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    quoteCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "country": "MX",
+                 *       "lines": [
+                 *         {
+                 *           "sku_id": "0192f3a1-1111-7000-8000-000000000001",
+                 *           "quantity": 2
+                 *         }
+                 *       ],
+                 *       "shipping_address_id": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["QuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Cotización vigente, sin reserva ni pedido */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["AddressNotFound"];
+            409: components["responses"]["InsufficientStock"];
+            422: components["responses"]["QuoteUnprocessable"];
+            429: components["responses"]["QuoteRateLimited"];
         };
     };
 }

@@ -33,10 +33,11 @@ class CatalogRepositoryIntegrationTest {
     private UUID product;
     private UUID alternative;
     private UUID sku;
+    private UUID brand;
 
     @BeforeEach
     void seed() {
-        UUID brand = UUID.randomUUID();
+        brand = UUID.randomUUID();
         UUID category = UUID.randomUUID();
         product = UUID.randomUUID();
         alternative = UUID.randomUUID();
@@ -86,5 +87,35 @@ class CatalogRepositoryIntegrationTest {
         assertThat(export.products().get(1).skus().getFirst().availableQuantity()).isEqualTo(8);
         assertThat(export.brands()).extracting(CatalogModels.BrandProfile::slug).containsExactly("test-brand");
         assertThat(export.categories()).extracting(CatalogModels.Category::slug).containsExactly("test-category");
+    }
+
+    @Test
+    void publicProductOnlyIncludesVerifiedCurrentCertificationsForItsBrand() {
+        UUID foreignBrand = UUID.randomUUID();
+        UUID verified = UUID.randomUUID();
+        UUID pending = UUID.randomUUID();
+        UUID expired = UUID.randomUUID();
+        UUID foreign = UUID.randomUUID();
+        jdbc.update("INSERT INTO brands(id,slug,name,status) VALUES (?, 'foreign-brand', 'Otra marca', 'ACTIVE')",
+                foreignBrand);
+        jdbc.update("""
+                INSERT INTO certifications(id,brand_id,type,status,issuer,valid_until) VALUES
+                (?, ?, 'FAIR_TRADE', 'VERIFIED', 'Emisor verificado', CURRENT_DATE + 30),
+                (?, ?, 'ECOLABEL', 'PENDING_REVIEW', 'Pendiente', CURRENT_DATE + 30),
+                (?, ?, 'LCA_REPORT', 'VERIFIED', 'Vencido', CURRENT_DATE - 1),
+                (?, ?, 'CARBON_NEUTRAL', 'VERIFIED', 'Marca ajena', CURRENT_DATE + 30)
+                """, verified, brand, pending, brand, expired, brand, foreign, foreignBrand);
+        jdbc.update("""
+                INSERT INTO product_certifications(id,product_id,certification_id) VALUES
+                (?, ?, ?), (?, ?, ?), (?, ?, ?), (?, ?, ?)
+                """, UUID.randomUUID(), product, verified, UUID.randomUUID(), product, pending,
+                UUID.randomUUID(), product, expired, UUID.randomUUID(), product, foreign);
+
+        var certifications = service.detail("test-product", "MX").certifications();
+
+        assertThat(certifications).hasSize(1);
+        assertThat(certifications.getFirst().type()).isEqualTo("FAIR_TRADE");
+        assertThat(certifications.getFirst().issuer()).isEqualTo("Emisor verificado");
+        assertThat(certifications.getFirst().validUntil()).isNotNull();
     }
 }

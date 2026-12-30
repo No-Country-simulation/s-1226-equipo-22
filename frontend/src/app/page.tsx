@@ -1,7 +1,8 @@
 import HomeContent from "@/components/home/HomeContent";
-import { demoHomeProvider } from "@/lib/home-data";
+import { getCatalogExport } from "@/lib/catalog-build-data";
+import { toHomeData } from "@/lib/home-data";
 
 export default async function Home() {
-  const initialData = await demoHomeProvider.load();
-  return <HomeContent initialData={initialData} />;
+  const catalog = await getCatalogExport();
+  return <HomeContent initialData={toHomeData(catalog)} />;
 }

@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { homeDataProvider, type HomeData } from "./home-data";
+import { homeDataProvider } from "./home-api-data";
+import type { HomeData } from "./home-data";
 
 export function useHomeData(initialData: HomeData) {
   const [data, setData] = useState(initialData);
-  const [loading, setLoading] = useState(homeDataProvider.source === "api");
+  const [loading, setLoading] = useState(
+    homeDataProvider.source === "api" && initialData.products.length === 0,
+  );
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 

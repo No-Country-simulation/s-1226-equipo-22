@@ -48,7 +48,7 @@ server.listen(0, "127.0.0.1", async () => {
     });
     const base = "http://127.0.0.1:" + server.address().port;
     for (const colorScheme of ["light", "dark"]) {
-      for (const width of [320, 1200]) {
+    for (const width of [320, 768, 1024, 1200]) {
         const page = await browser.newPage({
           colorScheme,
           viewport: { width, height: 800 },
@@ -56,8 +56,82 @@ server.listen(0, "127.0.0.1", async () => {
         });
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
+        const products = [
+          { id: "bottle-product", slug: "botella-reutilizable", name: "Botella reutilizable", brand: { slug: "ecomarca", name: "EcoMarca" }, category: { slug: "hogar", name: "Hogar" }, images: [], skus: [{ id: "sku-bottle" }], impact: { footprint_kg_co2e: "0.28", quality: "ESTIMATED", level: "LOW_IMPACT" } },
+          { id: "shirt-product", slug: "camiseta-algodon", name: "Camiseta de algodón", brand: { slug: "ecomoda", name: "EcoModa" }, category: { slug: "fashion", name: "Moda sostenible" }, images: [], skus: [{ id: "sku-shirt" }], impact: { footprint_kg_co2e: "0.42", quality: "ESTIMATED", level: "MEDIUM_IMPACT" } },
+        ];
+        const detail = {
+          ...products[1],
+          description: "Camiseta fabricada con algodón orgánico.",
+          images: [
+            { file_path: "/products/shirt/front.webp", alt: "Camiseta de frente" },
+            { file_path: "/products/shirt/back.webp", alt: "Camiseta de espalda" },
+          ],
+          skus: [
+            { id: "sku-detail", attributes: { color: "Verde" } },
+            { id: "sku-detail-blue", attributes: { color: "Azul" } },
+          ],
+          materials: [{ name: "Algodón orgánico", mass_kg: "0.2", is_packaging: false }],
+          origin_country: "MX",
+          transport_mode: "ROAD",
+          certifications: [
+            { type: "FAIR_TRADE", issuer: "Sello vigente", valid_until: "2099-12-31" },
+            { type: "EXPIRED", issuer: "Sello vencido", valid_until: "2000-01-01" },
+          ],
+        };
+        const alternative = { ...products[0], id: "alternative-product", slug: "botella-alternativa", name: "Botella alternativa", skus: [{ id: "sku-alternative" }] };
+        const priceRequests = [];
+        const requestedPages = [];
+        let failNextPriceRequest = false;
+        let failNextHomeProductsRequest = false;
+        const environmentalCases = {
+          "sin-huella": { impact: null, materials: [] },
+          declarada: { impact: { footprint_kg_co2e: "1.20", quality: "DECLARED", level: "UNRATED" }, materials: [] },
+          "sin-linea-base": { impact: { footprint_kg_co2e: "1.20", quality: "ESTIMATED", level: "UNRATED", category_baseline_kg_co2e: null, avoided_vs_baseline_kg_co2e: null }, materials: [] },
+          "ahorro-cero": { impact: { footprint_kg_co2e: "1.20", quality: "ESTIMATED", level: "LOW_IMPACT", category_baseline_kg_co2e: "1.20", avoided_vs_baseline_kg_co2e: "0.00" }, materials: [] },
+          "ahorro-negativo": { impact: { footprint_kg_co2e: "1.50", quality: "ESTIMATED", level: "HIGH_IMPACT", category_baseline_kg_co2e: "1.20", avoided_vs_baseline_kg_co2e: "-0.30" }, materials: [] },
+          "ahorro-positivo": { impact: { footprint_kg_co2e: "0.90", quality: "ESTIMATED", level: "LOW_IMPACT", category_baseline_kg_co2e: "1.20", avoided_vs_baseline_kg_co2e: "0.30" }, materials: [] },
+          "ahorro-positivo-sin-base": { impact: { footprint_kg_co2e: "0.90", quality: "ESTIMATED", level: "LOW_IMPACT", category_baseline_kg_co2e: null, avoided_vs_baseline_kg_co2e: "0.30" }, materials: [] },
+          neutral: { impact: { footprint_kg_co2e: "1.20", quality: "VERIFIED", level: "NEUTRAL" }, materials: [] },
+          incompleto: { impact: { footprint_kg_co2e: "1.20", quality: "ESTIMATED", level: "UNRATED" }, materials: [] },
+        };
+        await page.route("**/api/v1/catalog/**", async (route) => {
+          const url = new URL(route.request().url());
+          const pathname = url.pathname;
+          if (pathname.endsWith("/filters")) return route.fulfill({ json: { categories: [{ slug: "fashion", name: "Moda sostenible" }], materials: ["COTTON"], origins: ["MX"], brands: [{ slug: "ecomarca", name: "EcoMarca" }], impact_levels: ["LOW_IMPACT"] } });
+          if (pathname.endsWith("/prices")) {
+            const ids = url.searchParams.get("ids")?.split(",") ?? [];
+            priceRequests.push(ids);
+            if (failNextPriceRequest) {
+              failNextPriceRequest = false;
+              return route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "No disponible" } } });
+            }
+            return route.fulfill({ json: ids.map((sku_id) => ({ sku_id, price: { amount: sku_id === "sku-detail-blue" ? "249.00" : "399.00", currency: "MXN" }, available_quantity: 4, in_stock: true })) });
+          }
+          const alternativesMatch = pathname.match(/\/catalog\/products\/([^/]+)\/alternatives$/);
+          if (alternativesMatch) {
+            if (alternativesMatch[1] === "sin-alternativas") return route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "No disponible" } } });
+            return route.fulfill({ json: [alternative] });
+          }
+          const detailMatch = pathname.match(/\/catalog\/products\/([^/]+)$/);
+          if (detailMatch) return route.fulfill({ json: { ...detail, ...environmentalCases[detailMatch[1]], slug: detailMatch[1] } });
+          if (pathname.endsWith("/products")) {
+            if (failNextHomeProductsRequest && url.searchParams.get("page_size") === "4") {
+              failNextHomeProductsRequest = false;
+              return route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "No disponible" } } });
+            }
+            let items = products;
+            requestedPages.push(url.searchParams.get("page") ?? "0");
+            if (url.searchParams.get("category")) items = items.filter((item) => item.category.slug === url.searchParams.get("category"));
+            if (url.searchParams.get("brand")) items = items.filter((item) => item.brand.slug === url.searchParams.get("brand"));
+            if (url.searchParams.get("q") === "inexistente") items = [];
+            return route.fulfill({ json: { items, page: Number(url.searchParams.get("page") ?? 0), page_size: 24, total: url.searchParams.get("q") === "paginacion" ? 25 : items.length } });
+          }
+          return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "No encontrado" } } });
+        });
         page.setDefaultTimeout(15000);
         const audit = async () => {
+          await page.waitForFunction(() => document.title.trim().length > 0);
           await page.addScriptTag({ path: axe });
           const result = await page.evaluate(async () => ({
             scrollWidth: document.documentElement.scrollWidth,
@@ -112,10 +186,66 @@ server.listen(0, "127.0.0.1", async () => {
         await page.getByRole("button", { name: "Quitar" }).click();
         await page.getByText("Tu carrito está vacío.").waitFor();
         await page.getByRole("button", { name: "Cerrar", exact: true }).click();
-        await page.getByRole("link", { name: "Moda sostenible" }).click();
+        failNextHomeProductsRequest = true;
+        await page.goto(base + "/?catalogFailure=1");
+        await page.getByRole("heading", { name: "Ahorro cero" }).waitFor();
+        await page.getByText(/Se conserva el contenido pre-generado/).waitFor();
+        failNextPriceRequest = true;
+        await page.goto(base + "/?priceFailure=1");
+        await page.getByRole("heading", { name: "Botella reutilizable" }).waitFor();
+        await page.getByText("Precio no disponible").first().waitFor();
+        await page.getByText("Disponibilidad no disponible").first().waitFor();
+        await page.getByRole("link", { name: "Moda sostenible" }).waitFor();
+        await page.locator("#marcas").getByRole("link", { name: /EcoMarca/ }).click();
+        await page.waitForURL(/brand=ecomarca/);
+        await page.getByRole("heading", { name: "Botella reutilizable" }).waitFor();
+        await page.goto(base + "/");
+        const categoryLink = page.getByRole("link", { name: "Moda sostenible" });
+        assert.equal(await categoryLink.getAttribute("href"), "/catalog?category=fashion");
+        await page.goto(base + (await categoryLink.getAttribute("href")));
         await page
           .getByRole("heading", { name: "Camiseta de algodón" })
           .waitFor();
+        await audit();
+        await page.goto(base + "/product/camiseta-algodon");
+        await page.getByRole("heading", { name: "Camiseta de algodón" }).waitFor();
+        await page.getByText(/399[.,]00/).first().waitFor();
+        assert.equal(await page.getByText(/9876[.,]54/).count(), 0);
+        await page.getByText("Sello vigente").waitFor();
+        assert.equal(await page.getByText("Sello vencido").count(), 0);
+        await page.getByRole("button", { name: "Ver imagen 2 de 2" }).click();
+        assert.equal(await page.getByRole("button", { name: "Ver imagen 2 de 2" }).getAttribute("aria-pressed"), "true");
+        const changedSkuPrice = page.waitForResponse((response) => response.url().includes("/catalog/prices") && response.url().includes("sku-detail-blue"));
+        await page.getByRole("combobox", { name: "Variante" }).selectOption("sku-detail-blue");
+        await changedSkuPrice;
+        await page.getByText(/249[.,]00/).first().waitFor();
+        await page.getByRole("heading", { name: "Alternativas de menor impacto" }).waitFor();
+        await page.getByText("Botella alternativa").waitFor();
+        assert.ok(priceRequests.every((ids) => ids.length <= 50));
+        await page.goto(base + "/product/sin-alternativas");
+        await page.getByRole("heading", { name: "Camiseta sin alternativas" }).waitFor();
+        assert.equal(await page.getByRole("heading", { name: "Alternativas de menor impacto" }).count(), 0);
+        await page.goto(base + "/product/sin-huella");
+        await page.getByText("Sin dato disponible").waitFor();
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
+        await page.goto(base + "/product/declarada");
+        await page.getByText(/Declarada por la marca/).first().waitFor();
+        await page.goto(base + "/product/sin-linea-base");
+        await page.getByText(/Sin nivel de referencia/).waitFor();
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
+        await page.goto(base + "/product/ahorro-cero");
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
+        await page.goto(base + "/product/ahorro-negativo");
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
+        await page.goto(base + "/product/ahorro-positivo");
+        await page.getByText("Ahorro estimado de 0.30 kg CO₂e frente a un producto de referencia de la categoría.").waitFor();
+        await page.getByText("Estimada · Menor impacto").waitFor();
+        await page.goto(base + "/product/ahorro-positivo-sin-base");
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
+        await page.goto(base + "/product/neutral");
+        await page.getByText(/Compensado según certificación verificada/).waitFor();
+        await page.goto(base + "/product/incompleto");
+        await page.getByText("Sin información disponible").first().waitFor();
         await audit();
         await page
           .getByRole("combobox", { name: "Apariencia" })
@@ -124,13 +254,43 @@ server.listen(0, "127.0.0.1", async () => {
         await page.waitForSelector(
           colorScheme === "dark" ? "html.light" : "html.dark",
         );
-        await page.getByRole("searchbox", { name: "Buscar productos" }).count();
+        await page.goto(base + "/catalog");
+        const filterSidebar = page.getByRole("complementary", { name: "Filtros del catálogo" });
+        for (const filterName of ["Categoría", "Material", "Origen", "Marca", "Impacto ambiental"]) {
+          assert.equal(await filterSidebar.getByText(filterName, { exact: true }).isVisible(), true);
+        }
+        await page.goto(base + "/catalog?brand=ecomarca&page=1");
+        const sort = page.getByRole("combobox", { name: "Ordenar por" });
+        assert.equal(await sort.isVisible(), true);
+        assert.deepEqual(await sort.locator("option").evaluateAll((options) => options.map((option) => [option.value, option.textContent])), [
+          ["name_asc", "Nombre"],
+          ["price_asc", "Precio menor"],
+          ["price_desc", "Precio mayor"],
+          ["impact_asc", "Menor impacto"],
+        ]);
+        for (const value of ["name_asc", "price_asc", "price_desc", "impact_asc"]) {
+          await sort.selectOption(value);
+          await page.waitForURL((url) => url.searchParams.get("sort") === value);
+          assert.equal(new URL(page.url()).searchParams.get("brand"), "ecomarca");
+          assert.equal(new URL(page.url()).searchParams.get("page"), "0");
+        }
+        await page.goto(base + "/catalog?q=paginacion&page=0");
+        await page.getByText("Página 1 de 2").waitFor();
+        await page.getByRole("button", { name: "Siguiente" }).click();
+        await page.waitForURL(/page=1/);
+        await page.getByText("Página 2 de 2").waitFor();
+        assert.ok(requestedPages.includes("1"));
+        await page.getByRole("button", { name: "Anterior" }).click();
+        await page.waitForURL(/page=0/);
+        await page.getByText("Página 1 de 2").waitFor();
+        await page.goto(base + "/catalog");
         await page
-          .getByRole("textbox", { name: "Buscar productos" })
+          .getByRole("textbox", { name: "Buscar en el catálogo" })
           .fill("inexistente");
         await page
-          .getByRole("textbox", { name: "Buscar productos" })
-          .press("Enter");
+          .getByRole("button", { name: "Buscar" })
+          .last()
+          .click();
         await page
           .getByRole("heading", { name: "No encontramos productos" })
           .waitFor();
