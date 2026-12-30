@@ -45,6 +45,13 @@ class CertificationReviewServiceTest {
         assertThatThrownBy(() -> service.review(id, new CertificationReviewService.Review(
                 "APPROVE", null, null, null, null, null))).isInstanceOf(ApiException.class);
     }
+    @Test void blankCorrectedFieldsAreRejectedEvenWhenRejecting() {
+        pending("PENDING_REVIEW", LocalDate.now().plusDays(1));
+        assertThatThrownBy(() -> service.review(id, new CertificationReviewService.Review(
+                "REJECT", "   ", null, null, "ILLEGIBLE", null))).isInstanceOf(ApiException.class);
+        verify(repo, never()).updateReview(any(), any(), any(), any(), any(), any(), any());
+        verifyNoInteractions(audit, impact);
+    }
     @Test void todayIsValidAndDecisionIsAudited() {
         pending("PENDING_REVIEW", LocalDate.now(java.time.ZoneOffset.UTC));
         assertThat(service.review(id, new CertificationReviewService.Review(

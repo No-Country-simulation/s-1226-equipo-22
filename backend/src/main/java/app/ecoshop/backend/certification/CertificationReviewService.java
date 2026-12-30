@@ -57,6 +57,9 @@ public class CertificationReviewService {
         String number = review.certificateNumber() == null ? current.certificateNumber() : review.certificateNumber().trim();
         LocalDate until = review.validUntil() == null ? current.validUntil() : review.validUntil();
         boolean approved = "APPROVE".equals(review.decision());
+        // Optional corrections may be omitted, but supplied values must satisfy the same
+        // non-blank requirement as a new submission, regardless of the final decision.
+        if (blank(issuer) || blank(number)) throw invalid();
         if (approved && (blank(current.type()) || blank(issuer) || blank(number) || until == null
                 || until.isBefore(LocalDate.now(ZoneOffset.UTC))
                 || blank(current.documentFileId()) || blank(current.documentPath()))) throw invalid();
