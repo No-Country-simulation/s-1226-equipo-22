@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -46,6 +47,8 @@ class OrderPaymentIntegrationTest {
     CheckoutService checkout;
     @Autowired
     OrderPaymentService orderPayments;
+    @Autowired
+    PaymentEventHandler paymentEvents;
 
     @MockitoBean
     MercadoPagoAdapter provider;
@@ -60,7 +63,7 @@ class OrderPaymentIntegrationTest {
 
     @BeforeEach
     void seed() {
-        db.execute("truncate refund_operations, order_fulfillments, provider_events, idempotency_keys, "
+        db.execute("truncate payment_operational_alerts, refund_operations, order_fulfillments, provider_events, idempotency_keys, "
                 + "payments, stock_reservations, order_items, orders, product_prices, product_skus, products, "
                 + "categories, brands, shipping_rates, addresses, users cascade");
         UUID category = UUID.randomUUID();
@@ -138,6 +141,55 @@ class OrderPaymentIntegrationTest {
         assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
                 .isEqualTo("APPROVED");
         assertThat(count("order_fulfillments")).isEqualTo(1);
+    }
+
+    @Test
+    void sharedVerifiedPaymentHandlerAppliesTheSameIdempotentTransitionAsSync() {
+        UUID orderId = createPendingOrder();
+
+        var response = paymentEvents.handleVerified(orderId,
+                new PaymentProvider.Payment("pay-direct", "approved", "credit_card", "778.00"));
+
+        assertThat(response.status()).isEqualTo("PAID");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(8);
+        assertThat(count("order_fulfillments")).isEqualTo(1);
+        assertThat(paymentEvents.handleVerified(orderId,
+                new PaymentProvider.Payment("pay-direct", "approved", "credit_card", "778.00")).status())
+                .isEqualTo("PAID");
+        assertThat(count("order_fulfillments")).isEqualTo(1);
+    }
+
+    @Test
+    void approvedPaymentWithLowerAmountDoesNotConsumeStockAndRaisesDurableAlert() {
+        assertPaymentAmountMismatchDoesNotPay("777.99");
+    }
+
+    @Test
+    void approvedPaymentWithHigherAmountDoesNotConsumeStockAndRaisesDurableAlert() {
+        assertPaymentAmountMismatchDoesNotPay("778.01");
+    }
+
+    private void assertPaymentAmountMismatchDoesNotPay(String amount) {
+        UUID orderId = createPendingOrder();
+        when(provider.findPayments(orderId.toString())).thenReturn(List.of(
+                new PaymentProvider.Payment("pay-mismatch", "approved", "credit_card", amount)));
+
+        var response = orderPayments.sync(orderId, buyer);
+
+        assertThat(response.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("PENDING");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(10);
+        assertThat(db.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(2);
+        assertThat(count("order_fulfillments")).isZero();
+        assertThat(db.queryForObject("""
+                SELECT status || ':' || (details->>'provider_amount')
+                FROM payment_operational_alerts
+                WHERE order_id = ? AND alert_type = 'PAYMENT_AMOUNT_MISMATCH'
+                """, String.class, orderId)).isEqualTo("OPEN:" + amount);
     }
 
     @Test
@@ -227,6 +279,35 @@ class OrderPaymentIntegrationTest {
                 orderId)).isEqualTo("PROVIDER_REFUND_REJECTED");
         assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
                 .isEqualTo("APPROVED");
+    }
+
+    @Test
+    void failedRefundCreatesDurableAlertAndRetryUsesTheSameIdempotencyKey() {
+        UUID orderId = createPendingOrder();
+        expireOrder(orderId);
+        db.update("UPDATE product_skus SET stock_on_hand = 0 WHERE id = ?", sku);
+        approveProviderPayment(orderId);
+        when(provider.refund(any()))
+                .thenThrow(new RuntimeException("provider unavailable"))
+                .thenReturn(new PaymentProvider.RefundResult("ref-recovered", "approved"));
+
+        orderPayments.sync(orderId, buyer);
+
+        assertThat(db.queryForObject("SELECT status FROM payment_operational_alerts WHERE order_id = ? "
+                + "AND alert_type = 'LATE_PAYMENT_REFUND'", String.class, orderId)).isEqualTo("OPEN");
+        assertThat(db.queryForObject("SELECT status FROM refund_operations WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("REQUESTED");
+
+        orderPayments.sync(orderId, buyer);
+
+        assertThat(db.queryForObject("SELECT status FROM payment_operational_alerts WHERE order_id = ? "
+                + "AND alert_type = 'LATE_PAYMENT_REFUND'", String.class, orderId)).isEqualTo("RESOLVED");
+        assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("REFUNDED");
+        ArgumentCaptor<PaymentProvider.RefundRequest> requests = ArgumentCaptor.forClass(PaymentProvider.RefundRequest.class);
+        verify(provider, times(2)).refund(requests.capture());
+        assertThat(requests.getAllValues()).extracting(PaymentProvider.RefundRequest::idempotencyKey)
+                .containsOnly("late-payment-no-stock:" + orderId);
     }
 
     @Test

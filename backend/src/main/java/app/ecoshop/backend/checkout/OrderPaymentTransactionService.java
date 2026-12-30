@@ -82,16 +82,29 @@ public class OrderPaymentTransactionService {
     @Transactional
     public void confirmRefund(UUID orderId, String providerRefundId) {
         payments.confirmRefund(orderId, providerRefundId);
+        payments.resolveOperationalAlert(orderId, "LATE_PAYMENT_REFUND");
     }
 
     @Transactional
     public void failRefund(UUID orderId, String errorCode) {
         payments.markRefundError(orderId, errorCode);
+        payments.openRefundAlert(orderId, errorCode);
     }
 
     @Transactional
     public void rejectRefund(UUID orderId, String errorCode) {
         payments.rejectRefund(orderId, errorCode);
+        payments.openRefundAlert(orderId, errorCode);
+    }
+
+    @Transactional
+    public void alertPaymentAmountMismatch(UUID orderId, String expected, String actual, String providerPaymentId) {
+        payments.openPaymentAmountMismatchAlert(orderId, expected, actual, providerPaymentId);
+    }
+
+    @Transactional
+    public void resolvePaymentAmountMismatch(UUID orderId) {
+        payments.resolveOperationalAlert(orderId, "PAYMENT_AMOUNT_MISMATCH");
     }
 
     private static ApiException invalidState() {

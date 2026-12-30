@@ -26,7 +26,7 @@ public class OrderPaymentRepository {
     }
 
     public record OrderSnapshot(UUID id, UUID userId, String status, String country, String currency,
-            Instant expiredAt, Instant createdAt) {}
+            BigDecimal total, Instant expiredAt, Instant createdAt) {}
 
     public record RefundOperation(String status, String providerRefundId) {}
 
@@ -34,12 +34,40 @@ public class OrderPaymentRepository {
 
     public Optional<OrderSnapshot> find(UUID orderId) {
         return db.query("""
-                SELECT id, user_id, status, country, currency, expired_at, created_at
+                SELECT id, user_id, status, country, currency, total, expired_at, created_at
                 FROM orders WHERE id = ?
                 """, (rs, n) -> new OrderSnapshot(rs.getObject("id", UUID.class),
                 rs.getObject("user_id", UUID.class), rs.getString("status"), rs.getString("country"),
-                rs.getString("currency"), timestamp(rs, "expired_at"), timestamp(rs, "created_at")), orderId)
+                rs.getString("currency"), rs.getBigDecimal("total"), timestamp(rs, "expired_at"),
+                timestamp(rs, "created_at")), orderId)
                 .stream().findFirst();
+    }
+
+    public void openRefundAlert(UUID orderId, String errorCode) {
+        db.update("""
+                INSERT INTO payment_operational_alerts(id, order_id, alert_type, status, details)
+                VALUES (?, ?, 'LATE_PAYMENT_REFUND', 'OPEN', jsonb_build_object('error_code', ?))
+                ON CONFLICT (order_id, alert_type) DO UPDATE
+                SET status = 'OPEN', details = EXCLUDED.details, updated_at = now(), resolved_at = NULL
+                """, UuidV7.generate(), orderId, errorCode);
+    }
+
+    public void openPaymentAmountMismatchAlert(UUID orderId, String expected, String actual, String paymentId) {
+        db.update("""
+                INSERT INTO payment_operational_alerts(id, order_id, alert_type, status, details)
+                VALUES (?, ?, 'PAYMENT_AMOUNT_MISMATCH', 'OPEN',
+                        jsonb_build_object('expected_amount', ?, 'provider_amount', ?, 'provider_payment_id', ?))
+                ON CONFLICT (order_id, alert_type) DO UPDATE
+                SET status = 'OPEN', details = EXCLUDED.details, updated_at = now(), resolved_at = NULL
+                """, UuidV7.generate(), orderId, expected, actual, paymentId);
+    }
+
+    public void resolveOperationalAlert(UUID orderId, String alertType) {
+        db.update("""
+                UPDATE payment_operational_alerts
+                SET status = 'RESOLVED', updated_at = now(), resolved_at = now()
+                WHERE order_id = ? AND alert_type = ? AND status = 'OPEN'
+                """, orderId, alertType);
     }
 
     /** Bloquea la fila del pedido y devuelve su estado para aplicar la transición solo hacia adelante. */

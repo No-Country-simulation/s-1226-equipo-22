@@ -866,7 +866,7 @@ La preferencia incluye: `external_reference = order.id`; los ítems con precio e
 
 ### 10.5 Reconciliación
 
-En la demo, el endpoint `POST /orders/{id}/sync` permite a la persona volver a consultar el estado con Mercado Pago y usa **el mismo manejador idempotente** del webhook. La tarea periódica de conciliación se registra en el issue posterior #19; el recorrido de demo funciona con webhook y sincronización bajo demanda.
+En la demo, el endpoint `POST /orders/{id}/sync` permite a la persona volver a consultar el estado con Mercado Pago y entrega el pago verificado al manejador idempotente compartido (`PaymentEventHandler`). El webhook de #19 debe consultar el pago directamente con Mercado Pago y entregar su resultado al mismo manejador; la verificación de firma y la deduplicación de `provider_events` pertenecen al controlador/adaptador del webhook. La tarea periódica de conciliación se registra en el issue posterior #19; el recorrido de demo funciona con sincronización bajo demanda.
 
 ### 10.6 Reembolsos administrativos — posterior a la demo (#19)
 
@@ -1023,6 +1023,7 @@ Todas las tablas usan `id uuid` (v7), `created_at` y `updated_at` (`timestamptz`
 | `order_fulfillments` | `order_id`, `brand_id`, `status`, `shipping_cost`, `tracking_code` | Una por marca; se crea al pasar a `PAID`. |
 | `payments` | `order_id`, `provider`, `status`, `provider_preference_id`, `provider_payment_id`, `method`, `amount`, `approved_at` | |
 | `refund_operations` | `order_id`, `payment_id`, `idempotency_key` (único), `status` (`REQUESTED`, `CONFIRMED`, `FAILED`), `provider_refund_id`, `attempts`, `last_error_code`, `updated_at` | Una operación total por pedido en v1; durable, idempotente y reconciliable. Clave única adicional por pedido evita un segundo reembolso total. |
+| `payment_operational_alerts` | `order_id`, `alert_type`, `status` (`OPEN`, `RESOLVED`), `details`, `created_at`, `updated_at`, `resolved_at` | Alertas durables consultables para reembolsos sin confirmar e importes aprobados inconsistentes. Se resuelven al confirmar el reembolso o corregir la discrepancia. |
 | `provider_events` | `provider`, `provider_payment_id`, `provider_status`, `provider_updated_at`, `processing_result`, `received_at` | **Append-only**. Clave única de idempotencia. |
 | `stock_reservations` | `order_id`, `sku_id`, `quantity`, `status`, `expires_at` | |
 | `idempotency_keys` | `key`, `user_id`, `request_hash`, `response_snapshot`, `expires_at` | Única por `(user_id, key)`; se purga a las 48 h. |

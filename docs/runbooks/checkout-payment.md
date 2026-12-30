@@ -64,6 +64,28 @@ El pedido devuelto es el canónico (ARCHITECTURE §6.2). `payment.redirect_url` 
 expone mientras el pedido está en `PENDING_PAYMENT`; `reservation_expires_at` es `null`
 cuando no hay una reserva viva.
 
+## Alertas operativas de pagos
+
+Un pago aprobado cuyo importe no coincide con `orders.total` no cambia el pedido ni consume
+stock. El Backend abre `PAYMENT_AMOUNT_MISMATCH` y conserva el detalle esperado/recibido.
+Los reembolsos tardíos no confirmados abren `LATE_PAYMENT_REFUND`; el reembolso queda
+`REQUESTED` o `FAILED` y el pago no pasa a `REFUNDED`.
+
+Consultar las alertas abiertas directamente en PostgreSQL:
+
+```sql
+SELECT order_id, alert_type, details, updated_at
+FROM payment_operational_alerts
+WHERE status = 'OPEN'
+ORDER BY updated_at;
+```
+
+Después de corregir el importe en el proveedor, o cuando Mercado Pago permita recuperar un
+reembolso fallido, volver a sincronizar el pedido. El reintento del reembolso reutiliza la
+misma clave `late-payment-no-stock:<order_id>`. La alerta se resuelve cuando el Backend
+confirma el reembolso; la discrepancia de importe se resuelve al recibir un pago aprobado
+que coincide con el total guardado.
+
 ## Alcance
 
 Fuera de #18: compra como invitado, países simultáneos, administración de tarifas,
