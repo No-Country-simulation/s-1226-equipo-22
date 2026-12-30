@@ -12,6 +12,8 @@ import app.ecoshop.backend.security.CurrentUser;
 import java.util.List;
 import java.util.UUID;
 import java.time.Instant;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -195,6 +197,135 @@ class OrderPaymentIntegrationTest {
         assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
                 .isEqualTo(10);
         assertThat(count("order_fulfillments")).isZero();
+    }
+
+    @Test
+    void lateApprovedWebhookReholdsAvailableStockAndPaysTheExpiredOrder() {
+        UUID orderId = createPendingOrder();
+        expireOrder(orderId);
+        var payment = new PaymentProvider.Payment("late-webhook-pay", "approved", "CREDIT_CARD", "778.00",
+                orderId.toString(), Instant.now());
+
+        webhookTransactions.process(payment);
+
+        assertThat(db.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId))
+                .isEqualTo("PAID");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(8);
+        assertThat(count("order_fulfillments")).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT processing_result FROM provider_events", String.class))
+                .isEqualTo("PROCESSED");
+    }
+
+    @Test
+    void lateApprovedWebhookWithoutStockRefundsAndPersistsTheFinalEventResult() {
+        UUID orderId = createPendingOrder();
+        expireOrder(orderId);
+        db.update("UPDATE product_skus SET stock_on_hand = 0 WHERE id = ?", sku);
+        when(provider.refund(any())).thenReturn(new PaymentProvider.RefundResult("late-refund", "approved"));
+        var payment = new PaymentProvider.Payment("late-webhook-no-stock", "approved", "CREDIT_CARD", "778.00",
+                orderId.toString(), Instant.now());
+
+        webhookTransactions.process(payment);
+
+        assertThat(db.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId))
+                .isEqualTo("EXPIRED");
+        assertThat(db.queryForObject("SELECT status FROM refund_operations WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("CONFIRMED");
+        assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("REFUNDED");
+        assertThat(db.queryForObject("SELECT processing_result FROM provider_events", String.class))
+                .isEqualTo("PROCESSED");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isZero();
+    }
+
+    @Test
+    void webhookReplayRetriesUnconfirmedRefundAndResolvesItsAlert() {
+        UUID orderId = createPendingOrder();
+        expireOrder(orderId);
+        db.update("UPDATE product_skus SET stock_on_hand = 0 WHERE id = ?", sku);
+        when(provider.refund(any())).thenThrow(new RuntimeException("provider unavailable"))
+                .thenReturn(new PaymentProvider.RefundResult("late-refund-retry", "approved"));
+        var payment = new PaymentProvider.Payment("late-webhook-refund-retry", "approved", "CREDIT_CARD", "778.00",
+                orderId.toString(), Instant.now());
+
+        webhookTransactions.process(payment);
+
+        assertThat(db.queryForObject("SELECT status FROM refund_operations WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("REQUESTED");
+        assertThat(db.queryForObject("SELECT status FROM payment_operational_alerts WHERE order_id = ? "
+                + "AND alert_type = 'LATE_PAYMENT_REFUND'", String.class, orderId)).isEqualTo("OPEN");
+        assertThat(db.queryForObject("SELECT processing_result FROM provider_events", String.class))
+                .isEqualTo("RETRYABLE_REFUND");
+
+        webhookTransactions.process(payment);
+
+        assertThat(db.queryForObject("SELECT status FROM refund_operations WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("CONFIRMED");
+        assertThat(db.queryForObject("SELECT status FROM payment_operational_alerts WHERE order_id = ? "
+                + "AND alert_type = 'LATE_PAYMENT_REFUND'", String.class, orderId)).isEqualTo("RESOLVED");
+        assertThat(db.queryForObject("SELECT processing_result FROM provider_events", String.class))
+                .isEqualTo("PROCESSED");
+        ArgumentCaptor<PaymentProvider.RefundRequest> requests = ArgumentCaptor.forClass(PaymentProvider.RefundRequest.class);
+        verify(provider, times(2)).refund(requests.capture());
+        assertThat(requests.getAllValues()).extracting(PaymentProvider.RefundRequest::idempotencyKey)
+                .containsOnly("late-payment-no-stock:" + orderId);
+    }
+
+    @Test
+    void outOfOrderWebhookStatusesCannotRegressAPaidOrder() {
+        UUID orderId = createPendingOrder();
+        webhookTransactions.process(new PaymentProvider.Payment("ordered-webhook-pay", "pending", "CREDIT_CARD",
+                "778.00", orderId.toString(), Instant.now()));
+        webhookTransactions.process(new PaymentProvider.Payment("ordered-webhook-pay", "approved", "CREDIT_CARD",
+                "778.00", orderId.toString(), Instant.now().plusSeconds(1)));
+        webhookTransactions.process(new PaymentProvider.Payment("ordered-webhook-pay", "pending", "CREDIT_CARD",
+                "778.00", orderId.toString(), Instant.now().plusSeconds(2)));
+
+        assertThat(db.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)).isEqualTo("PAID");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(8);
+        assertThat(count("order_fulfillments")).isEqualTo(1);
+        assertThat(count("provider_events")).isEqualTo(3);
+    }
+
+    @Test
+    void concurrentApprovedWebhookDuplicatesApplyEffectsOnlyOnce() throws Exception {
+        UUID orderId = createPendingOrder();
+        Instant updatedAt = Instant.now();
+        var first = new PaymentProvider.Payment("concurrent-webhook-pay", "approved", "CREDIT_CARD", "778.00",
+                orderId.toString(), updatedAt);
+        var duplicate = new PaymentProvider.Payment("concurrent-webhook-pay", "approved", "CREDIT_CARD", "778.00",
+                orderId.toString(), updatedAt);
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                webhookTransactions.process(first);
+                return null;
+            });
+            var two = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                webhookTransactions.process(duplicate);
+                return null;
+            });
+            ready.await();
+            start.countDown();
+            one.get();
+            two.get();
+        }
+
+        assertThat(db.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)).isEqualTo("PAID");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(8);
+        assertThat(count("order_fulfillments")).isEqualTo(1);
+        assertThat(count("provider_events")).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT processing_result FROM provider_events", String.class))
+                .isEqualTo("PROCESSED");
     }
 
     @Test

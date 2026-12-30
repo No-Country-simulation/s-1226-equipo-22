@@ -173,6 +173,18 @@ class MercadoPagoAdapterTest {
         assertThat(adapter.verifyWebhook(new PaymentProvider.WebhookRequest(null, requestId, signature))).isFalse();
     }
 
+    @Test
+    void verifyWebhookPreservesAlphanumericDataIdExactlyAsSigned() throws Exception {
+        String dataId = "AbC-123xyz";
+        String requestId = "req-alphanumeric";
+        String timestamp = "1700000001";
+        String signature = "ts=" + timestamp + ",v1=" + hmac(dataId, requestId, timestamp);
+
+        assertThat(adapter.verifyWebhook(new PaymentProvider.WebhookRequest(dataId, requestId, signature))).isTrue();
+        assertThat(adapter.verifyWebhook(new PaymentProvider.WebhookRequest(dataId.toLowerCase(), requestId, signature)))
+                .isFalse();
+    }
+
     private static PaymentProperties properties(String url) {
         return new PaymentProperties("TEST-TOKEN", WEBHOOK_SECRET, url, null, null, 5);
     }

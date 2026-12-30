@@ -857,10 +857,11 @@ La preferencia incluye: `external_reference = order.id`; los ítems con precio e
 1. Verificar la firma HMAC-SHA256 de Mercado Pago con el secreto del país. Si falla: `401` y no se procesa nada.
 2. **Consultar el pago** a Mercado Pago por su identificador. El cuerpo del webhook nunca es fuente de verdad.
 3. Localizar el pedido por `external_reference`. Si no existe: responder `200`, registrar `IGNORED_UNKNOWN_ORDER` y no reintentar.
-4. **Idempotencia:** insertar en `provider_events` con clave única `(provider, provider_payment_id, provider_status, provider_updated_at)`. Si ya existía, responder `200` sin hacer nada.
-5. Bloquear la fila del pedido (`SELECT ... FOR UPDATE`) y aplicar la transición solo si es **hacia adelante** según la sección 7. Un evento viejo que llega tarde no retrocede un estado.
-6. En la misma transacción: actualizar el pago, el pedido, consumir el stock reservado y crear los renglones de entrega asociados a la compra.
-7. Responder `200`. Si falla la consulta a Mercado Pago o la base de datos: `500`, para que Mercado Pago reintente.
+4. **Idempotencia:** consultar `provider_events` por `(provider, provider_payment_id, provider_status, provider_updated_at)`. Un resultado final ya registrado (`PROCESSED`, `IGNORED_UNKNOWN_ORDER` o `IGNORED_UNMAPPED`) no repite efectos. El resultado `RETRYABLE_REFUND` permite procesar otra vez una notificación repetida cuyo reembolso siga pendiente.
+5. No mantener una transacción exterior durante el manejador ni durante llamadas al proveedor. Las transiciones bloquean la fila del pedido (`SELECT ... FOR UPDATE`) y se aplican solo si avanzan según la sección 7. Un evento viejo que llega tarde no retrocede un estado; dos aprobaciones concurrentes son seguras e idempotentes.
+6. Actualizar pago, pedido, stock reservado y entregas en la transacción de transición. Para un pago tardío sin stock, revertir la transacción de nueva reserva; registrar la solicitud de reembolso en otra transacción, llamar al proveedor fuera de una transacción y guardar su resultado en una transacción breve. La clave `late-payment-no-stock:<order_id>` se reutiliza en cada intento.
+7. Registrar el resultado del evento en una transacción breve al terminar el manejo. La clave única absorbe notificaciones concurrentes idénticas. Si el reembolso queda `REQUESTED` o `FAILED`, guardar `RETRYABLE_REFUND`; si falla la lectura del proveedor o la persistencia, responder `500` para que Mercado Pago reintente.
+8. Responder `200` tras persistir el resultado final o reintentable.
 
 **Pago tardío sobre un pedido `EXPIRED`:** dentro de la ventana definida en configuración, intentar reservar de nuevo el stock. Si alcanza, el pedido pasa a `PAID`. Si no, el Backend solicita un reembolso idempotente (`LATE_PAYMENT_NO_STOCK`), conserva el pedido como `EXPIRED` y muestra el resultado al cliente. Este flujo de seguridad pertenece a la demo; los reembolsos solicitados por administradores y la conciliación programada quedan para sus tickets posteriores.
 

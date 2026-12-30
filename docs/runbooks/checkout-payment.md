@@ -29,11 +29,19 @@ identificador firmado del pago, lo consulta con el proveedor y solo entonces uti
 retorno del navegador no confirman pagos.
 
 La clave única de `provider_events` evita repetir efectos para la misma combinación de
-proveedor, identificador, estado y fecha de actualización. Las firmas inválidas responden
-401 sin consultar pagos ni cambiar pedidos o stock. Los pagos de pedidos desconocidos se
-registran como `IGNORED_UNKNOWN_ORDER` y responden 200 para evitar reintentos permanentes.
-Los errores al consultar al proveedor o persistir el resultado responden 500 para que
-Mercado Pago reintente.
+proveedor, identificador, estado y fecha de actualización. El resultado se escribe al
+terminar el manejo. Los resultados finales ignoran duplicados; `RETRYABLE_REFUND` permite
+reintentar el mismo evento mientras su reembolso siga pendiente o haya fallado. Firmas
+inválidas responden 401 sin consultar pagos ni cambiar pedidos o stock. Los pagos de pedidos
+desconocidos se registran como `IGNORED_UNKNOWN_ORDER` y responden 200 para evitar reintentos
+permanentes. Los errores al consultar al proveedor o persistir el resultado responden 500
+para que Mercado Pago reintente.
+
+Las transiciones del pedido y el inventario usan transacciones propias y bloquean el pedido.
+No se mantiene una transacción de base de datos al llamar a Mercado Pago. Si un pago tardío
+no puede recuperar stock, el intento de reserva se revierte; la solicitud, la respuesta del
+proveedor y el resultado del evento se guardan en transacciones separadas. Cada reintento usa
+la clave estable `late-payment-no-stock:<order_id>`.
 
 `POST /api/v1/orders/{id}/sync` mantiene la reconciliación bajo demanda y pasa el pago
 consultado al mismo `PaymentEventHandler` que usa el webhook. La reconciliación automática
@@ -100,10 +108,11 @@ ORDER BY updated_at;
 ```
 
 Después de corregir el importe en el proveedor, o cuando Mercado Pago permita recuperar un
-reembolso fallido, volver a sincronizar el pedido. El reintento del reembolso reutiliza la
-misma clave `late-payment-no-stock:<order_id>`. La alerta se resuelve cuando el Backend
-confirma el reembolso; la discrepancia de importe se resuelve al recibir un pago aprobado
-que coincide con el total guardado.
+reembolso fallido, volver a sincronizar el pedido o dejar que el proveedor reenvíe el mismo
+webhook. El reintento del reembolso reutiliza la misma clave
+`late-payment-no-stock:<order_id>`. La alerta se resuelve cuando el Backend confirma el
+reembolso; la discrepancia de importe se resuelve al recibir un pago aprobado que coincide
+con el total guardado.
 
 ## Alcance
 

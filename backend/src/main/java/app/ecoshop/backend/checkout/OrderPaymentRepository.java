@@ -45,22 +45,28 @@ public class OrderPaymentRepository {
                 .stream().findFirst();
     }
 
-    /** Inserta una notificación del proveedor una sola vez, incluso bajo entregas concurrentes. */
-    public boolean insertProviderEvent(PaymentProvider.Payment payment) {
-        return db.update("""
-                INSERT INTO provider_events(id, provider, provider_payment_id, provider_status, provider_updated_at)
-                VALUES (?, 'MERCADO_PAGO', ?, ?, ?)
-                ON CONFLICT (provider, provider_payment_id, provider_status, provider_updated_at) DO NOTHING
-                """, UuidV7.generate(), payment.providerPaymentId(), payment.providerStatus(),
-                providerUpdatedAt(payment)) == 1;
-    }
-
-    public void setProviderEventResult(PaymentProvider.Payment payment, String result) {
-        db.update("""
-                UPDATE provider_events SET processing_result = ?
+    public Optional<String> providerEventResult(PaymentProvider.Payment payment) {
+        return db.query("""
+                SELECT processing_result FROM provider_events
                 WHERE provider = 'MERCADO_PAGO' AND provider_payment_id = ?
                   AND provider_status = ? AND provider_updated_at = ?
-                """, result, payment.providerPaymentId(), payment.providerStatus(), providerUpdatedAt(payment));
+                """, (rs, n) -> rs.getString(1), payment.providerPaymentId(), payment.providerStatus(),
+                providerUpdatedAt(payment)).stream().findFirst();
+    }
+
+    /** Guarda el resultado al final; una notificación duplicada concurrente vuelve a entrar al handler idempotente. */
+    public void recordProviderEvent(PaymentProvider.Payment payment, String result) {
+        db.update("""
+                INSERT INTO provider_events(id, provider, provider_payment_id, provider_status,
+                                            provider_updated_at, processing_result)
+                VALUES (?, 'MERCADO_PAGO', ?, ?, ?, ?)
+                ON CONFLICT (provider, provider_payment_id, provider_status, provider_updated_at) DO UPDATE
+                SET processing_result = CASE
+                    WHEN provider_events.processing_result = 'PROCESSED' THEN 'PROCESSED'
+                    ELSE EXCLUDED.processing_result
+                END
+                """, UuidV7.generate(), payment.providerPaymentId(), payment.providerStatus(),
+                providerUpdatedAt(payment), result);
     }
 
     public void openRefundAlert(UUID orderId, String errorCode) {

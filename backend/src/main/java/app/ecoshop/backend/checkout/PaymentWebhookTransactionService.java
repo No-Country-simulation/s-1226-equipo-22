@@ -4,39 +4,50 @@ import app.ecoshop.backend.payment.PaymentProvider;
 import app.ecoshop.backend.payment.PaymentStatus;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-/** Persiste la deduplicación y sus efectos de negocio en una sola transacción (§10.4). */
+/** Orquesta el evento sin una transacción exterior a las transiciones de pedido y pago (§10.4). */
 @Service
 public class PaymentWebhookTransactionService {
 
+    private static final String RETRYABLE_REFUND = "RETRYABLE_REFUND";
+
     private final OrderPaymentRepository payments;
     private final PaymentEventHandler events;
+    private final ProviderEventTransactionService eventTransactions;
 
-    public PaymentWebhookTransactionService(OrderPaymentRepository payments, PaymentEventHandler events) {
+    public PaymentWebhookTransactionService(OrderPaymentRepository payments, PaymentEventHandler events,
+            ProviderEventTransactionService eventTransactions) {
         this.payments = payments;
         this.events = events;
+        this.eventTransactions = eventTransactions;
     }
 
-    @Transactional
     public void process(PaymentProvider.Payment payment) {
-        if (!payments.insertProviderEvent(payment)) {
+        var priorResult = payments.providerEventResult(payment);
+        if (priorResult.isPresent() && !RETRYABLE_REFUND.equals(priorResult.get())) {
             return;
         }
 
         UUID orderId = parseOrderId(payment.externalReference());
         if (orderId == null || payments.find(orderId).isEmpty()) {
-            payments.setProviderEventResult(payment, "IGNORED_UNKNOWN_ORDER");
+            eventTransactions.record(payment, "IGNORED_UNKNOWN_ORDER");
             return;
         }
 
         if (PaymentStatus.fromProvider(payment.providerStatus()).isEmpty()) {
-            payments.setProviderEventResult(payment, "IGNORED_UNMAPPED");
+            eventTransactions.record(payment, "IGNORED_UNMAPPED");
             return;
         }
 
         events.handleVerified(orderId, payment);
-        payments.setProviderEventResult(payment, "PROCESSED");
+        String result = hasPendingLateRefund(orderId, payment) ? RETRYABLE_REFUND : "PROCESSED";
+        eventTransactions.record(payment, result);
+    }
+
+    private boolean hasPendingLateRefund(UUID orderId, PaymentProvider.Payment payment) {
+        return "approved".equalsIgnoreCase(payment.providerStatus())
+                && payments.refundOperation(orderId).map(operation -> "REQUESTED".equals(operation.status()))
+                        .orElse(false);
     }
 
     private static UUID parseOrderId(String externalReference) {
