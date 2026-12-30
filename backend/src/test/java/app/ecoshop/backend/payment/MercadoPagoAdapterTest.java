@@ -73,7 +73,26 @@ class MercadoPagoAdapterTest {
         assertThat(calls.getFirst().body())
                 .contains("\"external_reference\":\"order-1\"")
                 .contains("\"unit_price\":349.00")
-                .contains("\"currency_id\":\"MXN\"");
+                .contains("\"currency_id\":\"MXN\"")
+                .contains("\"title\":\"Envío\"")
+                .contains("\"unit_price\":80.00");
+    }
+
+    @Test
+    void createCheckoutSumsShippingSoThePreferenceMatchesTheOrderTotal() throws Exception {
+        route("/checkout/preferences", 201, "{\"id\":\"pref-1\",\"init_point\":\"https://mp/pref-1\"}");
+
+        adapter.createCheckout(checkoutRequest());
+
+        var node = JsonMapper.builder().build().readTree(calls.getFirst().body());
+        double sum = 0;
+        for (var item : node.get("items")) {
+            sum += item.get("unit_price").asDouble() * item.get("quantity").asInt();
+        }
+
+        // Los ítems de la preferencia (productos + envío) suman exactamente el total del pedido (778.00).
+        assertThat(node.get("items")).hasSize(2);
+        assertThat(sum).isEqualTo(778.00);
     }
 
     @Test

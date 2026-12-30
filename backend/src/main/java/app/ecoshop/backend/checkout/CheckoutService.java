@@ -72,14 +72,17 @@ public class CheckoutService {
                     "El pago no está disponible con la configuración actual.");
         }
         User user = userService.ensureProfile(currentUser);
-        QuoteModels.Response quote = requote(body, currentUser);
-        if (!CheckoutAmounts.matches(confirmation(body), quote)) {
-            throw priceChanged(quote);
-        }
         String hash = hash(body);
+        // La recuperación idempotente tiene prioridad (ARCHITECTURE §18.1, §18.3): un reintento con la
+        // misma clave no vuelve a cotizar ni valida importes, de modo que reservar la última unidad o un
+        // cambio de precio posterior no convierten un reintento legítimo en INSUFFICIENT_STOCK ni PRICE_CHANGED.
         var existing = repository.findIdempotency(user.id(), idempotencyKey);
         if (existing.isPresent()) {
             return resume(user, idempotencyKey, existing.get(), hash, currentUser);
+        }
+        QuoteModels.Response quote = requote(body, currentUser);
+        if (!CheckoutAmounts.matches(confirmation(body), quote)) {
+            throw priceChanged(quote);
         }
         CheckoutTransactionService.Started started;
         try {
@@ -131,8 +134,16 @@ public class CheckoutService {
                     source.country(), source.currency(), CheckoutPricing.money(source.total()),
                     currentUser.email(), source.items(), source.expiresAt()));
         } catch (PaymentProviderException ex) {
-            log.error("Fallo definitivo al crear la preferencia del pedido {}", orderId, ex);
-            transactions.compensate(orderId);
+            if (ex.isDefinitive()) {
+                // Rechazo definitivo del proveedor: se compensa el pedido (CANCELLED + liberar stock).
+                log.error("Fallo definitivo al crear la preferencia del pedido {}", orderId, ex);
+                transactions.compensate(orderId);
+            } else {
+                // Fallo ambiguo (timeout, conexión o 5xx): la preferencia pudo crearse, por lo que se
+                // conserva el pedido PENDING_PAYMENT con su reserva; la repetición con la misma clave
+                // reintenta la preferencia sin reservar stock otra vez (ARCHITECTURE §18.3.6).
+                log.warn("Fallo ambiguo al crear la preferencia del pedido {}; se conserva para reintento", orderId, ex);
+            }
             throw new ApiException(ErrorCode.PAYMENT_PROVIDER_ERROR, HttpStatus.BAD_GATEWAY,
                     "No se pudo iniciar el pago. Intente nuevamente.");
         }

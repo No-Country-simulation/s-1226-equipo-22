@@ -38,6 +38,9 @@ public interface PaymentProvider {
 
     Payment getPayment(String providerPaymentId);
 
+    /** Pagos registrados para una referencia externa (el pedido). Usado por sync y conciliación (§10.5). */
+    List<Payment> findPayments(String externalReference);
+
     RefundResult refund(RefundRequest request);
 
     boolean verifyWebhook(WebhookRequest request);

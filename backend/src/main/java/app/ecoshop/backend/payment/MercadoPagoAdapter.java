@@ -179,15 +179,41 @@ public class MercadoPagoAdapter implements PaymentProvider {
         return search == null || search.results() == null ? List.of() : search.results();
     }
 
+    @Override
+    public List<Payment> findPayments(String externalReference) {
+        return searchPayments(externalReference).stream()
+                .map(payment -> new Payment(String.valueOf(payment.id()), payment.status(), method(payment),
+                        money(payment.transactionAmount())))
+                .toList();
+    }
+
+    /**
+     * Los ítems de la preferencia suman exactamente {@code request.amount()} (ARCHITECTURE §3.5, §10.3):
+     * a los productos se les agrega una línea de envío por la diferencia, de modo que Mercado Pago cobre
+     * el mismo total que {@code orders.total} y nunca un importe inferior al confirmado.
+     */
     private List<Map<String, Object>> checkoutItems(CheckoutRequest request) {
         List<Map<String, Object>> items = new ArrayList<>();
+        BigDecimal itemsSum = BigDecimal.ZERO;
         int index = 0;
         for (CheckoutItem item : request.items()) {
+            BigDecimal unitPrice = new BigDecimal(item.unitPrice());
+            itemsSum = itemsSum.add(unitPrice.multiply(BigDecimal.valueOf(item.quantity())));
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("id", request.externalReference() + "-" + index++);
             entry.put("title", item.title());
             entry.put("quantity", item.quantity());
-            entry.put("unit_price", new BigDecimal(item.unitPrice()));
+            entry.put("unit_price", unitPrice);
+            entry.put("currency_id", request.currency());
+            items.add(entry);
+        }
+        BigDecimal shipping = new BigDecimal(request.amount()).subtract(itemsSum);
+        if (shipping.signum() > 0) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("id", request.externalReference() + "-shipping");
+            entry.put("title", "Envío");
+            entry.put("quantity", 1);
+            entry.put("unit_price", shipping);
             entry.put("currency_id", request.currency());
             items.add(entry);
         }
@@ -234,9 +260,17 @@ public class MercadoPagoAdapter implements PaymentProvider {
                     .body(body)
                     .retrieve()
                     .toEntity(type);
+        } catch (HttpClientErrorException ex) {
+            // 4xx: el proveedor rechazó la operación sin crear efectos; se puede compensar el pedido.
+            log.error("Mercado Pago request to {} rejected: {}", path, describe(ex));
+            throw new PaymentProviderException("Mercado Pago request rejected: " + describe(ex), ex,
+                    PaymentProviderException.Failure.DEFINITIVE);
         } catch (HttpMessageConversionException | RestClientException ex) {
+            // Timeout, error de conexión, 5xx o respuesta ilegible: el efecto es ambiguo y se conserva
+            // el pedido para reintentar con la misma Idempotency-Key (ARCHITECTURE §18.3.6).
             log.error("Mercado Pago request to {} failed: {}", path, describe(ex));
-            throw new PaymentProviderException("Mercado Pago request failed: " + describe(ex), ex);
+            throw new PaymentProviderException("Mercado Pago request failed: " + describe(ex), ex,
+                    PaymentProviderException.Failure.AMBIGUOUS);
         }
     }
 

@@ -3,6 +3,8 @@ package app.ecoshop.backend.checkout;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -91,6 +93,12 @@ class CheckoutIntegrationTest {
         return request("349.00", "698.00", "80.00", "778.00");
     }
 
+    private CheckoutModels.Request singleUnitRequest() {
+        return new CheckoutModels.Request("MX", List.of(new CheckoutModels.Line(sku, 1)), address, "MERCADO_PAGO",
+                List.of(new CheckoutModels.ExpectedLine(sku, 1, "349.00", "349.00")), "80.00",
+                new CheckoutModels.ExpectedTotal("429.00", "MXN"));
+    }
+
     private long count(String table) {
         return db.queryForObject("SELECT count(*) FROM " + table, Long.class);
     }
@@ -137,8 +145,9 @@ class CheckoutIntegrationTest {
     }
 
     @Test
-    void cancelsTheOrderAndReleasesTheStockWhenTheProviderFails() {
-        when(provider.createCheckout(any())).thenThrow(new PaymentProviderException("boom"));
+    void cancelsTheOrderAndReleasesTheStockWhenTheProviderRejectsDefinitively() {
+        when(provider.createCheckout(any())).thenThrow(
+                new PaymentProviderException("boom", null, PaymentProviderException.Failure.DEFINITIVE));
 
         assertThatThrownBy(() -> checkout.confirm("key-fail", validRequest(), buyer))
                 .isInstanceOfSatisfying(ApiException.class,
@@ -150,5 +159,36 @@ class CheckoutIntegrationTest {
                 .isZero();
         assertThat(db.queryForObject("SELECT status FROM stock_reservations", String.class)).isEqualTo("RELEASED");
         assertThat(count("payments")).isZero();
+    }
+
+    @Test
+    void keepsTheOrderAndReservationWhenTheProviderFailureIsAmbiguous() {
+        when(provider.createCheckout(any())).thenThrow(new PaymentProviderException("timeout"));
+
+        assertThatThrownBy(() -> checkout.confirm("key-ambiguous", validRequest(), buyer))
+                .isInstanceOfSatisfying(ApiException.class,
+                        ex -> assertThat(ex.code()).isEqualTo(ErrorCode.PAYMENT_PROVIDER_ERROR));
+
+        assertThat(db.queryForObject("SELECT status FROM orders", String.class)).isEqualTo("PENDING_PAYMENT");
+        assertThat(db.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(2);
+        assertThat(db.queryForObject("SELECT status FROM stock_reservations", String.class)).isEqualTo("HELD");
+    }
+
+    @Test
+    void replayingTheSameKeyAfterReservingTheLastUnitReturnsTheStoredResponse() {
+        db.update("UPDATE product_skus SET stock_on_hand = 1 WHERE id = ?", sku);
+        when(provider.createCheckout(any()))
+                .thenReturn(new PaymentProvider.CheckoutResult("pref-1", "https://mp.example/pay"));
+
+        var first = checkout.confirm("key-last", singleUnitRequest(), buyer);
+        var second = checkout.confirm("key-last", singleUnitRequest(), buyer);
+
+        assertThat(second.orderNumber()).isEqualTo(first.orderNumber());
+        assertThat(db.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(1);
+        assertThat(count("orders")).isEqualTo(1);
+        assertThat(count("stock_reservations")).isEqualTo(1);
+        verify(provider, times(1)).createCheckout(any());
     }
 }

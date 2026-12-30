@@ -68,6 +68,10 @@ class CheckoutServiceTest {
         return new CheckoutService(quotes, transactions, repository, addresses, users, provider, properties);
     }
 
+    private static PaymentProviderException definitive(String message) {
+        return new PaymentProviderException(message, null, PaymentProviderException.Failure.DEFINITIVE);
+    }
+
     private CheckoutModels.Request request(String unitPrice, String lineTotal, String shipping, String total) {
         return new CheckoutModels.Request("MX", List.of(new CheckoutModels.Line(sku, 2)), addressId,
                 "MERCADO_PAGO", List.of(new CheckoutModels.ExpectedLine(sku, 2, unitPrice, lineTotal)),
@@ -146,11 +150,22 @@ class CheckoutServiceTest {
     @Test
     void compensatesAndReportsProviderFailure() {
         stubSuccess();
-        when(provider.createCheckout(any())).thenThrow(new PaymentProviderException("boom"));
+        when(provider.createCheckout(any())).thenThrow(definitive("boom"));
         assertThatThrownBy(() -> service(true).confirm("key", validRequest(), currentUser))
                 .isInstanceOfSatisfying(ApiException.class,
                         ex -> assertThat(ex.code()).isEqualTo(ErrorCode.PAYMENT_PROVIDER_ERROR));
         verify(transactions).compensate(orderId);
+        verify(transactions, never()).complete(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void keepsTheOrderForRetryWhenTheProviderFailureIsAmbiguous() {
+        stubSuccess();
+        when(provider.createCheckout(any())).thenThrow(new PaymentProviderException("boom"));
+        assertThatThrownBy(() -> service(true).confirm("key", validRequest(), currentUser))
+                .isInstanceOfSatisfying(ApiException.class,
+                        ex -> assertThat(ex.code()).isEqualTo(ErrorCode.PAYMENT_PROVIDER_ERROR));
+        verify(transactions, never()).compensate(any());
         verify(transactions, never()).complete(any(), any(), any(), any(), any(), any());
     }
 
