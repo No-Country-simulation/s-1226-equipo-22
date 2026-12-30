@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: EcoShop API
-  version: 1.2.0
+  version: 1.3.0
   description: >
     Contrato del backend. Incluye health y sobre de error común (issue #4), identidad
-    CUSTOMER con JWT de Auth0: perfil y direcciones propias (issue #7) y cotización
-    previa de checkout de solo lectura (issue #31).
+    CUSTOMER con JWT de Auth0: perfil y direcciones propias (issue #7), cotización previa
+    de checkout de solo lectura (issue #31) y creación del pedido PENDING_PAYMENT con pago
+    seguro mediante Mercado Pago (issue #18).
 servers:
   - url: http://localhost:8080
     description: Local
@@ -15,7 +16,9 @@ tags:
   - name: identity
     description: Perfil y direcciones del cliente autenticado (requieren JWT de Auth0)
   - name: checkout
-    description: Cotización previa sin crear pedidos, reservas ni pagos (issue #31)
+    description: >
+      Cotización previa sin efectos (issue #31) y creación del pedido PENDING_PAYMENT con
+      preferencia de pago (issue #18).
   - name: agent
     description: >
       Puerta Backend del agente de IA (issue #16). El navegador solo llama a este endpoint;
@@ -493,6 +496,116 @@ paths:
           $ref: "#/components/responses/QuoteUnprocessable"
         "429":
           $ref: "#/components/responses/QuoteRateLimited"
+  /api/v1/checkout:
+    post:
+      tags: [checkout]
+      operationId: createCheckout
+      summary: Crea un pedido PENDING_PAYMENT y prepara el pago
+      description: >
+        Requiere sesión CUSTOMER, país habilitado, dirección propia del mismo país y
+        productos activos con precio vigente y stock. Recibe la cotización de
+        POST /api/v1/checkout/quote y compara SKU, precio y total por línea, el envío y el
+        total antes de generar efectos. Si algo cambió responde 409 PRICE_CHANGED con el
+        desglose vigente y no crea pedido, reserva ni preferencia. Con los importes
+        confirmados crea el pedido PENDING_PAYMENT con instantáneas, reserva stock y crea
+        la preferencia del proveedor de pago. La Idempotency-Key es obligatoria: la misma
+        clave con el mismo cuerpo devuelve la misma respuesta; con un cuerpo distinto
+        responde 409 IDEMPOTENCY_KEY_REUSED. Sin credenciales de prueba del proveedor
+        responde 503 SERVICE_UNAVAILABLE; un fallo definitivo del proveedor responde 502
+        PAYMENT_PROVIDER_ERROR y compensa el pedido cancelándolo y liberando el stock.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+          description: Clave única por intento de compra del cliente autenticado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutRequest"
+            example:
+              country: MX
+              items:
+                - sku_id: 0192f3a1-1111-7000-8000-000000000001
+                  quantity: 2
+              shipping_address_id: 0192f3a1-2222-7000-8000-000000000002
+              payment_provider: MERCADO_PAGO
+              expected_items:
+                - sku_id: 0192f3a1-1111-7000-8000-000000000001
+                  quantity: 2
+                  unit_price: "649.00"
+                  line_total: "1298.00"
+              expected_shipping: "99.00"
+              expected_total:
+                amount: "1397.00"
+                currency: MXN
+      responses:
+        "201":
+          description: Pedido creado en PENDING_PAYMENT con la preferencia de pago
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/AddressNotFound"
+        "409":
+          description: >
+            Precio o stock cambiaron (PRICE_CHANGED), la clave se reutilizó con otro cuerpo
+            (IDEMPOTENCY_KEY_REUSED) o falta stock (INSUFFICIENT_STOCK).
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                price_changed:
+                  value:
+                    error:
+                      code: PRICE_CHANGED
+                      message: >-
+                        Los precios o el stock cambiaron. Revise el desglose vigente y
+                        confirme de nuevo.
+                      details:
+                        - sku_id: 0192f3a1-1111-7000-8000-000000000001
+                          quantity: 2
+                          unit_price: "659.00"
+                          line_total: "1318.00"
+                          available_quantity: 5
+                        - shipping: "99.00"
+                          total: "1417.00"
+                idempotency_key_reused:
+                  value:
+                    error:
+                      code: IDEMPOTENCY_KEY_REUSED
+                      message: La Idempotency-Key ya se usó con un cuerpo distinto.
+                insufficient_stock:
+                  value:
+                    error:
+                      code: INSUFFICIENT_STOCK
+                      message: No hay stock suficiente para uno o más productos.
+        "422":
+          $ref: "#/components/responses/QuoteUnprocessable"
+        "502":
+          $ref: "#/components/responses/PaymentProviderError"
+        "503":
+          $ref: "#/components/responses/PaymentUnavailable"
 components:
   securitySchemes:
     buildKey:
@@ -656,6 +769,37 @@ components:
             error:
               code: RATE_LIMITED
               message: Se alcanzó el límite de consultas. Intente nuevamente más tarde.
+    PaymentProviderError:
+      description: >
+        El proveedor de pago falló de forma definitiva. El pedido se compensa
+        cancelándolo y liberando el stock. Un reintento con la misma Idempotency-Key repite
+        el intento de creación de la preferencia.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: PAYMENT_PROVIDER_ERROR
+              message: No se pudo iniciar el pago. Intente nuevamente.
+    PaymentUnavailable:
+      description: El checkout no está disponible con la configuración actual (faltan credenciales de prueba)
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: El pago no está disponible con la configuración actual.
   schemas:
     AgentChatRequest:
       type: object
@@ -1021,3 +1165,208 @@ components:
               description: null si el carrito mezcla versiones de factores.
         shipping_pending:
           type: boolean
+    CheckoutRequest:
+      type: object
+      required:
+        [country, items, shipping_address_id, payment_provider, expected_items, expected_shipping, expected_total]
+      properties:
+        country:
+          type: string
+          example: MX
+        items:
+          type: array
+          minItems: 1
+          maxItems: 30
+          description: Máximo 30 líneas; no se admiten SKU duplicados.
+          items:
+            type: object
+            required: [sku_id, quantity]
+            properties:
+              sku_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 20
+        shipping_address_id:
+          type: string
+          format: uuid
+          description: Dirección propia del cliente, del mismo país habilitado.
+        payment_provider:
+          type: string
+          enum: [MERCADO_PAGO]
+        expected_items:
+          type: array
+          description: Importes por línea confirmados por el cliente desde la cotización.
+          items:
+            type: object
+            required: [sku_id, quantity, unit_price, line_total]
+            properties:
+              sku_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+              unit_price:
+                type: string
+                description: Importe con dos decimales.
+              line_total:
+                type: string
+                description: Importe con dos decimales.
+        expected_shipping:
+          type: string
+          description: Importe de envío con dos decimales.
+        expected_total:
+          type: object
+          required: [amount, currency]
+          properties:
+            amount:
+              type: string
+              description: Importe total con dos decimales.
+            currency:
+              type: string
+    CheckoutResponse:
+      type: object
+      description: Pedido canónico (ARCHITECTURE §6.2); el Frontend lo reutiliza en GET /api/v1/orders/{id}.
+      required:
+        [id, order_number, status, country, currency, items, totals, payment, fulfillments,
+         impact_summary, shipping_address, reservation_expires_at, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_number:
+          type: string
+        status:
+          type: string
+          enum: [PENDING_PAYMENT, PAID, CANCELLED, EXPIRED, REFUNDED]
+        country:
+          type: string
+        currency:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              [sku_id, product_id, brand_id, name, sku_attributes, quantity, unit_price,
+               line_total, footprint_kg_co2e_unit, impact_level]
+            properties:
+              sku_id:
+                type: string
+                format: uuid
+              product_id:
+                type: string
+                format: uuid
+              brand_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              sku_attributes:
+                type: [object, 'null']
+                additionalProperties: true
+                description: Instantánea de atributos del SKU; null si no aplica.
+              quantity:
+                type: integer
+              unit_price:
+                type: string
+                description: Importe con dos decimales.
+              line_total:
+                type: string
+                description: Importe con dos decimales.
+              footprint_kg_co2e_unit:
+                type: [string, 'null']
+                description: Huella unitaria con dos decimales; null si falta.
+              impact_level:
+                type: [string, 'null']
+        totals:
+          type: object
+          required: [items, shipping, total]
+          properties:
+            items:
+              type: string
+            shipping:
+              type: [string, 'null']
+            total:
+              type: string
+        payment:
+          type: [object, 'null']
+          description: Instantánea del pago; null si aún no existe.
+          required: [provider, status, method, approved_at, redirect_url]
+          properties:
+            provider:
+              type: string
+              example: MERCADO_PAGO
+            status:
+              type: string
+              enum: [PENDING, APPROVED, REJECTED, CANCELLED, REFUNDED, CHARGED_BACK]
+            method:
+              type: [string, 'null']
+            approved_at:
+              type: [string, 'null']
+              format: date-time
+            redirect_url:
+              type: [string, 'null']
+              description: Solo se expone mientras el pedido está en PENDING_PAYMENT.
+        fulfillments:
+          type: array
+          items:
+            type: object
+            required: [id, brand_id, brand_name, status, tracking_code, shipping_cost]
+            properties:
+              id:
+                type: string
+                format: uuid
+              brand_id:
+                type: string
+                format: uuid
+              brand_name:
+                type: string
+              status:
+                type: string
+              tracking_code:
+                type: [string, 'null']
+              shipping_cost:
+                type: string
+        impact_summary:
+          type: object
+          required: [footprint_kg_co2e, avoided_vs_baseline_kg_co2e, method_note, factor_set_version]
+          properties:
+            footprint_kg_co2e:
+              type: [string, 'null']
+            avoided_vs_baseline_kg_co2e:
+              type: [string, 'null']
+            method_note:
+              type: string
+            factor_set_version:
+              type: [string, 'null']
+        shipping_address:
+          type: [object, 'null']
+          required: [recipient_name, line1, line2, city, state_region, postal_code, phone]
+          properties:
+            recipient_name:
+              type: string
+            line1:
+              type: string
+            line2:
+              type: [string, 'null']
+            city:
+              type: string
+            state_region:
+              type: [string, 'null']
+            postal_code:
+              type: string
+            phone:
+              type: [string, 'null']
+        reservation_expires_at:
+          type: [string, 'null']
+          format: date-time
+          description: null cuando no hay una reserva viva.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
