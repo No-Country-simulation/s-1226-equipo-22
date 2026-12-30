@@ -1,6 +1,7 @@
 package app.ecoshop.backend.checkout;
 
 import app.ecoshop.backend.common.UuidV7;
+import app.ecoshop.backend.payment.PaymentProvider;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -41,6 +42,24 @@ public class OrderPaymentRepository {
                 rs.getString("currency"), rs.getBigDecimal("total"), timestamp(rs, "expired_at"),
                 timestamp(rs, "created_at")), orderId)
                 .stream().findFirst();
+    }
+
+    /** Inserta una notificación del proveedor una sola vez, incluso bajo entregas concurrentes. */
+    public boolean insertProviderEvent(PaymentProvider.Payment payment) {
+        return db.update("""
+                INSERT INTO provider_events(id, provider, provider_payment_id, provider_status, provider_updated_at)
+                VALUES (?, 'MERCADO_PAGO', ?, ?, ?)
+                ON CONFLICT (provider, provider_payment_id, provider_status, provider_updated_at) DO NOTHING
+                """, UuidV7.generate(), payment.providerPaymentId(), payment.providerStatus(),
+                payment.providerUpdatedAt()) == 1;
+    }
+
+    public void setProviderEventResult(PaymentProvider.Payment payment, String result) {
+        db.update("""
+                UPDATE provider_events SET processing_result = ?
+                WHERE provider = 'MERCADO_PAGO' AND provider_payment_id = ?
+                  AND provider_status = ? AND provider_updated_at = ?
+                """, result, payment.providerPaymentId(), payment.providerStatus(), payment.providerUpdatedAt());
     }
 
     public void openRefundAlert(UUID orderId, String errorCode) {

@@ -107,7 +107,9 @@ class MercadoPagoAdapterTest {
     void getPaymentMapsStatusAmountAndMethod() {
         route("/v1/payments/123", 200,
                 "{\"id\":123,\"status\":\"approved\",\"payment_method_id\":\"visa\","
-                        + "\"payment_type_id\":\"credit_card\",\"transaction_amount\":778.00}");
+                        + "\"payment_type_id\":\"credit_card\",\"transaction_amount\":778.00,"
+                        + "\"external_reference\":\"0192f3a1-4444-7000-8000-000000000004\","
+                        + "\"date_last_updated\":\"2026-12-30T12:00:00.000-04:00\"}");
 
         var payment = adapter.getPayment("123");
 
@@ -115,6 +117,8 @@ class MercadoPagoAdapterTest {
         assertThat(payment.providerStatus()).isEqualTo("approved");
         assertThat(payment.method()).isEqualTo("CREDIT_CARD");
         assertThat(payment.amount()).isEqualTo("778.00");
+        assertThat(payment.externalReference()).isEqualTo("0192f3a1-4444-7000-8000-000000000004");
+        assertThat(payment.providerUpdatedAt()).isEqualTo(Instant.parse("2026-12-30T16:00:00Z"));
     }
 
     @Test

@@ -109,7 +109,7 @@ public class MercadoPagoAdapter implements PaymentProvider {
             throw new PaymentProviderException("Mercado Pago returned an invalid payment");
         }
         return new Payment(String.valueOf(payment.id()), payment.status(), method(payment),
-                money(payment.transactionAmount()));
+                money(payment.transactionAmount()), payment.externalReference(), instant(payment.dateLastUpdated()));
     }
 
     @Override
@@ -183,7 +183,7 @@ public class MercadoPagoAdapter implements PaymentProvider {
     public List<Payment> findPayments(String externalReference) {
         return searchPayments(externalReference).stream()
                 .map(payment -> new Payment(String.valueOf(payment.id()), payment.status(), method(payment),
-                        money(payment.transactionAmount())))
+                        money(payment.transactionAmount()), payment.externalReference(), instant(payment.dateLastUpdated())))
                 .toList();
     }
 
@@ -288,6 +288,10 @@ public class MercadoPagoAdapter implements PaymentProvider {
         return amount == null ? null : amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
+    private static Instant instant(OffsetDateTime value) {
+        return value == null ? null : value.toInstant();
+    }
+
     private void requireConfigured() {
         if (!properties.configured()) {
             throw new PaymentProviderException("Mercado Pago credentials are not configured");
@@ -348,7 +352,14 @@ public class MercadoPagoAdapter implements PaymentProvider {
             String paymentTypeId,
             BigDecimal transactionAmount,
             OffsetDateTime dateOfExpiration,
-            String externalReference) {}
+            String externalReference,
+            OffsetDateTime dateLastUpdated) {
+        PaymentResponse(Long id, String status, String paymentMethodId, String paymentTypeId,
+                BigDecimal transactionAmount, OffsetDateTime dateOfExpiration, String externalReference) {
+            this(id, status, paymentMethodId, paymentTypeId, transactionAmount, dateOfExpiration,
+                    externalReference, null);
+        }
+    }
 
     record PaymentSearchResponse(List<PaymentResponse> results) {}
 

@@ -55,7 +55,7 @@ Este perfil define el trabajo ejecutable desde el lunes 14 de diciembre de 2026 
 - Contenido informativo y FAQ suficientes para el recorrido de demo; acceso al canal externo de contacto cuando corresponda.
 - Prueba de extremo a extremo con credenciales de prueba y datos sintéticos. Nunca se marca un pedido como pagado por el retorno del navegador.
 
-**Fuera de esta entrega:** revisión de certificaciones (#14); soporte persistido y correo (#21); panel de operaciones (#26); ampliación a un segundo país y preparación de sus datos ambientales adicionales (#5 y #30; el paquete inicial de factores para México forma parte de esta demo); reembolsos administrativos y reconciliación programada (#19); y eco-wallet o comparación independiente (#9 y #22). La reconstrucción de contenido se hace manualmente según #29. La protección de pago tardío sin stock descrita en §10.4 sí forma parte de la demo. Los datos de demo no usan certificaciones ni comparaciones ambientales sin fuente verificable.
+**Fuera de esta entrega:** revisión de certificaciones (#14); soporte persistido y correo (#21); panel de operaciones (#26); ampliación a un segundo país y preparación de sus datos ambientales adicionales (#5 y #30; el paquete inicial de factores para México forma parte de esta demo); reembolsos administrativos y reconciliación programada; y eco-wallet o comparación independiente (#9 y #22). La reconstrucción de contenido se hace manualmente según #29. La protección de pago tardío sin stock descrita en §10.4 sí forma parte de la demo. Los datos de demo no usan certificaciones ni comparaciones ambientales sin fuente verificable.
 
 ---
 
@@ -866,11 +866,11 @@ La preferencia incluye: `external_reference = order.id`; los ítems con precio e
 
 ### 10.5 Reconciliación
 
-En la demo, el endpoint `POST /orders/{id}/sync` permite a la persona volver a consultar el estado con Mercado Pago y entrega el pago verificado al manejador idempotente compartido (`PaymentEventHandler`). El webhook de #19 debe consultar el pago directamente con Mercado Pago y entregar su resultado al mismo manejador; la verificación de firma y la deduplicación de `provider_events` pertenecen al controlador/adaptador del webhook. La tarea periódica de conciliación se registra en el issue posterior #19; el recorrido de demo funciona con sincronización bajo demanda.
+En la demo, el endpoint `POST /orders/{id}/sync` permite a la persona volver a consultar el estado con Mercado Pago y entrega el pago verificado al manejador idempotente compartido (`PaymentEventHandler`). El webhook definido en #19 consulta el pago directamente con Mercado Pago y entrega su resultado al mismo manejador; la verificación de firma y la deduplicación de `provider_events` pertenecen al controlador/adaptador del webhook. La conciliación periódica queda fuera de la demo; el recorrido funciona con webhook y sincronización bajo demanda.
 
-### 10.6 Reembolsos administrativos — posterior a la demo (#19)
+### 10.6 Reembolsos administrativos — posterior a la demo
 
-La demo solo implementa el reembolso idempotente por pago tardío sin stock descrito en §10.4. Reembolsos iniciados por administradores, reposición de stock y devoluciones se definen en #19 antes de implementarse.
+La demo solo implementa el reembolso idempotente por pago tardío sin stock descrito en §10.4. Reembolsos iniciados por administradores, reposición de stock y devoluciones quedan fuera de esta entrega.
 
 ---
 
@@ -905,7 +905,7 @@ La demo carga el stock inicial como dato reproducible y permite ajustes por BRAN
 
 Para MX el inventario es compartido por SKU. El país del pedido debe estar habilitado y el SKU debe tener precio en ese país. El ajuste recibe `stock_on_hand` y devuelve `stock_on_hand`, `stock_reserved` y `available_quantity`.
 
-El servicio de inventario reserva las líneas persistidas del pedido dentro de la transacción del checkout. Consumo, liberación y nueva reserva por pago tardío deben ejecutarse en la misma transacción que la transición del pedido. La tarea de vencimiento consulta el puerto `ReservationPaymentProbe` antes de liberar. Sin un adaptador de consulta disponible, o ante un fallo, conserva la reserva para el siguiente intento. La conexión real al proveedor corresponde a #18 y la conciliación de pagos a #19.
+El servicio de inventario reserva las líneas persistidas del pedido dentro de la transacción del checkout. Consumo, liberación y nueva reserva por pago tardío deben ejecutarse en la misma transacción que la transición del pedido. La tarea de vencimiento consulta el puerto `ReservationPaymentProbe` antes de liberar. Sin un adaptador de consulta disponible, o ante un fallo, conserva la reserva para el siguiente intento. El checkout y la conexión al proveedor se implementaron en #18; el webhook y la sincronización de pagos se implementan en #19.
 
 ---
 
@@ -1115,7 +1115,7 @@ Si el segundo intento tiene éxito, se descarta el motivo técnico del primero. 
 
 ### 18.2 Política Backend → Mercado Pago
 
-Timeout de 10 segundos. Se reintentan lecturas una vez; la creación de preferencias y los reembolsos usan claves idempotentes estables y solo se repiten con la misma clave. Falla definitiva → `502 PAYMENT_PROVIDER_ERROR`. Si no se puede confirmar el reembolso por pago tardío, queda en `REQUESTED`, el Backend conserva el estado y la clave, registra una alerta operativa y muestra que el reembolso sigue en proceso. La conciliación periódica pertenece a #19, posterior a la demo.
+Timeout de 10 segundos. Se reintentan lecturas una vez; la creación de preferencias y los reembolsos usan claves idempotentes estables y solo se repiten con la misma clave. Falla definitiva → `502 PAYMENT_PROVIDER_ERROR`. Si no se puede confirmar el reembolso por pago tardío, queda en `REQUESTED`, el Backend conserva el estado y la clave, registra una alerta operativa y muestra que el reembolso sigue en proceso. La conciliación periódica es posterior a la demo.
 
 ### 18.3 Consistencia PostgreSQL ↔ Mercado Pago (sin transacción distribuida)
 
@@ -1217,7 +1217,7 @@ La recuperación de la base de datos depende de las opciones del proveedor.
 - Demo: API pública de catálogo, precios y stock; perfiles CUSTOMER y direcciones; cotización, checkout idempotente, reserva, Mercado Pago, webhook y sincronización bajo demanda; cálculo de impacto; puerta Backend para IA, límites y fallback.
 - Contrato Backend ↔ IA Core: normalización, validación de la respuesta, política de timeout, reintento y fallback, y la construcción final de `escalation_reasons`.
 - Migraciones, contratos OpenAPI, datos de demo reproducibles, health, secretos y despliegue manual. Trabajos durables para vencer reservas y procesar pagos tardíos de forma idempotente.
-- El catálogo administrativo y las imágenes públicas de producto forman parte de la demo (#25). Email, certificaciones, operaciones administrativas ajenas al catálogo, reembolsos administrativos y reconciliación programada conservan sus tickets posteriores (#14, #19, #21 y #26).
+- El catálogo administrativo y las imágenes públicas de producto forman parte de la demo (#25). Email, certificaciones y operaciones administrativas ajenas al catálogo conservan sus tickets posteriores (#14, #21 y #26). Los reembolsos administrativos y la reconciliación programada quedan fuera de la demo.
 - Configuración de Render, Neon, Cloudflare y UptimeRobot; validación y despliegue manuales.
 
 ### Squad IA Core

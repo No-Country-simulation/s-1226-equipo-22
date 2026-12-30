@@ -11,6 +11,7 @@ import app.ecoshop.backend.payment.PaymentProvider;
 import app.ecoshop.backend.security.CurrentUser;
 import java.util.List;
 import java.util.UUID;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -49,6 +50,8 @@ class OrderPaymentIntegrationTest {
     OrderPaymentService orderPayments;
     @Autowired
     PaymentEventHandler paymentEvents;
+    @Autowired
+    PaymentWebhookTransactionService webhookTransactions;
 
     @MockitoBean
     MercadoPagoAdapter provider;
@@ -158,6 +161,40 @@ class OrderPaymentIntegrationTest {
                 new PaymentProvider.Payment("pay-direct", "approved", "credit_card", "778.00")).status())
                 .isEqualTo("PAID");
         assertThat(count("order_fulfillments")).isEqualTo(1);
+    }
+
+    @Test
+    void webhookEventIsDeduplicatedAtomicallyWithOrderAndStockEffects() {
+        UUID orderId = createPendingOrder();
+        var payment = new PaymentProvider.Payment("webhook-pay-1", "approved", "CREDIT_CARD", "778.00",
+                orderId.toString(), Instant.parse("2026-12-30T12:00:00Z"));
+
+        webhookTransactions.process(payment);
+        webhookTransactions.process(payment);
+
+        assertThat(db.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId))
+                .isEqualTo("PAID");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(8);
+        assertThat(count("order_fulfillments")).isEqualTo(1);
+        assertThat(count("provider_events")).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT processing_result FROM provider_events", String.class))
+                .isEqualTo("PROCESSED");
+    }
+
+    @Test
+    void webhookForUnknownOrderIsPersistedWithoutChangingInventory() {
+        var payment = new PaymentProvider.Payment("unknown-order-pay", "approved", "CREDIT_CARD", "778.00",
+                UUID.randomUUID().toString(), Instant.parse("2026-12-30T12:00:00Z"));
+
+        webhookTransactions.process(payment);
+
+        assertThat(count("provider_events")).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT processing_result FROM provider_events", String.class))
+                .isEqualTo("IGNORED_UNKNOWN_ORDER");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(10);
+        assertThat(count("order_fulfillments")).isZero();
     }
 
     @Test

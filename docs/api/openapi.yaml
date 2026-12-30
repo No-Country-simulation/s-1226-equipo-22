@@ -622,7 +622,8 @@ paths:
         pasa a PAID; sin stock se solicita un reembolso idempotente
         (LATE_PAYMENT_NO_STOCK) y el pedido conserva EXPIRED sin marcarse como pagado.
         Limitado a una verificación cada 10 segundos por usuario (429 RATE_LIMITED). El
-        webhook y la conciliación periódica corresponden al issue #19.
+        webhook del proveedor usa este mismo manejador idempotente; la reconciliación
+        automática programada queda fuera de la demo.
       security:
         - bearerAuth: []
       parameters:
@@ -650,6 +651,81 @@ paths:
           $ref: "#/components/responses/OrderNotFound"
         "429":
           $ref: "#/components/responses/OrderSyncRateLimited"
+  /api/v1/webhooks/mercadopago:
+    post:
+      tags: [checkout]
+      operationId: receiveMercadoPagoWebhook
+      summary: Verifica la notificación y consulta el pago con Mercado Pago
+      description: >
+        La firma se valida con MP_WEBHOOK_SECRET. El cuerpo y los parámetros solo
+        identifican el pago: el Backend consulta su estado y external_reference al
+        proveedor antes de aplicar el manejador idempotente compartido con /orders/{id}/sync.
+        Los eventos duplicados se aceptan sin repetir efectos y los pedidos desconocidos
+        quedan registrados como ignorados. El parámetro country debe ser el país de demo.
+      parameters:
+        - name: country
+          in: query
+          required: true
+          schema:
+            type: string
+          description: País de demo asociado a la preferencia.
+        - name: data.id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Identificador del pago incluido en el manifiesto de firma.
+        - name: x-request-id
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: x-signature
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                  example: payment
+                data:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      example: "123456789"
+      responses:
+        "200":
+          description: Notificación recibida, procesada, duplicada o ignorada.
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          description: Firma inválida.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Falló la consulta del pago o la persistencia; el proveedor puede reintentar.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     buildKey:
