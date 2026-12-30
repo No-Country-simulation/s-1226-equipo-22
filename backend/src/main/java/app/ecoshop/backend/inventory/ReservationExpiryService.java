@@ -42,7 +42,8 @@ public class ReservationExpiryService {
         if (!expiry.equals(candidate.expiresAt()) || expiry.isAfter(now)) return;
         if (result.state() == ReservationPaymentProbe.State.NO_PAYMENT) {
             inventory.release(candidate.orderId());
-            db.update("update orders set status = 'EXPIRED' where id = ?", candidate.orderId());
+            db.update("update orders set status = 'EXPIRED', expired_at = now(), updated_at = now() where id = ?",
+                    candidate.orderId());
         } else if (result.state() == ReservationPaymentProbe.State.PENDING_CASH
                 && result.cashExpiresAt() != null) {
             Instant extended = result.cashExpiresAt().plusSeconds(3600);

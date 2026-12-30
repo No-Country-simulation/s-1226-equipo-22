@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: EcoShop API
-  version: 1.3.0
+  version: 1.4.0
   description: >
     Contrato del backend. Incluye health y sobre de error común (issue #4), identidad
     CUSTOMER con JWT de Auth0: perfil y direcciones propias (issue #7), cotización previa
-    de checkout de solo lectura (issue #31) y creación del pedido PENDING_PAYMENT con pago
-    seguro mediante Mercado Pago (issue #18).
+    de checkout de solo lectura (issue #31), creación del pedido PENDING_PAYMENT con pago
+    seguro mediante Mercado Pago (issue #18) y verificación bajo demanda del pago con
+    protección de pagos tardíos sin stock (issue #18).
 servers:
   - url: http://localhost:8080
     description: Local
@@ -17,8 +18,9 @@ tags:
     description: Perfil y direcciones del cliente autenticado (requieren JWT de Auth0)
   - name: checkout
     description: >
-      Cotización previa sin efectos (issue #31) y creación del pedido PENDING_PAYMENT con
-      preferencia de pago (issue #18).
+      Cotización previa sin efectos (issue #31), creación del pedido PENDING_PAYMENT con
+      preferencia de pago (issue #18) y verificación bajo demanda del pago con protección
+      de pagos tardíos sin stock (issue #18).
   - name: agent
     description: >
       Puerta Backend del agente de IA (issue #16). El navegador solo llama a este endpoint;
@@ -606,6 +608,48 @@ paths:
           $ref: "#/components/responses/PaymentProviderError"
         "503":
           $ref: "#/components/responses/PaymentUnavailable"
+  /api/v1/orders/{id}/sync:
+    post:
+      tags: [checkout]
+      operationId: syncOrderPayment
+      summary: Verifica el pago del pedido y aplica la protección de pagos tardíos
+      description: >
+        Requiere sesión CUSTOMER y solo permite verificar el propio pedido. Consulta a
+        Mercado Pago los pagos asociados al pedido. Si hay un pago aprobado, un pedido
+        PENDING_PAYMENT pasa a PAID consumiendo el stock reservado y creando las entregas
+        por marca. Un pago aprobado sobre un pedido EXPIRED dentro de la ventana de pago
+        tardío intenta reservar de nuevo el inventario: con stock disponible el pedido
+        pasa a PAID; sin stock se solicita un reembolso idempotente
+        (LATE_PAYMENT_NO_STOCK) y el pedido conserva EXPIRED sin marcarse como pagado.
+        Limitado a una verificación cada 10 segundos por usuario (429 RATE_LIMITED). El
+        webhook y la conciliación periódica corresponden al issue #19.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Identificador del pedido del cliente autenticado.
+      responses:
+        "200":
+          description: Pedido canónico con el estado resultante de la verificación
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/OrderNotFound"
+        "429":
+          $ref: "#/components/responses/OrderSyncRateLimited"
 components:
   securitySchemes:
     buildKey:
@@ -800,6 +844,38 @@ components:
             error:
               code: SERVICE_UNAVAILABLE
               message: El pago no está disponible con la configuración actual.
+    OrderNotFound:
+      description: El pedido no existe o no pertenece al cliente autenticado
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: ORDER_NOT_FOUND
+              message: No se encontró el pedido.
+    OrderSyncRateLimited:
+      description: Límite de verificaciones alcanzado (una cada 10 segundos por usuario)
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+        Retry-After:
+          description: Segundos antes de reintentar
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Se alcanzó el límite de verificaciones. Intente nuevamente en unos segundos.
   schemas:
     AgentChatRequest:
       type: object

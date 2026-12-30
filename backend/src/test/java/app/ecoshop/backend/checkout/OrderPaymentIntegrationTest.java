@@ -1,0 +1,209 @@
+package app.ecoshop.backend.checkout;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import app.ecoshop.backend.payment.MercadoPagoAdapter;
+import app.ecoshop.backend.payment.PaymentProvider;
+import app.ecoshop.backend.security.CurrentUser;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/**
+ * Confirmación de pago y protección de pagos tardíos contra PostgreSQL (ARCHITECTURE §7.2, §10.4, §10.5):
+ * un pago aprobado lleva el pedido a {@code PAID} consumiendo el stock reservado y creando las entregas;
+ * sobre un pedido {@code EXPIRED} se intenta reservar de nuevo el inventario y, si no alcanza, se
+ * solicita un reembolso idempotente conservando el pedido {@code EXPIRED}. El proveedor de pagos se
+ * sustituye por un mock para no depender de la red y el límite de verificaciones se desactiva.
+ */
+@SpringBootTest(properties = {
+        "ecoshop.demo.country=MX", "ecoshop.demo.currency=MXN", "ecoshop.payment.access-token=TEST-TOKEN"})
+@Testcontainers(disabledWithoutDocker = true)
+class OrderPaymentIntegrationTest {
+
+    private static final String SUBJECT = "auth|order-payment";
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
+
+    @Autowired
+    JdbcTemplate db;
+    @Autowired
+    CheckoutService checkout;
+    @Autowired
+    OrderPaymentService orderPayments;
+
+    @MockitoBean
+    MercadoPagoAdapter provider;
+    @MockitoBean
+    OrderSyncRateLimiter limiter;
+
+    private final CurrentUser buyer = new CurrentUser(SUBJECT, "buyer@example.invalid", true);
+    private UUID brand;
+    private UUID product;
+    private UUID sku;
+    private UUID address;
+
+    @BeforeEach
+    void seed() {
+        db.execute("truncate refund_operations, order_fulfillments, provider_events, idempotency_keys, "
+                + "payments, stock_reservations, order_items, orders, product_prices, product_skus, products, "
+                + "categories, brands, shipping_rates, addresses, users cascade");
+        UUID category = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        brand = UUID.randomUUID();
+        product = UUID.randomUUID();
+        sku = UUID.randomUUID();
+        address = UUID.randomUUID();
+        db.update("INSERT INTO brands(id,slug,name,status) VALUES (?, 'order-payment-brand', 'Marca', 'ACTIVE')",
+                brand);
+        db.update("INSERT INTO categories(id,slug,name) VALUES (?, 'order-payment-category', 'Categoría')",
+                category);
+        db.update("INSERT INTO products(id,brand_id,category_id,slug,name,status) "
+                + "VALUES (?, ?, ?, 'order-payment-product', 'Producto', 'ACTIVE')", product, brand, category);
+        db.update("INSERT INTO product_skus(id,product_id,sku_code,stock_on_hand,stock_reserved) "
+                + "VALUES (?, ?, 'ORDER-PAYMENT-1', 10, 0)", sku, product);
+        db.update("INSERT INTO product_prices(id,sku_id,country,currency,amount) VALUES (?, ?, 'MX', 'MXN', 349)",
+                UUID.randomUUID(), sku);
+        db.update("INSERT INTO shipping_rates(id,brand_id,country,amount) VALUES (?, ?, 'MX', 80)",
+                UUID.randomUUID(), brand);
+        db.update("INSERT INTO users(id,auth_subject,email) VALUES (?, ?, 'buyer@example.invalid')", user, SUBJECT);
+        db.update("INSERT INTO addresses(id,user_id,country,recipient_name,line1,city,state_region,postal_code,phone) "
+                + "VALUES (?, ?, 'MX', 'Buyer', 'Calle 1', 'Ciudad', 'Estado', '00000', '5555555555')", address, user);
+    }
+
+    private CheckoutModels.Request request() {
+        return new CheckoutModels.Request("MX", List.of(new CheckoutModels.Line(sku, 2)), address, "MERCADO_PAGO",
+                List.of(new CheckoutModels.ExpectedLine(sku, 2, "349.00", "698.00")), "80.00",
+                new CheckoutModels.ExpectedTotal("778.00", "MXN"));
+    }
+
+    private UUID createPendingOrder() {
+        when(provider.createCheckout(any()))
+                .thenReturn(new PaymentProvider.CheckoutResult("pref-1", "https://mp.example/pay"));
+        return checkout.confirm("key-1", request(), buyer).id();
+    }
+
+    private void approveProviderPayment(UUID orderId) {
+        when(provider.findPayments(orderId.toString()))
+                .thenReturn(List.of(new PaymentProvider.Payment("pay-1", "approved", "credit_card", "778.00")));
+    }
+
+    /** Simula el vencimiento de la reserva: el pedido pasa a EXPIRED y el stock reservado se libera. */
+    private void expireOrder(UUID orderId) {
+        db.update("UPDATE stock_reservations SET status = 'RELEASED' WHERE order_id = ?", orderId);
+        db.update("UPDATE product_skus SET stock_reserved = stock_reserved - 2 WHERE id = ?", sku);
+        db.update("UPDATE orders SET status = 'EXPIRED', expired_at = now() WHERE id = ?", orderId);
+    }
+
+    private long count(String table) {
+        return db.queryForObject("SELECT count(*) FROM " + table, Long.class);
+    }
+
+    @Test
+    void marksAPendingPaymentOrderAsPaidConsumingStockAndCreatingFulfillments() {
+        UUID orderId = createPendingOrder();
+        approveProviderPayment(orderId);
+
+        var response = orderPayments.sync(orderId, buyer);
+
+        assertThat(response.status()).isEqualTo("PAID");
+        assertThat(response.payment().status()).isEqualTo("APPROVED");
+        assertThat(response.payment().method()).isEqualTo("credit_card");
+        assertThat(response.fulfillments()).hasSize(1);
+        assertThat(response.fulfillments().get(0).shippingCost()).isEqualTo("80.00");
+
+        assertThat(db.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId))
+                .isEqualTo("PAID");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(8);
+        assertThat(db.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isZero();
+        assertThat(db.queryForObject("SELECT status FROM stock_reservations WHERE order_id = ?", String.class,
+                orderId)).isEqualTo("CONSUMED");
+        assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("APPROVED");
+        assertThat(count("order_fulfillments")).isEqualTo(1);
+    }
+
+    @Test
+    void reactivatesAnExpiredOrderWhenStockIsAvailable() {
+        UUID orderId = createPendingOrder();
+        expireOrder(orderId);
+        approveProviderPayment(orderId);
+
+        var response = orderPayments.sync(orderId, buyer);
+
+        assertThat(response.status()).isEqualTo("PAID");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isEqualTo(8);
+        assertThat(db.queryForObject("SELECT stock_reserved FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isZero();
+        assertThat(db.queryForObject("SELECT status FROM stock_reservations WHERE order_id = ?", String.class,
+                orderId)).isEqualTo("CONSUMED");
+        assertThat(count("order_fulfillments")).isEqualTo(1);
+        assertThat(count("refund_operations")).isZero();
+    }
+
+    @Test
+    void refundsIdempotentlyWhenALatePaymentHasNoStock() {
+        UUID orderId = createPendingOrder();
+        expireOrder(orderId);
+        db.update("UPDATE product_skus SET stock_on_hand = 0 WHERE id = ?", sku);
+        approveProviderPayment(orderId);
+        when(provider.refund(any()))
+                .thenReturn(new PaymentProvider.RefundResult("ref-1", "approved"));
+
+        var response = orderPayments.sync(orderId, buyer);
+
+        assertThat(response.status()).isEqualTo("EXPIRED");
+        assertThat(db.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId))
+                .isEqualTo("EXPIRED");
+        assertThat(db.queryForObject("SELECT refund_reason FROM orders WHERE id = ?", String.class, orderId))
+                .isEqualTo("LATE_PAYMENT_NO_STOCK");
+        assertThat(db.queryForObject("SELECT status FROM refund_operations WHERE order_id = ?", String.class,
+                orderId)).isEqualTo("CONFIRMED");
+        assertThat(db.queryForObject("SELECT provider_refund_id FROM refund_operations WHERE order_id = ?",
+                String.class, orderId)).isEqualTo("ref-1");
+        assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
+                .isEqualTo("REFUNDED");
+        assertThat(db.queryForObject("SELECT stock_on_hand FROM product_skus WHERE id = ?", Integer.class, sku))
+                .isZero();
+        assertThat(count("order_fulfillments")).isZero();
+
+        // Una segunda verificación no repite el reembolso ni cambia el pedido.
+        var replay = orderPayments.sync(orderId, buyer);
+
+        assertThat(replay.status()).isEqualTo("EXPIRED");
+        assertThat(count("refund_operations")).isEqualTo(1);
+        verify(provider, times(1)).refund(any());
+    }
+
+    @Test
+    void replayingTheSyncOnAPaidOrderDoesNotRepeatEffects() {
+        UUID orderId = createPendingOrder();
+        approveProviderPayment(orderId);
+
+        orderPayments.sync(orderId, buyer);
+        var replay = orderPayments.sync(orderId, buyer);
+
+        assertThat(replay.status()).isEqualTo("PAID");
+        assertThat(count("order_fulfillments")).isEqualTo(1);
+        assertThat(count("refund_operations")).isZero();
+        verify(provider, times(1)).findPayments(orderId.toString());
+    }
+}
