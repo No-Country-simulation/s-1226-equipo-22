@@ -17,7 +17,12 @@ export const homeDataProvider: HomeDataProvider = {
     const query = new URLSearchParams({ sort: "name_asc", page_size: "4" });
     const [page, facets] = await Promise.all([getProducts(query, signal), getFacets(signal)]);
     const products = page.items ?? [];
-    const prices = await livePrices(products.map((item) => item.skus?.[0]?.id ?? ""), signal);
+    let prices: Awaited<ReturnType<typeof livePrices>> = [];
+    try {
+      prices = await livePrices(products.map((item) => item.skus?.[0]?.id ?? ""), signal);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+    }
     const current = new Map(prices.map((price) => [price.sku_id, price]));
     return {
       source: "api",

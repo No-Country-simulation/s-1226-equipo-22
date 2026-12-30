@@ -82,11 +82,15 @@ server.listen(0, "127.0.0.1", async () => {
         const alternative = { ...products[0], id: "alternative-product", slug: "botella-alternativa", name: "Botella alternativa", skus: [{ id: "sku-alternative" }] };
         const priceRequests = [];
         const requestedPages = [];
+        let failNextPriceRequest = false;
         const environmentalCases = {
           "sin-huella": { impact: null, materials: [] },
           declarada: { impact: { footprint_kg_co2e: "1.20", quality: "DECLARED", level: "UNRATED" }, materials: [] },
           "sin-linea-base": { impact: { footprint_kg_co2e: "1.20", quality: "ESTIMATED", level: "UNRATED", category_baseline_kg_co2e: null, avoided_vs_baseline_kg_co2e: null }, materials: [] },
           "ahorro-cero": { impact: { footprint_kg_co2e: "1.20", quality: "ESTIMATED", level: "LOW_IMPACT", category_baseline_kg_co2e: "1.20", avoided_vs_baseline_kg_co2e: "0.00" }, materials: [] },
+          "ahorro-negativo": { impact: { footprint_kg_co2e: "1.50", quality: "ESTIMATED", level: "HIGH_IMPACT", category_baseline_kg_co2e: "1.20", avoided_vs_baseline_kg_co2e: "-0.30" }, materials: [] },
+          "ahorro-positivo": { impact: { footprint_kg_co2e: "0.90", quality: "ESTIMATED", level: "LOW_IMPACT", category_baseline_kg_co2e: "1.20", avoided_vs_baseline_kg_co2e: "0.30" }, materials: [] },
+          "ahorro-positivo-sin-base": { impact: { footprint_kg_co2e: "0.90", quality: "ESTIMATED", level: "LOW_IMPACT", category_baseline_kg_co2e: null, avoided_vs_baseline_kg_co2e: "0.30" }, materials: [] },
           neutral: { impact: { footprint_kg_co2e: "1.20", quality: "VERIFIED", level: "NEUTRAL" }, materials: [] },
           incompleto: { impact: { footprint_kg_co2e: "1.20", quality: "ESTIMATED", level: "UNRATED" }, materials: [] },
         };
@@ -97,6 +101,10 @@ server.listen(0, "127.0.0.1", async () => {
           if (pathname.endsWith("/prices")) {
             const ids = url.searchParams.get("ids")?.split(",") ?? [];
             priceRequests.push(ids);
+            if (failNextPriceRequest) {
+              failNextPriceRequest = false;
+              return route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "No disponible" } } });
+            }
             return route.fulfill({ json: ids.map((sku_id) => ({ sku_id, price: { amount: sku_id === "sku-detail-blue" ? "249.00" : "399.00", currency: "MXN" }, available_quantity: 4, in_stock: true })) });
           }
           const alternativesMatch = pathname.match(/\/catalog\/products\/([^/]+)\/alternatives$/);
@@ -118,6 +126,7 @@ server.listen(0, "127.0.0.1", async () => {
         });
         page.setDefaultTimeout(15000);
         const audit = async () => {
+          await page.waitForFunction(() => document.title.trim().length > 0);
           await page.addScriptTag({ path: axe });
           const result = await page.evaluate(async () => ({
             scrollWidth: document.documentElement.scrollWidth,
@@ -172,6 +181,12 @@ server.listen(0, "127.0.0.1", async () => {
         await page.getByRole("button", { name: "Quitar" }).click();
         await page.getByText("Tu carrito está vacío.").waitFor();
         await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+        failNextPriceRequest = true;
+        await page.goto(base + "/?priceFailure=1");
+        await page.getByRole("heading", { name: "Botella reutilizable" }).waitFor();
+        await page.getByText("Precio no disponible").first().waitFor();
+        await page.getByText("Disponibilidad no disponible").first().waitFor();
+        await page.getByRole("link", { name: "Moda sostenible" }).waitFor();
         await page.locator("#marcas").getByRole("link", { name: /EcoMarca/ }).click();
         await page.waitForURL(/brand=ecomarca/);
         await page.getByRole("heading", { name: "Botella reutilizable" }).waitFor();
@@ -206,7 +221,14 @@ server.listen(0, "127.0.0.1", async () => {
         await page.getByText(/Sin nivel de referencia/).waitFor();
         assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
         await page.goto(base + "/product?slug=ahorro-cero");
-        await page.getByText(/Ahorro estimado de 0\.00/).waitFor();
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
+        await page.goto(base + "/product?slug=ahorro-negativo");
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
+        await page.goto(base + "/product?slug=ahorro-positivo");
+        await page.getByText("Ahorro estimado de 0.30 kg CO₂e frente a un producto de referencia de la categoría.").waitFor();
+        await page.getByText("Estimada · Menor impacto").waitFor();
+        await page.goto(base + "/product?slug=ahorro-positivo-sin-base");
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
         await page.goto(base + "/product?slug=neutral");
         await page.getByText(/Compensado según certificación verificada/).waitFor();
         await page.goto(base + "/product?slug=incompleto");

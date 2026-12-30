@@ -65,6 +65,14 @@ export default function ProductDetail() {
   const live = pricedSku === sku?.id ? prices[sku?.id ?? ""] : undefined;
   const certs = currentCertifications(product);
   const impact = product.impact;
+  const avoided = Number(impact?.avoided_vs_baseline_kg_co2e);
+  const baseline = Number(impact?.category_baseline_kg_co2e);
+  const hasPositiveSavings = Boolean(
+    impact?.avoided_vs_baseline_kg_co2e?.trim() &&
+      impact.category_baseline_kg_co2e?.trim() &&
+      Number.isFinite(avoided) && avoided > 0 &&
+      Number.isFinite(baseline) && baseline > 0,
+  );
   const add = () => {
     if (!sku?.id || !live?.in_stock || !live.price?.amount || !live.price.currency) return;
     const cartProduct: HomeProduct = { id: sku.id, name: product.name ?? "Producto", brand: product.brand?.name ?? "", category: product.category?.slug ?? "", image: null, filePath: images[0]?.file_path ?? null, price: Number(live.price.amount), currency: live.price.currency };
@@ -96,7 +104,7 @@ export default function ProductDetail() {
           <h2 id="impact-title">Impacto ambiental</h2>
           <strong className={styles.footprint}>{impact?.footprint_kg_co2e ? `${impact.footprint_kg_co2e} kg CO₂e` : "Sin dato disponible"}</strong>
           <p>{impact ? `${qualityLabel(impact.quality)} · ${impactLabel(impact.level)}` : "No se publica una estimación para este producto."}</p>
-          {impact?.avoided_vs_baseline_kg_co2e && impact.category_baseline_kg_co2e && <p>Ahorro estimado de {impact.avoided_vs_baseline_kg_co2e} kg CO₂e frente a un producto de referencia de la categoría.</p>}
+          {hasPositiveSavings && <p>Ahorro estimado de {impact?.avoided_vs_baseline_kg_co2e} kg CO₂e frente a un producto de referencia de la categoría.</p>}
           <dl><dt>Materiales</dt><dd>{product.materials?.length ? product.materials.map((material) => `${material.name ?? material.code}${material.is_packaging ? " (empaque)" : ""}`).join(", ") : "Sin información disponible"}</dd><dt>Origen</dt><dd>{product.origin_country ?? "Sin información disponible"}</dd><dt>Transporte</dt><dd>{product.transport_mode ?? "Sin información disponible"}</dd></dl>
           <Link href="/information">Ver metodología, fuentes y límites ambientales →</Link>
           {certs.length > 0 && <div className={styles.certs}><h3>Certificaciones verificadas y vigentes</h3>{certs.map((cert, index) => <p key={`${cert.type}-${index}`}>{cert.type} · {cert.issuer}{cert.valid_until ? ` · Válida hasta ${cert.valid_until}` : ""}</p>)}</div>}
