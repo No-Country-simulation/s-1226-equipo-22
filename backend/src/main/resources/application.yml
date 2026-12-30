@@ -36,6 +36,13 @@ logging:
 ecoshop:
   inventory:
     reservation-ttl-minutes: ${RESERVATION_TTL_MINUTES:30}
+  payment:
+    access-token: ${MP_ACCESS_TOKEN:}
+    webhook-secret: ${MP_WEBHOOK_SECRET:}
+    base-url: ${MP_BASE_URL:https://api.mercadopago.com}
+    notification-url: ${MP_NOTIFICATION_URL:}
+    back-url-base: ${MP_BACK_URL_BASE:}
+    timeout-seconds: ${MP_TIMEOUT_SECONDS:10}
   demo:
     country: ${ECOSHOP_DEMO_COUNTRY:DEMO_COUNTRY}
     currency: ${ECOSHOP_DEMO_CURRENCY:DEMO_CURRENCY}
