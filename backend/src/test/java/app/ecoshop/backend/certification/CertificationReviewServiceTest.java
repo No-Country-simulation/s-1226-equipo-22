@@ -21,8 +21,8 @@ class CertificationReviewServiceTest {
             impact, new DemoProperties("MX", "MXN"), new ObjectMapper());
     private final UUID id = UUID.randomUUID();
     private void pending(String status, LocalDate until) {
-        var user = mock(User.class);
-        when(user.id()).thenReturn(UUID.randomUUID());
+        var user = new User(UUID.randomUUID(), "auth|admin", "admin@example.invalid", true,
+                "Admin", true, null, null);
         when(auth.requireAdmin()).thenReturn(user);
         when(repo.find(id, true)).thenReturn(Optional.of(new CertificationRepository.Certification(
                 id, UUID.randomUUID(), "LCA_REPORT", status, "issuer", "number", until,
