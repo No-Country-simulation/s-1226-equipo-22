@@ -18,11 +18,6 @@ export default function HomeContent({
   initialData: HomeData;
 }) {
   const { data, error, loading, retry } = useHomeData(initialData);
-  if (loading) return <LoadingState />;
-  if (error)
-    return (
-      <ErrorState message="No pudimos cargar la portada." onRetry={retry} />
-    );
   return (
     <>
       <Hero />
@@ -58,6 +53,8 @@ export default function HomeContent({
               </Link>
             ))}
           </div>
+          {loading && <LoadingState />}
+          {error && <ErrorState message="No pudimos cargar las categorías." onRetry={retry} />}
         </section>
         <section className={styles.section}>
           <div className={styles.heading}>
@@ -69,11 +66,9 @@ export default function HomeContent({
               Contenido de demostración · Precios ilustrativos en MXN
             </p>
           )}
-          <div className={styles.products}>
-            {data.products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          {loading ? <LoadingState /> : error ? <ErrorState message="No pudimos cargar los productos destacados." onRetry={retry} /> : <div className={styles.products}>
+            {data.products.map((product) => <ProductCard key={product.id} product={product} />)}
+          </div>}
         </section>
         <section id="impacto" className={styles.impact}>
           <Image

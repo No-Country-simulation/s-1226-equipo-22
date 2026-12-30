@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { homeDataProvider, type HomeData } from "./home-data";
+import { homeDataProvider } from "./home-api-data";
+import type { HomeData } from "./home-data";
 
 export function useHomeData(initialData: HomeData) {
   const [data, setData] = useState(initialData);

@@ -13,6 +13,11 @@ export type HomeProduct = {
   image: string | null;
   filePath?: string | null;
   category: string;
+  skuId?: string;
+  livePrice?: string | null;
+  inStock?: boolean | null;
+  footprint?: string | null;
+  impactQuality?: string | null;
 };
 export type HomeData = {
   source: "demo" | "api";
@@ -21,7 +26,6 @@ export type HomeData = {
   brands: string[];
 };
 
-// Replace this provider when the public catalog export is in OpenAPI (#13).
 export interface HomeDataProvider {
   source: HomeData["source"];
   load(signal?: AbortSignal): Promise<HomeData>;
@@ -82,8 +86,7 @@ export const demoHomeProvider: HomeDataProvider = {
   },
 };
 
-// Switch to an OpenAPI-backed provider when the public contract is published.
-export const homeDataProvider: HomeDataProvider = demoHomeProvider;
+export const emptyHomeData: HomeData = { source: "api", categories: [], products: [], brands: [] };
 
 export function formatPrice(price: number, currency: string) {
   return (

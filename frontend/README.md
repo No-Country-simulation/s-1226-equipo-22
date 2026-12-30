@@ -12,8 +12,8 @@ Abrí http://localhost:3000. La portada sigue la referencia visual de EcoShop. L
 
 ## Datos y alcance
 
-- src/lib/home-data.ts define el modelo y el proveedor de datos de demostración. La portada y el catálogo identifican estos datos como ilustrativos. Los precios no son comerciales vigentes y la interfaz aún no consulta stock real. El catálogo funcional corresponde al issue #22, tras el contrato del #13. El carrito es temporal, se reinicia al recargar y no procesa compras.
-- El contrato público de exportación y precios de catálogo corresponde al issue #13. Cuando esté publicado, regenerá el cliente y sustituí el proveedor de demostración por un adaptador al contrato. La arquitectura exige obtener precios y stock vigentes al abrir cada pantalla y usar una sola consulta de precios por pantalla. El HTML estático por sí solo no garantiza valores vigentes.
+- src/lib/home-data.ts conserva el contenido ilustrativo de la portada. El catálogo y las fichas consultan el contrato `../docs/api/catalog.yaml`: filtros y página de productos, detalles, alternativas y una consulta agrupada de precios/stock vigentes para cada pantalla. El precio y el stock no se toman del HTML estático. El carrito de demostración continúa siendo temporal y no procesa compras.
+- `/catalog` implementa búsqueda, filtros por categoría, material, origen, marca e impacto, ordenamiento, paginación y estado vacío. `/product?slug=<slug>` presenta datos ambientales, calidad, materiales, origen, transporte, metodología, certificaciones autorizadas y hasta tres alternativas que devuelve el Backend.
 - src/components/workspace/WorkspaceLayout.tsx ofrece una estructura adaptable para futuros paneles de empresa y plataforma. src/lib/api/brand-metrics.ts usa el contrato existente de métricas de marca. La identidad y las operaciones de panel corresponden a sus tickets. El cliente configurado por el flujo de identidad podrá proporcionarse al adaptador.
 - Las rutas de cuenta y la compra quedan pendientes de sus respectivos flujos.
 - El contenido informativo se genera desde ../test-data/demo-faq-and-notices.json con pnpm demo:generate. Verificá su sincronización con pnpm demo:check.
@@ -28,7 +28,7 @@ Copiá .env.example a .env.local antes de iniciar o compilar. Los valores NEXT_P
 
 ## Contrato y componentes
 
-La fuente de verdad es ../docs/api/openapi.yaml. Tras modificarla ejecutá pnpm api:generate e incluí src/lib/api/schema.d.ts en el cambio. pnpm api:check comprueba la sincronización.
+La fuente de verdad es ../docs/api/openapi.yaml, que incorpora los contratos de catálogo de ../docs/api/catalog.yaml. Regenerá `src/lib/api/schema.d.ts` con `pnpm api:generate` y verificá su sincronización con `pnpm api:check`.
 
 El cliente tipado está en src/lib/api/client.ts. LoadingState anuncia la carga, ErrorState admite onRetry y EmptyState admite una acción con onAction y actionLabel. Pasá callbacks desde un componente cliente.
 

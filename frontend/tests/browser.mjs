@@ -56,6 +56,23 @@ server.listen(0, "127.0.0.1", async () => {
         });
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
+        const products = [
+          { id: "bottle-product", slug: "botella-reutilizable", name: "Botella reutilizable", brand: { slug: "ecomarca", name: "EcoMarca" }, category: { slug: "hogar", name: "Hogar" }, images: [], skus: [{ id: "sku-bottle" }], impact: { footprint_kg_co2e: "0.28", quality: "ESTIMATED", level: "LOW_IMPACT" } },
+          { id: "shirt-product", slug: "camiseta-algodon", name: "Camiseta de algodón", brand: { slug: "ecomoda", name: "EcoModa" }, category: { slug: "fashion", name: "Moda sostenible" }, images: [], skus: [{ id: "sku-shirt" }], impact: { footprint_kg_co2e: "0.42", quality: "ESTIMATED", level: "MEDIUM_IMPACT" } },
+        ];
+        await page.route("**/api/v1/catalog/**", async (route) => {
+          const url = new URL(route.request().url());
+          const pathname = url.pathname;
+          if (pathname.endsWith("/filters")) return route.fulfill({ json: { categories: [{ slug: "fashion", name: "Moda sostenible" }], materials: ["COTTON"], origins: ["MX"], brands: [{ slug: "ecomarca", name: "EcoMarca" }], impact_levels: ["LOW_IMPACT"] } });
+          if (pathname.endsWith("/prices")) return route.fulfill({ json: [{ sku_id: "sku-bottle", price: { amount: "299.00", currency: "MXN" }, available_quantity: 8, in_stock: true }, { sku_id: "sku-shirt", price: { amount: "399.00", currency: "MXN" }, available_quantity: 4, in_stock: true }] });
+          if (pathname.endsWith("/products")) {
+            let items = products;
+            if (url.searchParams.get("category")) items = items.filter((item) => item.category.slug === url.searchParams.get("category"));
+            if (url.searchParams.get("q") === "inexistente") items = [];
+            return route.fulfill({ json: { items, page: 0, page_size: 24, total: items.length } });
+          }
+          return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "No encontrado" } } });
+        });
         page.setDefaultTimeout(15000);
         const audit = async () => {
           await page.addScriptTag({ path: axe });
