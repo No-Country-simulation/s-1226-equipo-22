@@ -58,10 +58,13 @@ public class OrderPaymentService {
     }
 
     public List<CheckoutModels.Response> list(CurrentUser currentUser, int page, int size) {
-        User user = userService.getProfile(currentUser);
+        var user = userService.findProfile(currentUser);
+        if (user.isEmpty()) {
+            return List.of();
+        }
         int safeSize = Math.clamp(size, 1, 100);
         int safePage = Math.max(page, 0);
-        return repository.readAllForUser(user.id(), safeSize, (long) safePage * safeSize);
+        return repository.readAllForUser(user.get().id(), safeSize, (long) safePage * safeSize);
     }
 
     /** Detalle del pedido solo para su propietario; los pedidos ajenos son indistinguibles de inexistentes. */

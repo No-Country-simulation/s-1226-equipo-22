@@ -194,6 +194,15 @@ class OrderPaymentIntegrationTest {
     }
 
     @Test
+    void returnsAnEmptyHistoryWhenAuthenticatedCustomerHasNoLocalProfile() {
+        var customerWithoutProfile = new CurrentUser("auth|no-local-profile", "new@example.invalid", true);
+
+        assertThat(orderPayments.list(customerWithoutProfile)).isEmpty();
+        assertThat(db.queryForObject("SELECT count(*) FROM users WHERE auth_subject = ?", Integer.class,
+                customerWithoutProfile.subject())).isZero();
+    }
+
+    @Test
     void listsOrdersByCreationTimeAndIdDescendingAndPaginatesResults() {
         UUID firstOrder = createPendingOrder("history-1");
         UUID secondOrder = createPendingOrder("history-2");

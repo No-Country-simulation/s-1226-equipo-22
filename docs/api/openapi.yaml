@@ -652,6 +652,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CheckoutResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
   /api/v1/orders/{id}:
@@ -685,6 +687,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CheckoutResponse"
+        "400":
+          description: El identificador no tiene formato UUID válido.
+          $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":

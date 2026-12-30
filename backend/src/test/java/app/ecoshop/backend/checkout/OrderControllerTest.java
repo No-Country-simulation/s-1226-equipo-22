@@ -103,6 +103,17 @@ class OrderControllerTest {
     }
 
     @Test
+    void rejectsNonIntegerPaginationAndMalformedOrderIdsAsBadRequests() throws Exception {
+        mockMvc.perform(get("/api/v1/orders?page=invalid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(get("/api/v1/orders/not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
     void hidesAnotherCustomersOrderAsNotFound() throws Exception {
         when(users.requireCustomer()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
         when(service.get(any(), any())).thenThrow(new ApiException(

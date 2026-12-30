@@ -46,6 +46,11 @@ public class UserService {
                         ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "The profile was not found."));
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Optional<User> findProfile(CurrentUser currentUser) {
+        return userRepository.findByAuthSubject(currentUser.subject());
+    }
+
     @Transactional
     public User updateDisplayName(CurrentUser currentUser, String displayName) {
         User user = ensureProfile(currentUser);
