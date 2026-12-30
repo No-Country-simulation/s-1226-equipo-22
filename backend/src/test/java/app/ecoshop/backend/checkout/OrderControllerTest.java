@@ -1,6 +1,7 @@
 package app.ecoshop.backend.checkout;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -66,7 +67,7 @@ class OrderControllerTest {
     @Test
     void listsOnlyTheAuthenticatedCustomersOrders() throws Exception {
         when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
-        when(service.list(any())).thenReturn(List.of(response("PAID")));
+        when(service.list(any(), anyInt(), anyInt())).thenReturn(List.of(response("PAID")));
 
         mockMvc.perform(get("/api/v1/orders"))
                 .andExpect(status().isOk())
@@ -91,7 +92,7 @@ class OrderControllerTest {
     @Test
     void returnsAnEmptyArrayWhenTheCustomerHasNoOrders() throws Exception {
         when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
-        when(service.list(any())).thenReturn(List.of());
+        when(service.list(any(), anyInt(), anyInt())).thenReturn(List.of());
 
         mockMvc.perform(get("/api/v1/orders"))
                 .andExpect(status().isOk())

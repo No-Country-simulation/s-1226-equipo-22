@@ -195,14 +195,14 @@ public class CheckoutRepository {
     }
 
     /** Lista únicamente pedidos del cliente, del más reciente al más antiguo. */
-    public List<CheckoutModels.Response> readAllForUser(UUID userId) {
+    public List<CheckoutModels.Response> readAllForUser(UUID userId, int limit, long offset) {
         List<Header> headers = db.query("""
                 SELECT id, order_number, status, country, currency, items_total, shipping_total, total,
                        shipping_address::text AS shipping_address, impact_footprint_kg_co2e,
                        impact_avoided_kg_co2e, factor_set_version, reservation_expires_at,
                        created_at, updated_at
-                FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC
-                """, (rs, n) -> header(rs), userId);
+                FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
+                """, (rs, n) -> header(rs), userId, limit, offset);
         return headers.stream().map(this::assemble).toList();
     }
 

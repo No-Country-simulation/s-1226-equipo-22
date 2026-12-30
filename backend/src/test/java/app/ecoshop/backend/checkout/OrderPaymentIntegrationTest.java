@@ -105,9 +105,13 @@ class OrderPaymentIntegrationTest {
     }
 
     private UUID createPendingOrder() {
+        return createPendingOrder("key-1");
+    }
+
+    private UUID createPendingOrder(String key) {
         when(provider.createCheckout(any()))
                 .thenReturn(new PaymentProvider.CheckoutResult("pref-1", "https://mp.example/pay"));
-        return checkout.confirm("key-1", request(), buyer).id();
+        return checkout.confirm(key, request(), buyer).id();
     }
 
     private void approveProviderPayment(UUID orderId) {
@@ -187,6 +191,24 @@ class OrderPaymentIntegrationTest {
         assertThatThrownBy(() -> orderPayments.get(orderId, otherBuyer))
                 .isInstanceOfSatisfying(ApiException.class,
                         ex -> assertThat(ex.code()).isEqualTo(ErrorCode.ORDER_NOT_FOUND));
+    }
+
+    @Test
+    void listsOrdersByCreationTimeAndIdDescendingAndPaginatesResults() {
+        UUID firstOrder = createPendingOrder("history-1");
+        UUID secondOrder = createPendingOrder("history-2");
+        Instant sameCreatedAt = Instant.parse("2026-12-30T12:00:00Z");
+        db.update("UPDATE orders SET created_at = ? WHERE id IN (?, ?)",
+                java.sql.Timestamp.from(sameCreatedAt), firstOrder, secondOrder);
+
+        var firstPage = orderPayments.list(buyer, 0, 1);
+        var secondPage = orderPayments.list(buyer, 1, 1);
+        var fullHistory = orderPayments.list(buyer, 0, 20);
+
+        assertThat(fullHistory).extracting(CheckoutModels.Response::id)
+                .containsExactly(secondOrder, firstOrder);
+        assertThat(firstPage).extracting(CheckoutModels.Response::id).containsExactly(secondOrder);
+        assertThat(secondPage).extracting(CheckoutModels.Response::id).containsExactly(firstOrder);
     }
 
     @Test

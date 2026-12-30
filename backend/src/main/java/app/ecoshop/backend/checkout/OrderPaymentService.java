@@ -54,8 +54,14 @@ public class OrderPaymentService {
 
     /** Historial del cliente autenticado, con cada pedido en su representación canónica. */
     public List<CheckoutModels.Response> list(CurrentUser currentUser) {
+        return list(currentUser, 0, 20);
+    }
+
+    public List<CheckoutModels.Response> list(CurrentUser currentUser, int page, int size) {
         User user = userService.getProfile(currentUser);
-        return repository.readAllForUser(user.id());
+        int safeSize = Math.clamp(size, 1, 100);
+        int safePage = Math.max(page, 0);
+        return repository.readAllForUser(user.id(), safeSize, (long) safePage * safeSize);
     }
 
     /** Detalle del pedido solo para su propietario; los pedidos ajenos son indistinguibles de inexistentes. */
