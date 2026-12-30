@@ -1,0 +1,120 @@
+# Creación de pedido y pago seguro · Issue #18
+
+`POST /api/v1/checkout` confirma una compra para una sesión CUSTOMER: valida el carrito
+contra una cotización vigente, crea el pedido `PENDING_PAYMENT` con instantáneas, reserva
+stock y crea la preferencia de pago en Mercado Pago. Los datos de tarjeta nunca tocan el
+backend (Checkout Pro con redirección). El contrato está integrado en
+`docs/api/openapi.yaml` (etiqueta `checkout`).
+
+## Configuración
+
+Variables en `backend/.env` (ver `backend/.env.example`):
+
+- `MP_ACCESS_TOKEN`: credencial de **prueba** del proveedor. Si está vacía, el endpoint
+  responde `503 SERVICE_UNAVAILABLE` y no crea pedidos ni reservas.
+- `MP_WEBHOOK_SECRET`: secreto para verificar la firma de los webhooks (usado en #19).
+- `MP_BASE_URL`: por defecto `https://api.mercadopago.com`.
+- `MP_NOTIFICATION_URL` y `MP_BACK_URL_BASE`: opcionales. Si están vacías, esos campos se
+  omiten de la preferencia.
+- `MP_TIMEOUT_SECONDS`: tiempo máximo de cada llamada al proveedor (por defecto 10 s).
+
+El país y la moneda provienen de `ECOSHOP_DEMO_COUNTRY` y `ECOSHOP_DEMO_CURRENCY`.
+
+## Idempotencia
+
+La cabecera `Idempotency-Key` es obligatoria (cadena no vacía de hasta 255 caracteres).
+Se registra por `user_id` y `key` con el hash del cuerpo canónico y un `expires_at` de 48
+horas.
+
+- Misma clave y mismo cuerpo: se devuelve la misma respuesta sin nuevos efectos. Si el
+  pedido ya tiene pago, se devuelve el pedido; si la preferencia quedó a medias, se
+  reintenta la creación.
+- Misma clave y cuerpo distinto: `409 IDEMPOTENCY_KEY_REUSED`.
+- Entre la primera transacción y la creación de la preferencia se guarda un marcador
+  `{"order_id": "..."}`; permite retomar un intento interrumpido sin duplicar el pedido.
+
+## Revalidación de importes
+
+Antes de generar efectos, el backend vuelve a cotizar con las mismas reglas que
+`POST /api/v1/checkout/quote` y compara SKU, cantidad, precio unitario y total por línea,
+más el envío y el total. Si algo cambió responde `409 PRICE_CHANGED` con el desglose
+vigente (por línea `sku_id`, `quantity`, `unit_price`, `line_total`, `available_quantity`
+y una entrada final con `shipping` y `total`) y **no** crea pedido, reserva ni
+preferencia. El cliente debe reconfirmar y reintentar con una `Idempotency-Key` nueva.
+
+## Consistencia y compensación
+
+La creación sigue ARCHITECTURE §18.3:
+
+1. Transacción 1: marcador de idempotencia, pedido `PENDING_PAYMENT`, líneas con
+   instantáneas y reserva de stock atómica. Un stock insuficiente responde
+   `409 INSUFFICIENT_STOCK` con `details`.
+2. Llamada al proveedor para crear la preferencia con `external_reference = order.id` y
+   `X-Idempotency-Key = order.id` (clave estable para no duplicar).
+3. Transacción 2: guardar el pago y la URL, y fijar la respuesta canónica.
+
+Si el proveedor falla de forma definitiva, se compensa cancelando el pedido (`CANCELLED`)
+y liberando el stock, y se responde `502 PAYMENT_PROVIDER_ERROR`. Ese pedido conserva la
+clave original como registro de idempotencia; repetirla devuelve el mismo error sin crear
+otro intento ni otra reserva. Para iniciar una compra nueva, el cliente debe corregir el
+problema del proveedor y usar una `Idempotency-Key` nueva. Si el backend cae entre los pasos 1 y 3, la reserva vence a los 30 minutos
+(`RESERVATION_TTL_MINUTES`) y se libera sola.
+
+El pedido devuelto es el canónico (ARCHITECTURE §6.2). `payment.redirect_url` solo se
+expone mientras el pedido está en `PENDING_PAYMENT`; `reservation_expires_at` es `null`
+cuando no hay una reserva viva.
+
+## Alertas operativas de pagos
+
+Un pago aprobado cuyo importe no coincide con `orders.total` no cambia el pedido ni consume
+stock. El Backend abre `PAYMENT_AMOUNT_MISMATCH` y conserva el detalle esperado/recibido.
+Los reembolsos tardíos no confirmados abren `LATE_PAYMENT_REFUND`; el reembolso queda
+`REQUESTED` o `FAILED` y el pago no pasa a `REFUNDED`.
+
+Consultar las alertas abiertas directamente en PostgreSQL:
+
+```sql
+SELECT order_id, alert_type, details, updated_at
+FROM payment_operational_alerts
+WHERE status = 'OPEN'
+ORDER BY updated_at;
+```
+
+Después de corregir el importe en el proveedor, o cuando Mercado Pago permita recuperar un
+reembolso fallido, volver a sincronizar el pedido. El reintento del reembolso reutiliza la
+misma clave `late-payment-no-stock:<order_id>`. La alerta se resuelve cuando el Backend
+confirma el reembolso; la discrepancia de importe se resuelve al recibir un pago aprobado
+que coincide con el total guardado.
+
+## Alcance
+
+Fuera de #18: compra como invitado, países simultáneos, administración de tarifas,
+reembolsos administrativos/parciales, webhook y reconciliación automática (#19). La
+sincronización bajo demanda `/orders/{id}/sync` y el reembolso automático por pago tardío
+sin stock se incluyen aquí; no completan el alcance de #19. La lectura y cancelación del
+pedido corresponden a #20 y #24.
+
+## Validación
+
+Desde `backend/` con JDK 25, ejecutar `.\mvnw.cmd test` en PowerShell o `./mvnw test` en
+Linux. Las pruebas de integración usan PostgreSQL mediante Testcontainers y requieren
+Docker; sin Docker esas pruebas se omiten.
+
+### Comprobación manual con PostgreSQL y datos de demo
+
+1. Sin `MP_ACCESS_TOKEN`, enviar un checkout válido y comprobar `503 SERVICE_UNAVAILABLE`
+   sin pedido ni reserva.
+2. Con credenciales de prueba, enviar un checkout con importes que coincidan con la
+   cotización. Comprobar `201`, estado `PENDING_PAYMENT`, `payment.redirect_url` no nulo y
+   stock reservado.
+3. Repetir la misma `Idempotency-Key` y el mismo cuerpo: misma respuesta, sin pedido ni
+   reserva nuevos.
+4. Reutilizar la clave con un cuerpo distinto: `409 IDEMPOTENCY_KEY_REUSED`.
+5. Enviar importes desactualizados: `409 PRICE_CHANGED` con el desglose vigente y sin
+   efectos.
+6. Solicitar más cantidad que el stock: `409 INSUFFICIENT_STOCK` con `details`.
+7. Provocar un fallo del proveedor (token o `MP_BASE_URL` inválidos): `502`
+   `PAYMENT_PROVIDER_ERROR` y el pedido queda `CANCELLED` con el stock liberado.
+
+Estos pasos requieren una instancia integrada y un proveedor accesible; no se ejecutan
+como parte de las pruebas unitarias locales.
