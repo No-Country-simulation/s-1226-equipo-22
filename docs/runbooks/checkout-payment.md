@@ -123,8 +123,10 @@ con el total guardado.
 Fuera del alcance: compra como invitado, países simultáneos, administración de tarifas,
 reembolsos iniciados por administración/parciales y reconciliación automática programada.
 El webhook, la sincronización bajo demanda `/orders/{id}/sync` y el reembolso idempotente
-por pago tardío sin stock cubren el flujo de confirmación de #19. La lectura y cancelación
-del pedido corresponden a #20 y #24.
+por pago tardío sin stock cubren el flujo de confirmación de #19. El historial
+`GET /orders` y el detalle `GET /orders/{id}` exponen solo pedidos propios con sus snapshots
+y fulfillments existentes (#20); no permiten gestionar estados de entrega por marca. La
+cancelación del pedido corresponde a #24.
 
 ## Validación
 

@@ -3,6 +3,7 @@ package app.ecoshop.backend.checkout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,7 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Contrato público {@code POST /api/v1/orders/{id}/sync} (ARCHITECTURE §3.2, §10.5, §22). */
+/** Contrato público de lectura de pedidos y sincronización de pago (§3.2, §6.2, §10.5, §22). */
 @WebMvcTest(controllers = OrderController.class)
 @Import({RequestIdFilter.class, GlobalExceptionHandler.class})
 class OrderControllerTest {
@@ -60,6 +61,53 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.order_number").value("ECO-000001"))
                 .andExpect(jsonPath("$.status").value("PAID"))
                 .andExpect(jsonPath("$.payment.status").value("APPROVED"));
+    }
+
+    @Test
+    void listsOnlyTheAuthenticatedCustomersOrders() throws Exception {
+        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(service.list(any())).thenReturn(List.of(response("PAID")));
+
+        mockMvc.perform(get("/api/v1/orders"))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("X-Request-Id"))
+                .andExpect(jsonPath("$[0].order_number").value("ECO-000001"))
+                .andExpect(jsonPath("$[0].fulfillments").isArray())
+                .andExpect(jsonPath("$[0].impact_summary.factor_set_version").value("2026.1"));
+    }
+
+    @Test
+    void getsTheCanonicalOrderForTheAuthenticatedCustomer() throws Exception {
+        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(service.get(any(), any())).thenReturn(response("PAID"));
+
+        mockMvc.perform(get("/api/v1/orders/{id}", ORDER))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("X-Request-Id"))
+                .andExpect(jsonPath("$.order_number").value("ECO-000001"))
+                .andExpect(jsonPath("$.payment.status").value("APPROVED"));
+    }
+
+    @Test
+    void returnsAnEmptyArrayWhenTheCustomerHasNoOrders() throws Exception {
+        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(service.list(any())).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/orders"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void hidesAnotherCustomersOrderAsNotFound() throws Exception {
+        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(service.get(any(), any())).thenThrow(new ApiException(
+                ErrorCode.ORDER_NOT_FOUND, HttpStatus.NOT_FOUND, "No se encontró el pedido."));
+
+        mockMvc.perform(get("/api/v1/orders/{id}", ORDER))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("ORDER_NOT_FOUND"));
     }
 
     @Test

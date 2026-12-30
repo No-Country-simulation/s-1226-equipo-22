@@ -1,6 +1,7 @@
 package app.ecoshop.backend.checkout;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.times;
@@ -9,6 +10,8 @@ import static org.mockito.Mockito.when;
 
 import app.ecoshop.backend.payment.MercadoPagoAdapter;
 import app.ecoshop.backend.payment.PaymentProvider;
+import app.ecoshop.backend.error.ApiException;
+import app.ecoshop.backend.error.ErrorCode;
 import app.ecoshop.backend.security.CurrentUser;
 import java.util.List;
 import java.util.UUID;
@@ -147,6 +150,43 @@ class OrderPaymentIntegrationTest {
         assertThat(db.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
                 .isEqualTo("APPROVED");
         assertThat(count("order_fulfillments")).isEqualTo(1);
+    }
+
+    @Test
+    void listsAndReadsOnlyTheCurrentCustomersCanonicalOrderSnapshots() {
+        UUID orderId = createPendingOrder();
+        approveProviderPayment(orderId);
+        orderPayments.sync(orderId, buyer);
+
+        var orders = orderPayments.list(buyer);
+        assertThat(orders).hasSize(1);
+        var order = orderPayments.get(orderId, buyer);
+        assertThat(order.status()).isEqualTo("PAID");
+        assertThat(order.country()).isEqualTo("MX");
+        assertThat(order.currency()).isEqualTo("MXN");
+        assertThat(order.items()).singleElement().satisfies(item -> {
+            assertThat(item.name()).isEqualTo("Producto");
+            assertThat(item.quantity()).isEqualTo(2);
+            assertThat(item.unitPrice()).isEqualTo("349.00");
+            assertThat(item.lineTotal()).isEqualTo("698.00");
+        });
+        assertThat(order.payment().status()).isEqualTo("APPROVED");
+        assertThat(order.payment().redirectUrl()).isNull();
+        assertThat(order.fulfillments()).singleElement().satisfies(fulfillment -> {
+            assertThat(fulfillment.brandId()).isEqualTo(brand);
+            assertThat(fulfillment.status()).isEqualTo("PENDING");
+            assertThat(fulfillment.shippingCost()).isEqualTo("80.00");
+        });
+        assertThat(order.impactSummary().factorSetVersion()).isNull();
+
+        String otherSubject = "auth|another-customer";
+        db.update("INSERT INTO users(id, auth_subject, email) VALUES (?, ?, 'another@example.invalid')",
+                UUID.randomUUID(), otherSubject);
+        var otherBuyer = new CurrentUser(otherSubject, "another@example.invalid", true);
+        assertThat(orderPayments.list(otherBuyer)).isEmpty();
+        assertThatThrownBy(() -> orderPayments.get(orderId, otherBuyer))
+                .isInstanceOfSatisfying(ApiException.class,
+                        ex -> assertThat(ex.code()).isEqualTo(ErrorCode.ORDER_NOT_FOUND));
     }
 
     @Test
