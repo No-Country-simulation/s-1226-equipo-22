@@ -17,6 +17,8 @@ export default function ProductDetail() {
   const [product, setProduct] = useState<Product | null>(null);
   const [alternatives, setAlternatives] = useState<Product[]>([]);
   const [prices, setPrices] = useState<Record<string, LivePrice>>({});
+  const [pricedSku, setPricedSku] = useState<string | null>(null);
+  const [selectedSkuId, setSelectedSkuId] = useState<string | null>(null);
   const [imageIndex, setImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [loadedSlug, setLoadedSlug] = useState<string | null>(null);
@@ -29,24 +31,38 @@ export default function ProductDetail() {
     if (!slug) return;
     const controller = new AbortController();
     Promise.all([getProduct(slug, controller.signal), getAlternatives(slug, controller.signal).catch(() => [])])
-      .then(async ([item, options]) => {
+      .then(([item, options]) => {
         setProduct(item); setAlternatives(options); setImageIndex(0);
-        try {
-          const live = await livePrices([item, ...options].map((entry) => entry.skus?.[0]?.id ?? ""), controller.signal);
-          setPrices(Object.fromEntries(live.map((price) => [price.sku_id, price])));
-        } catch { if (!controller.signal.aborted) setPrices({}); }
+        setSelectedSkuId(item.skus?.[0]?.id ?? null);
         if (!controller.signal.aborted) setLoadedSlug(slug);
       })
       .catch(() => { if (!controller.signal.aborted) { setErrorSlug(slug); setLoadedSlug(slug); } });
     return () => controller.abort();
   }, [slug]);
 
+  useEffect(() => {
+    if (!product || product.slug !== slug || !selectedSkuId) return;
+    const controller = new AbortController();
+    const ids = [selectedSkuId, ...alternatives.map((entry) => entry.skus?.[0]?.id ?? "")];
+    livePrices(ids, controller.signal).then((live) => {
+      if (controller.signal.aborted) return;
+      setPrices(Object.fromEntries(live.map((price) => [price.sku_id, price])));
+      setPricedSku(selectedSkuId);
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      setPrices({});
+      setPricedSku(selectedSkuId);
+    });
+    return () => controller.abort();
+  }, [alternatives, product, selectedSkuId, slug]);
+
   if (loading) return <LoadingState />;
   if (error || !product) return <ErrorState title="Producto no disponible" message="No pudimos cargar esta ficha. Puede que el producto ya no esté publicado." onRetry={() => location.reload()} />;
 
   const images = product.images ?? [];
-  const sku = product.skus?.[0];
-  const live = prices[sku?.id ?? ""];
+  const skus = product.skus ?? [];
+  const sku = skus.find((item) => item.id === selectedSkuId) ?? skus[0];
+  const live = pricedSku === sku?.id ? prices[sku?.id ?? ""] : undefined;
   const certs = currentCertifications(product);
   const impact = product.impact;
   const add = () => {
@@ -70,7 +86,7 @@ export default function ProductDetail() {
           <p className={styles.price}>{money(live?.price)}</p>
           {impact?.footprint_kg_co2e ? <p className={styles.impactChip}>Huella ambiental {qualityLabel(impact.quality).toLowerCase()}: {impact.footprint_kg_co2e} kg CO₂e</p> : <p className={styles.impactChip}>Huella ambiental no disponible</p>}
           <p className={live?.in_stock ? styles.inStock : styles.outStock}>{live ? (live.in_stock ? `En stock · ${live.available_quantity ?? ""} unidades disponibles` : "Agotado") : "Precio y disponibilidad no disponibles"}</p>
-          {sku?.attributes && Object.entries(sku.attributes).map(([key, value]) => <p key={key}><strong>{key}:</strong> {String(value)}</p>)}
+          {skus.length > 1 ? <label className={styles.variant} htmlFor="product-variant">Variante<select id="product-variant" value={sku?.id ?? ""} onChange={(event) => { setSelectedSkuId(event.target.value); setQuantity(1); setAdded(false); }}><option value="" disabled>Elige una variante</option>{skus.map((option) => <option key={option.id} value={option.id}>{Object.entries(option.attributes ?? {}).map(([key, value]) => `${key}: ${String(value)}`).join(" · ") || option.sku_code || "Variante"}</option>)}</select></label> : sku?.attributes && Object.entries(sku.attributes).map(([key, value]) => <p key={key}><strong>{key}:</strong> {String(value)}</p>)}
           <div className={styles.quantity}><label htmlFor="quantity">Cantidad</label><button type="button" aria-label="Reducir cantidad" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button><output id="quantity">{quantity}</output><button type="button" aria-label="Aumentar cantidad" disabled={quantity >= (live?.available_quantity ?? 1)} onClick={() => setQuantity((value) => value + 1)}>+</button></div>
           <button className={styles.add} type="button" disabled={!live?.in_stock || !live.price?.amount} onClick={add}>Agregar al carrito</button>
           <p className={styles.status} role="status">{added ? "Producto agregado al carrito de demostración." : ""}</p>

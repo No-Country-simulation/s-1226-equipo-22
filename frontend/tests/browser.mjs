@@ -67,7 +67,10 @@ server.listen(0, "127.0.0.1", async () => {
             { file_path: "/products/shirt/front.webp", alt: "Camiseta de frente" },
             { file_path: "/products/shirt/back.webp", alt: "Camiseta de espalda" },
           ],
-          skus: [{ id: "sku-detail", attributes: { color: "Verde" } }],
+          skus: [
+            { id: "sku-detail", attributes: { color: "Verde" } },
+            { id: "sku-detail-blue", attributes: { color: "Azul" } },
+          ],
           materials: [{ name: "Algodón orgánico", mass_kg: "0.2", is_packaging: false }],
           origin_country: "MX",
           transport_mode: "ROAD",
@@ -78,6 +81,15 @@ server.listen(0, "127.0.0.1", async () => {
         };
         const alternative = { ...products[0], id: "alternative-product", slug: "botella-alternativa", name: "Botella alternativa", skus: [{ id: "sku-alternative" }] };
         const priceRequests = [];
+        const requestedPages = [];
+        const environmentalCases = {
+          "sin-huella": { impact: null, materials: [] },
+          declarada: { impact: { footprint_kg_co2e: "1.20", quality: "DECLARED", level: "UNRATED" }, materials: [] },
+          "sin-linea-base": { impact: { footprint_kg_co2e: "1.20", quality: "ESTIMATED", level: "UNRATED", category_baseline_kg_co2e: null, avoided_vs_baseline_kg_co2e: null }, materials: [] },
+          "ahorro-cero": { impact: { footprint_kg_co2e: "1.20", quality: "ESTIMATED", level: "LOW_IMPACT", category_baseline_kg_co2e: "1.20", avoided_vs_baseline_kg_co2e: "0.00" }, materials: [] },
+          neutral: { impact: { footprint_kg_co2e: "1.20", quality: "VERIFIED", level: "NEUTRAL" }, materials: [] },
+          incompleto: { impact: { footprint_kg_co2e: "1.20", quality: "ESTIMATED", level: "UNRATED" }, materials: [] },
+        };
         await page.route("**/api/v1/catalog/**", async (route) => {
           const url = new URL(route.request().url());
           const pathname = url.pathname;
@@ -85,7 +97,7 @@ server.listen(0, "127.0.0.1", async () => {
           if (pathname.endsWith("/prices")) {
             const ids = url.searchParams.get("ids")?.split(",") ?? [];
             priceRequests.push(ids);
-            return route.fulfill({ json: ids.map((sku_id) => ({ sku_id, price: { amount: "399.00", currency: "MXN" }, available_quantity: 4, in_stock: true })) });
+            return route.fulfill({ json: ids.map((sku_id) => ({ sku_id, price: { amount: sku_id === "sku-detail-blue" ? "249.00" : "399.00", currency: "MXN" }, available_quantity: 4, in_stock: true })) });
           }
           const alternativesMatch = pathname.match(/\/catalog\/products\/([^/]+)\/alternatives$/);
           if (alternativesMatch) {
@@ -93,13 +105,14 @@ server.listen(0, "127.0.0.1", async () => {
             return route.fulfill({ json: [alternative] });
           }
           const detailMatch = pathname.match(/\/catalog\/products\/([^/]+)$/);
-          if (detailMatch) return route.fulfill({ json: { ...detail, slug: detailMatch[1] } });
+          if (detailMatch) return route.fulfill({ json: { ...detail, ...environmentalCases[detailMatch[1]], slug: detailMatch[1] } });
           if (pathname.endsWith("/products")) {
             let items = products;
+            requestedPages.push(url.searchParams.get("page") ?? "0");
             if (url.searchParams.get("category")) items = items.filter((item) => item.category.slug === url.searchParams.get("category"));
             if (url.searchParams.get("brand")) items = items.filter((item) => item.brand.slug === url.searchParams.get("brand"));
             if (url.searchParams.get("q") === "inexistente") items = [];
-            return route.fulfill({ json: { items, page: 0, page_size: 24, total: items.length } });
+            return route.fulfill({ json: { items, page: Number(url.searchParams.get("page") ?? 0), page_size: 24, total: url.searchParams.get("q") === "paginacion" ? 25 : items.length } });
           }
           return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "No encontrado" } } });
         });
@@ -174,12 +187,30 @@ server.listen(0, "127.0.0.1", async () => {
         assert.equal(await page.getByText("Sello vencido").count(), 0);
         await page.getByRole("button", { name: "Ver imagen 2 de 2" }).click();
         assert.equal(await page.getByRole("button", { name: "Ver imagen 2 de 2" }).getAttribute("aria-pressed"), "true");
+        const changedSkuPrice = page.waitForResponse((response) => response.url().includes("/catalog/prices") && response.url().includes("sku-detail-blue"));
+        await page.getByRole("combobox", { name: "Variante" }).selectOption("sku-detail-blue");
+        await changedSkuPrice;
+        await page.getByText(/249[.,]00/).first().waitFor();
         await page.getByRole("heading", { name: "Alternativas de menor impacto" }).waitFor();
         await page.getByText("Botella alternativa").waitFor();
         assert.ok(priceRequests.every((ids) => ids.length <= 50));
         await page.goto(base + "/product?slug=sin-alternativas");
         await page.getByRole("heading", { name: "Camiseta de algodón" }).waitFor();
         assert.equal(await page.getByRole("heading", { name: "Alternativas de menor impacto" }).count(), 0);
+        await page.goto(base + "/product?slug=sin-huella");
+        await page.getByText("Sin dato disponible").waitFor();
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
+        await page.goto(base + "/product?slug=declarada");
+        await page.getByText(/Declarada por la marca/).first().waitFor();
+        await page.goto(base + "/product?slug=sin-linea-base");
+        await page.getByText(/Sin nivel de referencia/).waitFor();
+        assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
+        await page.goto(base + "/product?slug=ahorro-cero");
+        await page.getByText(/Ahorro estimado de 0\.00/).waitFor();
+        await page.goto(base + "/product?slug=neutral");
+        await page.getByText(/Compensado según certificación verificada/).waitFor();
+        await page.goto(base + "/product?slug=incompleto");
+        await page.getByText("Sin información disponible").first().waitFor();
         await audit();
         await page
           .getByRole("combobox", { name: "Apariencia" })
@@ -188,6 +219,20 @@ server.listen(0, "127.0.0.1", async () => {
         await page.waitForSelector(
           colorScheme === "dark" ? "html.light" : "html.dark",
         );
+        await page.goto(base + "/catalog");
+        const filterSidebar = page.getByRole("complementary", { name: "Filtros del catálogo" });
+        for (const filterName of ["Categoría", "Material", "Origen", "Marca", "Impacto ambiental"]) {
+          assert.equal(await filterSidebar.getByText(filterName, { exact: true }).isVisible(), true);
+        }
+        await page.goto(base + "/catalog?q=paginacion&page=0");
+        await page.getByText("Página 1 de 2").waitFor();
+        await page.getByRole("button", { name: "Siguiente" }).click();
+        await page.waitForURL(/page=1/);
+        await page.getByText("Página 2 de 2").waitFor();
+        assert.ok(requestedPages.includes("1"));
+        await page.getByRole("button", { name: "Anterior" }).click();
+        await page.waitForURL(/page=0/);
+        await page.getByText("Página 1 de 2").waitFor();
         await page.goto(base + "/catalog");
         await page
           .getByRole("textbox", { name: "Buscar en el catálogo" })

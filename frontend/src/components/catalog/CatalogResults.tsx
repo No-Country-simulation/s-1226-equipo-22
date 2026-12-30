@@ -67,7 +67,7 @@ export default function CatalogResults() {
     const params = new URLSearchParams(window.location.search);
     if (value) params.set(key, value); else params.delete(key);
     params.delete("search");
-    params.set("page", "0");
+    if (key !== "page") params.set("page", "0");
     window.history.pushState(null, "", `/catalog?${params.toString()}`);
   }
 
