@@ -2,6 +2,7 @@ package app.ecoshop.backend.checkout;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -53,7 +54,7 @@ class OrderControllerTest {
 
     @Test
     void returnsTheCanonicalOrderAfterVerifyingThePayment() throws Exception {
-        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(users.requireCustomer()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
         when(service.sync(any(), any())).thenReturn(response("PAID"));
 
         mockMvc.perform(post("/api/v1/orders/{id}/sync", ORDER))
@@ -66,7 +67,7 @@ class OrderControllerTest {
 
     @Test
     void listsOnlyTheAuthenticatedCustomersOrders() throws Exception {
-        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(users.requireCustomer()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
         when(service.list(any(), anyInt(), anyInt())).thenReturn(List.of(response("PAID")));
 
         mockMvc.perform(get("/api/v1/orders"))
@@ -75,11 +76,12 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$[0].order_number").value("ECO-000001"))
                 .andExpect(jsonPath("$[0].fulfillments").isArray())
                 .andExpect(jsonPath("$[0].impact_summary.factor_set_version").value("2026.1"));
+        verify(users).requireCustomer();
     }
 
     @Test
     void getsTheCanonicalOrderForTheAuthenticatedCustomer() throws Exception {
-        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(users.requireCustomer()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
         when(service.get(any(), any())).thenReturn(response("PAID"));
 
         mockMvc.perform(get("/api/v1/orders/{id}", ORDER))
@@ -91,7 +93,7 @@ class OrderControllerTest {
 
     @Test
     void returnsAnEmptyArrayWhenTheCustomerHasNoOrders() throws Exception {
-        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(users.requireCustomer()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
         when(service.list(any(), anyInt(), anyInt())).thenReturn(List.of());
 
         mockMvc.perform(get("/api/v1/orders"))
@@ -102,7 +104,7 @@ class OrderControllerTest {
 
     @Test
     void hidesAnotherCustomersOrderAsNotFound() throws Exception {
-        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(users.requireCustomer()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
         when(service.get(any(), any())).thenThrow(new ApiException(
                 ErrorCode.ORDER_NOT_FOUND, HttpStatus.NOT_FOUND, "No se encontró el pedido."));
 
@@ -113,7 +115,7 @@ class OrderControllerTest {
 
     @Test
     void withoutASessionReturns401() throws Exception {
-        when(users.requireCurrentUser()).thenThrow(
+        when(users.requireCustomer()).thenThrow(
                 new ApiException(ErrorCode.UNAUTHENTICATED, HttpStatus.UNAUTHORIZED, "Authentication is required."));
 
         mockMvc.perform(post("/api/v1/orders/{id}/sync", ORDER))
@@ -123,7 +125,7 @@ class OrderControllerTest {
 
     @Test
     void exceedingTheRateLimitReturns429() throws Exception {
-        when(users.requireCurrentUser()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
+        when(users.requireCustomer()).thenReturn(new CurrentUser("auth|buyer", "buyer@example.invalid", true));
         when(service.sync(any(), any())).thenThrow(new ApiException(ErrorCode.RATE_LIMITED,
                 HttpStatus.TOO_MANY_REQUESTS, "Se alcanzó el límite de verificaciones."));
 

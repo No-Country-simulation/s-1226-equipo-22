@@ -28,6 +28,14 @@ public class CurrentUserProvider {
         return new CurrentUser(jwt.getSubject(), resolveEmail(jwt), resolveEmailVerified(jwt));
     }
 
+    /**
+     * Autoriza las operaciones CUSTOMER según ARCHITECTURE §13.2: toda identidad autenticada
+     * tiene el rol CUSTOMER; los roles administrativos son adicionales y no lo reemplazan.
+     */
+    public CurrentUser requireCustomer() {
+        return requireCurrentUser();
+    }
+
     private static String resolveEmail(Jwt jwt) {
         String email = jwt.getClaimAsString(EMAIL_CLAIM);
         return email != null ? email : jwt.getClaimAsString("email");

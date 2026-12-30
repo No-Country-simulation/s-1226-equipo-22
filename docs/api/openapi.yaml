@@ -618,8 +618,8 @@ paths:
         autenticada, del más reciente al más antiguo. Cada elemento contiene los snapshots
         de compra, pago e impacto y el progreso de fulfillments disponible. Las tarifas y
         moneda corresponden al país guardado en el pedido; no se convierten importes.
-        La respuesta se pagina con `page` (base cero, predeterminado 0) y `size`
-        (predeterminado 20, máximo 100).
+        La respuesta se pagina con `page` (base cero, predeterminado 0; valores negativos
+        se normalizan a 0) y `size` (predeterminado 20; se limita al rango 1–100).
         La consulta es de solo lectura. La gestión de fulfillments por marca queda fuera
         de la demo.
       security:
@@ -628,19 +628,16 @@ paths:
         - name: page
           in: query
           required: false
-          description: Índice de página basado en cero.
+          description: Índice de página basado en cero; valores negativos se normalizan a cero.
           schema:
             type: integer
-            minimum: 0
             default: 0
         - name: size
           in: query
           required: false
-          description: Cantidad máxima de pedidos por página; el backend limita el valor a 100.
+          description: Cantidad de pedidos por página; el backend limita el valor al rango 1–100.
           schema:
             type: integer
-            minimum: 1
-            maximum: 100
             default: 20
       responses:
         "200":

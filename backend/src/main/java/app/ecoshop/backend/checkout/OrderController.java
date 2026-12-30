@@ -31,19 +31,19 @@ public class OrderController {
     public ResponseEntity<List<CheckoutModels.Response>> list(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        var user = users.requireCurrentUser();
+        var user = users.requireCustomer();
         return ResponseEntity.ok(service.list(user, page, size));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<CheckoutModels.Response> get(@PathVariable("id") UUID id) {
-        var user = users.requireCurrentUser();
+        var user = users.requireCustomer();
         return ResponseEntity.ok(service.get(id, user));
     }
 
     @PostMapping("/{id}/sync")
     public ResponseEntity<CheckoutModels.Response> sync(@PathVariable("id") UUID id) {
-        var user = users.requireCurrentUser();
+        var user = users.requireCustomer();
         return ResponseEntity.ok(service.sync(id, user));
     }
 }
