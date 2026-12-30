@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:fixture": "node tests/build-with-catalog-fixture.mjs",
     "lint": "eslint",
     "api:generate": "openapi-typescript ../docs/api/openapi.yaml -o src/lib/api/schema.d.ts",
     "api:check": "pnpm api:generate --check",

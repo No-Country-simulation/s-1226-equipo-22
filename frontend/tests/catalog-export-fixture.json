@@ -1,0 +1,31 @@
+{
+  "country": "MX",
+  "categories": [
+    { "slug": "fashion", "name": "Moda sostenible" },
+    { "slug": "hogar", "name": "Hogar" }
+  ],
+  "brands": [
+    { "slug": "ecomarca", "name": "EcoMarca" },
+    { "slug": "ecomoda", "name": "EcoModa" }
+  ],
+  "products": [
+    {
+      "id": "bottle-product", "slug": "botella-reutilizable", "name": "Botella reutilizable", "brand": { "slug": "ecomarca", "name": "EcoMarca" }, "category": { "slug": "hogar", "name": "Hogar" }, "images": [], "skus": [{ "id": "sku-bottle", "price": { "amount": "9876.54", "currency": "MXN" }, "in_stock": true }], "impact": { "footprint_kg_co2e": "0.28", "quality": "ESTIMATED", "level": "LOW_IMPACT" }
+    },
+    {
+      "id": "shirt-product", "slug": "camiseta-algodon", "name": "Camiseta de algodón", "description": "Camiseta fabricada con algodón orgánico.", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [{ "file_path": "/products/shirt/front.webp", "alt": "Camiseta de frente" }, { "file_path": "/products/shirt/back.webp", "alt": "Camiseta de espalda" }], "skus": [{ "id": "sku-detail", "price": { "amount": "9876.54", "currency": "MXN" }, "in_stock": true, "attributes": { "color": "Verde" } }, { "id": "sku-detail-blue", "attributes": { "color": "Azul" } }], "materials": [{ "name": "Algodón orgánico", "mass_kg": "0.2", "is_packaging": false }], "origin_country": "MX", "transport_mode": "ROAD", "certifications": [{ "type": "FAIR_TRADE", "issuer": "Sello vigente", "valid_until": "2099-12-31" }, { "type": "EXPIRED", "issuer": "Sello vencido", "valid_until": "2000-01-01" }], "impact": { "footprint_kg_co2e": "0.42", "quality": "ESTIMATED", "level": "MEDIUM_IMPACT" }
+    },
+    {
+      "id": "no-alt", "slug": "sin-alternativas", "name": "Camiseta sin alternativas", "description": "Producto de prueba.", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-no-alt" }], "impact": { "footprint_kg_co2e": "0.42", "quality": "ESTIMATED", "level": "MEDIUM_IMPACT" }
+    },
+    { "id": "no-footprint", "slug": "sin-huella", "name": "Producto sin huella", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-sin-huella" }], "impact": null },
+    { "id": "declared", "slug": "declarada", "name": "Huella declarada", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-declarada" }], "impact": { "footprint_kg_co2e": "1.20", "quality": "DECLARED", "level": "UNRATED" } },
+    { "id": "no-baseline", "slug": "sin-linea-base", "name": "Sin línea base", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-sin-base" }], "impact": { "footprint_kg_co2e": "1.20", "quality": "ESTIMATED", "level": "UNRATED", "category_baseline_kg_co2e": null, "avoided_vs_baseline_kg_co2e": null } },
+    { "id": "zero-savings", "slug": "ahorro-cero", "name": "Ahorro cero", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-cero" }], "impact": { "footprint_kg_co2e": "1.20", "quality": "ESTIMATED", "level": "LOW_IMPACT", "category_baseline_kg_co2e": "1.20", "avoided_vs_baseline_kg_co2e": "0.00" } },
+    { "id": "negative-savings", "slug": "ahorro-negativo", "name": "Ahorro negativo", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-negativo" }], "impact": { "footprint_kg_co2e": "1.50", "quality": "ESTIMATED", "level": "HIGH_IMPACT", "category_baseline_kg_co2e": "1.20", "avoided_vs_baseline_kg_co2e": "-0.30" } },
+    { "id": "positive-savings", "slug": "ahorro-positivo", "name": "Ahorro positivo", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-positivo" }], "impact": { "footprint_kg_co2e": "0.90", "quality": "ESTIMATED", "level": "LOW_IMPACT", "category_baseline_kg_co2e": "1.20", "avoided_vs_baseline_kg_co2e": "0.30" } },
+    { "id": "positive-no-baseline", "slug": "ahorro-positivo-sin-base", "name": "Ahorro sin base", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-sin-linea" }], "impact": { "footprint_kg_co2e": "0.90", "quality": "ESTIMATED", "level": "LOW_IMPACT", "category_baseline_kg_co2e": null, "avoided_vs_baseline_kg_co2e": "0.30" } },
+    { "id": "neutral", "slug": "neutral", "name": "Producto neutral", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-neutral" }], "impact": { "footprint_kg_co2e": "1.20", "quality": "VERIFIED", "level": "NEUTRAL" } },
+    { "id": "incomplete", "slug": "incompleto", "name": "Datos incompletos", "brand": { "slug": "ecomoda", "name": "EcoModa" }, "category": { "slug": "fashion", "name": "Moda sostenible" }, "images": [], "skus": [{ "id": "sku-incompleto" }], "impact": { "footprint_kg_co2e": "1.20", "quality": "ESTIMATED", "level": "UNRATED" } }
+  ]
+}

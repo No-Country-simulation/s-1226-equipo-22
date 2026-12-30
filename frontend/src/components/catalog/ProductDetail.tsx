@@ -2,46 +2,35 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { getAlternatives, getProduct, livePrices, money, impactLabel, qualityLabel, currentCertifications, type LivePrice, type Product } from "@/lib/catalog";
+import { getAlternatives, livePrices, money, impactLabel, qualityLabel, currentCertifications, type LivePrice, type Product } from "@/lib/catalog";
 import { ProductImage } from "@/components/ProductImage/ProductImage";
 import { useDemoCart } from "@/components/cart/DemoCart";
 import type { HomeProduct } from "@/lib/home-data";
-import { ErrorState } from "@/components/feedback/ErrorState/ErrorState";
-import { LoadingState } from "@/components/feedback/LoadingState/LoadingState";
 import styles from "./ProductDetail.module.css";
 
-export default function ProductDetail() {
-  const slug = useSearchParams().get("slug") ?? "";
+export default function ProductDetail({ initialProduct }: { initialProduct: Product }) {
+  const slug = initialProduct.slug ?? "";
   const cart = useDemoCart();
-  const [product, setProduct] = useState<Product | null>(null);
+  const product = initialProduct;
   const [alternatives, setAlternatives] = useState<Product[]>([]);
   const [prices, setPrices] = useState<Record<string, LivePrice>>({});
   const [pricedSku, setPricedSku] = useState<string | null>(null);
-  const [selectedSkuId, setSelectedSkuId] = useState<string | null>(null);
+  const [selectedSkuId, setSelectedSkuId] = useState<string | null>(initialProduct.skus?.[0]?.id ?? null);
   const [imageIndex, setImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [loadedSlug, setLoadedSlug] = useState<string | null>(null);
-  const [errorSlug, setErrorSlug] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
-  const loading = Boolean(slug) && loadedSlug !== slug;
-  const error = !slug || errorSlug === slug;
 
   useEffect(() => {
     if (!slug) return;
     const controller = new AbortController();
-    Promise.all([getProduct(slug, controller.signal), getAlternatives(slug, controller.signal).catch(() => [])])
-      .then(([item, options]) => {
-        setProduct(item); setAlternatives(options); setImageIndex(0);
-        setSelectedSkuId(item.skus?.[0]?.id ?? null);
-        if (!controller.signal.aborted) setLoadedSlug(slug);
-      })
-      .catch(() => { if (!controller.signal.aborted) { setErrorSlug(slug); setLoadedSlug(slug); } });
+    getAlternatives(slug, controller.signal)
+      .then((options) => { if (!controller.signal.aborted) setAlternatives(options); })
+      .catch(() => { if (!controller.signal.aborted) setAlternatives([]); });
     return () => controller.abort();
   }, [slug]);
 
   useEffect(() => {
-    if (!product || product.slug !== slug || !selectedSkuId) return;
+    if (!selectedSkuId) return;
     const controller = new AbortController();
     const ids = [selectedSkuId, ...alternatives.map((entry) => entry.skus?.[0]?.id ?? "")];
     livePrices(ids, controller.signal).then((live) => {
@@ -54,10 +43,7 @@ export default function ProductDetail() {
       setPricedSku(selectedSkuId);
     });
     return () => controller.abort();
-  }, [alternatives, product, selectedSkuId, slug]);
-
-  if (loading) return <LoadingState />;
-  if (error || !product) return <ErrorState title="Producto no disponible" message="No pudimos cargar esta ficha. Puede que el producto ya no esté publicado." onRetry={() => location.reload()} />;
+  }, [alternatives, selectedSkuId, slug]);
 
   const images = product.images ?? [];
   const skus = product.skus ?? [];
@@ -110,7 +96,7 @@ export default function ProductDetail() {
           {certs.length > 0 && <div className={styles.certs}><h3>Certificaciones verificadas y vigentes</h3>{certs.map((cert, index) => <p key={`${cert.type}-${index}`}>{cert.type} · {cert.issuer}{cert.valid_until ? ` · Válida hasta ${cert.valid_until}` : ""}</p>)}</div>}
         </aside>
       </div>
-      {alternatives.length > 0 && <section className={styles.alternatives}><div><h2>Alternativas de menor impacto</h2><p>Opciones que el Backend identificó con menor huella y disponibilidad.</p></div><div className={styles.alternativeGrid}>{alternatives.slice(0, 3).map((alternative) => { const alternativeSku = alternative.skus?.[0]; const price = prices[alternativeSku?.id ?? ""]; return <article className={styles.alternativeCard} key={alternative.id}><Link href={`/product?slug=${encodeURIComponent(alternative.slug ?? "")}`}><ProductImage filePath={alternative.images?.[0]?.file_path ?? null} alt={alternative.images?.[0]?.alt || alternative.name || "Producto alternativo"} variant="thumbnail" /><span>{alternative.brand?.name}</span><strong>{alternative.name}</strong></Link><b>{money(price?.price)}</b><p>{alternative.impact?.footprint_kg_co2e ? `${alternative.impact.footprint_kg_co2e} kg CO₂e · ${qualityLabel(alternative.impact.quality)}` : "Huella no disponible"}</p></article>; })}</div></section>}
+      {alternatives.length > 0 && <section className={styles.alternatives}><div><h2>Alternativas de menor impacto</h2><p>Opciones que el Backend identificó con menor huella y disponibilidad.</p></div><div className={styles.alternativeGrid}>{alternatives.slice(0, 3).map((alternative) => { const alternativeSku = alternative.skus?.[0]; const price = prices[alternativeSku?.id ?? ""]; return <article className={styles.alternativeCard} key={alternative.id}><Link href={`/product/${encodeURIComponent(alternative.slug ?? "")}`}><ProductImage filePath={alternative.images?.[0]?.file_path ?? null} alt={alternative.images?.[0]?.alt || alternative.name || "Producto alternativo"} variant="thumbnail" /><span>{alternative.brand?.name}</span><strong>{alternative.name}</strong></Link><b>{money(price?.price)}</b><p>{alternative.impact?.footprint_kg_co2e ? `${alternative.impact.footprint_kg_co2e} kg CO₂e · ${qualityLabel(alternative.impact.quality)}` : "Huella no disponible"}</p></article>; })}</div></section>}
     </section>
   );
 }

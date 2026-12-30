@@ -12,8 +12,8 @@ Abrí http://localhost:3000. La portada sigue la referencia visual de EcoShop. L
 
 ## Datos y alcance
 
-- src/lib/home-data.ts conserva el contenido ilustrativo de la portada. El catálogo y las fichas consultan el contrato `../docs/api/catalog.yaml`: filtros y página de productos, detalles, alternativas y una consulta agrupada de precios/stock vigentes para cada pantalla. El precio y el stock no se toman del HTML estático. El carrito de demostración continúa siendo temporal y no procesa compras.
-- `/catalog` implementa búsqueda, filtros por categoría, material, origen, marca e impacto, ordenamiento, paginación y estado vacío. `/product?slug=<slug>` presenta datos ambientales, calidad, materiales, origen, transporte, metodología, certificaciones autorizadas y hasta tres alternativas que devuelve el Backend.
+- El build obtiene `GET /api/v1/catalog/export` con el secreto de servidor `ECOSHOP_CATALOG_BUILD_KEY` y pre-genera la portada, el catálogo y una ficha `/product/<slug>` por producto publicado. La información ambiental y editorial se sirve desde ese HTML; precio y stock se consultan después con `GET /api/v1/catalog/prices` y nunca se presentan como vigentes desde la instantánea del build. Las búsquedas, filtros y páginas no iniciales consultan el contrato `../docs/api/catalog.yaml`. El carrito de demostración continúa siendo temporal y no procesa compras.
+- `/catalog` implementa búsqueda, filtros por categoría, material, origen, marca e impacto, ordenamiento, paginación y estado vacío. `/product/<slug>` presenta datos ambientales, calidad, materiales, origen, transporte, metodología, certificaciones autorizadas y hasta tres alternativas que devuelve el Backend.
 - src/components/workspace/WorkspaceLayout.tsx ofrece una estructura adaptable para futuros paneles de empresa y plataforma. src/lib/api/brand-metrics.ts usa el contrato existente de métricas de marca. La identidad y las operaciones de panel corresponden a sus tickets. El cliente configurado por el flujo de identidad podrá proporcionarse al adaptador.
 - Las rutas de cuenta y la compra quedan pendientes de sus respectivos flujos.
 - El contenido informativo se genera desde ../test-data/demo-faq-and-notices.json con pnpm demo:generate. Verificá su sincronización con pnpm demo:check.
@@ -23,6 +23,7 @@ Abrí http://localhost:3000. La portada sigue la referencia visual de EcoShop. L
 Copiá .env.example a .env.local antes de iniciar o compilar. Los valores NEXT_PUBLIC_ se incorporan al navegador durante el build. Usá solo URLs públicas sin credenciales ni parámetros y volvé a compilar al cambiarlas.
 
 - NEXT_PUBLIC_API_URL apunta a la raíz del backend y usa http://localhost:8080 por defecto.
+- `ECOSHOP_CATALOG_BUILD_KEY` es obligatorio durante `pnpm build`; debe coincidir con el secreto del Backend. Es una variable privada del entorno de compilación, nunca debe usar el prefijo `NEXT_PUBLIC_` ni formar parte del hosting estático.
 - NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT es el endpoint HTTPS público de ImageKit. Sin configuración, ProductImage muestra un marcador.
 - NEXT_PUBLIC_AUTH0_DOMAIN, NEXT_PUBLIC_AUTH0_CLIENT_ID y NEXT_PUBLIC_AUTH0_AUDIENCE son identificadores públicos del cliente SPA de Auth0; no son secretos y nunca deben contener credenciales. Sin ellos la aplicación compila y /account muestra «Cuenta no habilitada». El audience debe coincidir con el identificador de la API en Auth0. El despliegue se detalla en ../docs/runbooks/despliegue-identidad.md.
 
@@ -47,8 +48,8 @@ pnpm exec playwright install chromium
 pnpm test:browser
 ```
 
-Publicá out/ en un host estático que resuelva las rutas sin extensión a sus archivos .html. La compilación no requiere un backend activo. En PowerShell podés usar Edge instalado con `$env:BROWSER_CHANNEL="msedge"` antes de ejecutar las pruebas de navegador.
+Publicá out/ en un host estático que resuelva las rutas sin extensión a sus archivos .html. Durante la compilación el Backend debe estar accesible para la exportación protegida; si falla o falta el secreto, el build falla en vez de publicar páginas incompletas. `pnpm build:fixture` ejecuta un build local contra una exportación de prueba y comprueba que el secreto no llegue a los archivos publicados. En PowerShell podés usar Edge instalado con `$env:BROWSER_CHANNEL="msedge"` antes de ejecutar las pruebas de navegador.
 
 El presupuesto de JavaScript inicial es de 170 000 bytes comprimidos por ruta. scripts/size.mjs suma los archivos externos únicos del HTML moderno comprimidos con Brotli. Excluye scripts nomodule, código inline y cargas posteriores. Agregá las rutas nuevas al script.
 
-Las pruebas de navegador cubren 320 y 1200 px, ambos temas, foco, menú con teclado, carrito, filtros, búsqueda, persistencia de apariencia y reglas automáticas de axe hasta WCAG 2.2 AA con movimiento reducido. La automatización cubre las reglas disponibles en axe. Complementala con revisión manual de teclado, foco, contraste AA, lector de pantalla y dispositivos reales.
+Las pruebas de navegador cubren 320, 768, 1024 y 1200 px, ambos temas, foco, menú con teclado, carrito, filtros, búsqueda, persistencia de apariencia y reglas automáticas de axe hasta WCAG 2.2 AA con movimiento reducido. La automatización cubre las reglas disponibles en axe. Complementala con revisión manual de teclado, foco, contraste AA, lector de pantalla y dispositivos reales.

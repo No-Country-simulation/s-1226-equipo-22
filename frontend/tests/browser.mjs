@@ -83,6 +83,7 @@ server.listen(0, "127.0.0.1", async () => {
         const priceRequests = [];
         const requestedPages = [];
         let failNextPriceRequest = false;
+        let failNextHomeProductsRequest = false;
         const environmentalCases = {
           "sin-huella": { impact: null, materials: [] },
           declarada: { impact: { footprint_kg_co2e: "1.20", quality: "DECLARED", level: "UNRATED" }, materials: [] },
@@ -115,6 +116,10 @@ server.listen(0, "127.0.0.1", async () => {
           const detailMatch = pathname.match(/\/catalog\/products\/([^/]+)$/);
           if (detailMatch) return route.fulfill({ json: { ...detail, ...environmentalCases[detailMatch[1]], slug: detailMatch[1] } });
           if (pathname.endsWith("/products")) {
+            if (failNextHomeProductsRequest && url.searchParams.get("page_size") === "4") {
+              failNextHomeProductsRequest = false;
+              return route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "No disponible" } } });
+            }
             let items = products;
             requestedPages.push(url.searchParams.get("page") ?? "0");
             if (url.searchParams.get("category")) items = items.filter((item) => item.category.slug === url.searchParams.get("category"));
@@ -181,6 +186,10 @@ server.listen(0, "127.0.0.1", async () => {
         await page.getByRole("button", { name: "Quitar" }).click();
         await page.getByText("Tu carrito está vacío.").waitFor();
         await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+        failNextHomeProductsRequest = true;
+        await page.goto(base + "/?catalogFailure=1");
+        await page.getByRole("heading", { name: "Ahorro cero" }).waitFor();
+        await page.getByText(/Se conserva el contenido pre-generado/).waitFor();
         failNextPriceRequest = true;
         await page.goto(base + "/?priceFailure=1");
         await page.getByRole("heading", { name: "Botella reutilizable" }).waitFor();
@@ -191,13 +200,17 @@ server.listen(0, "127.0.0.1", async () => {
         await page.waitForURL(/brand=ecomarca/);
         await page.getByRole("heading", { name: "Botella reutilizable" }).waitFor();
         await page.goto(base + "/");
-        await page.getByRole("link", { name: "Moda sostenible" }).click();
+        const categoryLink = page.getByRole("link", { name: "Moda sostenible" });
+        assert.equal(await categoryLink.getAttribute("href"), "/catalog?category=fashion");
+        await page.goto(base + (await categoryLink.getAttribute("href")));
         await page
           .getByRole("heading", { name: "Camiseta de algodón" })
           .waitFor();
         await audit();
-        await page.goto(base + "/product?slug=camiseta-algodon");
+        await page.goto(base + "/product/camiseta-algodon");
         await page.getByRole("heading", { name: "Camiseta de algodón" }).waitFor();
+        await page.getByText(/399[.,]00/).first().waitFor();
+        assert.equal(await page.getByText(/9876[.,]54/).count(), 0);
         await page.getByText("Sello vigente").waitFor();
         assert.equal(await page.getByText("Sello vencido").count(), 0);
         await page.getByRole("button", { name: "Ver imagen 2 de 2" }).click();
@@ -209,29 +222,29 @@ server.listen(0, "127.0.0.1", async () => {
         await page.getByRole("heading", { name: "Alternativas de menor impacto" }).waitFor();
         await page.getByText("Botella alternativa").waitFor();
         assert.ok(priceRequests.every((ids) => ids.length <= 50));
-        await page.goto(base + "/product?slug=sin-alternativas");
-        await page.getByRole("heading", { name: "Camiseta de algodón" }).waitFor();
+        await page.goto(base + "/product/sin-alternativas");
+        await page.getByRole("heading", { name: "Camiseta sin alternativas" }).waitFor();
         assert.equal(await page.getByRole("heading", { name: "Alternativas de menor impacto" }).count(), 0);
-        await page.goto(base + "/product?slug=sin-huella");
+        await page.goto(base + "/product/sin-huella");
         await page.getByText("Sin dato disponible").waitFor();
         assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
-        await page.goto(base + "/product?slug=declarada");
+        await page.goto(base + "/product/declarada");
         await page.getByText(/Declarada por la marca/).first().waitFor();
-        await page.goto(base + "/product?slug=sin-linea-base");
+        await page.goto(base + "/product/sin-linea-base");
         await page.getByText(/Sin nivel de referencia/).waitFor();
         assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
-        await page.goto(base + "/product?slug=ahorro-cero");
+        await page.goto(base + "/product/ahorro-cero");
         assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
-        await page.goto(base + "/product?slug=ahorro-negativo");
+        await page.goto(base + "/product/ahorro-negativo");
         assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
-        await page.goto(base + "/product?slug=ahorro-positivo");
+        await page.goto(base + "/product/ahorro-positivo");
         await page.getByText("Ahorro estimado de 0.30 kg CO₂e frente a un producto de referencia de la categoría.").waitFor();
         await page.getByText("Estimada · Menor impacto").waitFor();
-        await page.goto(base + "/product?slug=ahorro-positivo-sin-base");
+        await page.goto(base + "/product/ahorro-positivo-sin-base");
         assert.equal(await page.getByText(/Ahorro estimado/).count(), 0);
-        await page.goto(base + "/product?slug=neutral");
+        await page.goto(base + "/product/neutral");
         await page.getByText(/Compensado según certificación verificada/).waitFor();
-        await page.goto(base + "/product?slug=incompleto");
+        await page.goto(base + "/product/incompleto");
         await page.getByText("Sin información disponible").first().waitFor();
         await audit();
         await page

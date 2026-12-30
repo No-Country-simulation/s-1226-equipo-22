@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import { brotliCompressSync } from "node:zlib";
 
-for (const route of ["index", "catalog", "product", "account", "information"]) {
+const productRoutes = fs.readdirSync("out/product")
+  .filter((file) => file.endsWith(".html"))
+  .map((file) => "product/" + file.slice(0, -5));
+for (const route of ["index", "catalog", ...productRoutes, "account", "information"]) {
   const html = fs.readFileSync("out/" + route + ".html", "utf8");
   const scripts = new Set(
     [...html.matchAll(/<script(?![^>]*nomodule)[^>]+src="([^"]+\.js)"/gi)].map(

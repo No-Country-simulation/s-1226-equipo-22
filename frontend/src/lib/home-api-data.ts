@@ -1,15 +1,5 @@
 import { getFacets, getProducts, livePrices } from "./catalog";
-import type { HomeDataProvider } from "./home-data";
-
-function categoryImage(name: string) {
-  const value = name.toLocaleLowerCase("es");
-  if (value.includes("moda") || value.includes("textil")) return "category-fashion";
-  if (value.includes("calzado") || value.includes("zapato")) return "category-shoes";
-  if (value.includes("cuidado") || value.includes("personal")) return "category-care";
-  if (value.includes("cocina")) return "category-kitchen";
-  if (value.includes("hogar") || value.includes("casa")) return "category-home";
-  return null;
-}
+import { categoryImage, type HomeDataProvider } from "./home-data";
 
 export const homeDataProvider: HomeDataProvider = {
   source: "api",

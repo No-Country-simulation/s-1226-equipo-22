@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useDemoCart } from "@/components/cart/DemoCart";
-import { getFacets, getProducts, livePrices, money, impactLabel, type Facets, type LivePrice, type Product } from "@/lib/catalog";
+import { getProducts, livePrices, money, impactLabel, type Facets, type LivePrice, type Product } from "@/lib/catalog";
 import type { HomeProduct } from "@/lib/home-data";
 import { ProductImage } from "@/components/ProductImage/ProductImage";
 import styles from "./Catalog.module.css";
@@ -30,13 +30,13 @@ function ProductCard({ product, price }: { product: Product; price?: LivePrice }
   const stock = price?.in_stock === true;
   return (
     <article className={styles.card}>
-      <Link className={styles.cardImage} href={`/product?slug=${encodeURIComponent(product.slug ?? "")}`} aria-label={`Ver ${product.name ?? "producto"}`}>
+      <Link className={styles.cardImage} href={`/product/${encodeURIComponent(product.slug ?? "")}`} aria-label={`Ver ${product.name ?? "producto"}`}>
         <ProductImage filePath={product.images?.[0]?.file_path ?? null} alt={product.images?.[0]?.alt || product.name || "Producto"} variant="thumbnail" />
         {product.impact?.level && <span className={styles.badge}>{impactLabel(product.impact.level)}</span>}
       </Link>
       <div className={styles.cardBody}>
         <span className={styles.brand}>{product.brand?.name}</span>
-        <h2><Link href={`/product?slug=${encodeURIComponent(product.slug ?? "")}`}>{product.name}</Link></h2>
+        <h2><Link href={`/product/${encodeURIComponent(product.slug ?? "")}`}>{product.name}</Link></h2>
         <strong>{money(current)}</strong>
         <span className={styles.footprint}>{product.impact?.footprint_kg_co2e ? `${product.impact.footprint_kg_co2e} kg CO₂e · ${product.impact.quality ?? "Estimación"}` : "Huella no disponible"}</span>
         <span className={stock ? styles.inStock : styles.outStock}>{price ? (stock ? `En stock · ${price.available_quantity ?? ""}` : "Agotado") : "Disponibilidad no disponible"}</span>
@@ -48,15 +48,15 @@ function ProductCard({ product, price }: { product: Product; price?: LivePrice }
   );
 }
 
-export default function CatalogResults() {
+export default function CatalogResults({ initialProducts, initialTotal, initialFacets }: { initialProducts: Product[]; initialTotal: number; initialFacets: Facets }) {
   const searchParams = useSearchParams();
   const queryKey = searchParams.toString();
-  const [facets, setFacets] = useState<Facets | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
+  const facets = initialFacets;
+  const [products, setProducts] = useState<Product[]>(initialProducts);
   const [prices, setPrices] = useState<Record<string, LivePrice>>({});
   const [pricesQuery, setPricesQuery] = useState<string | null>(null);
-  const [total, setTotal] = useState(0);
-  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
+  const [total, setTotal] = useState(initialTotal);
+  const [loadedQuery, setLoadedQuery] = useState(":0");
   const [errorQuery, setErrorQuery] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
   const requestKey = `${queryKey}:${reloadCount}`;
@@ -75,12 +75,20 @@ export default function CatalogResults() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getFacets(controller.signal).then(setFacets).catch(() => { if (!controller.signal.aborted) setFacets({}); });
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
+    if (!queryKey) {
+      livePrices(initialProducts.map((item) => item.skus?.[0]?.id ?? ""), controller.signal).then((live) => {
+        if (controller.signal.aborted) return;
+        setPrices(Object.fromEntries(live.map((item) => [item.sku_id, item])));
+        setPricesQuery(requestKey);
+        setLoadedQuery(requestKey);
+      }).catch(() => {
+        if (controller.signal.aborted) return;
+        setPrices({});
+        setPricesQuery(requestKey);
+        setLoadedQuery(requestKey);
+      });
+      return () => controller.abort();
+    }
     const params = new URLSearchParams(queryKey);
     if (params.has("search") && !params.has("q")) params.set("q", params.get("search") ?? "");
     params.delete("search");
@@ -95,7 +103,7 @@ export default function CatalogResults() {
       if (!controller.signal.aborted) setLoadedQuery(requestKey);
     }).catch(() => { if (!controller.signal.aborted) { setErrorQuery(requestKey); setLoadedQuery(requestKey); } });
     return () => controller.abort();
-  }, [queryKey, requestKey]);
+  }, [initialProducts, queryKey, requestKey]);
 
   const page = Number(searchParams.get("page") ?? "0");
   const pageCount = Math.max(1, Math.ceil(total / 24));

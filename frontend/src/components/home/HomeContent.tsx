@@ -66,9 +66,10 @@ export default function HomeContent({
               Contenido de demostración · Precios ilustrativos en MXN
             </p>
           )}
-          {loading ? <LoadingState /> : error ? <ErrorState message="No pudimos cargar los productos destacados." onRetry={retry} /> : <div className={styles.products}>
-            {data.products.map((product) => <ProductCard key={product.id} product={product} />)}
-          </div>}
+          {loading ? <LoadingState /> : data.products.length > 0 ? <>
+            {error && <p className={styles.demoNote} role="status">No se pudo actualizar el catálogo. Se conserva el contenido pre-generado y el precio vigente no está disponible.</p>}
+            <div className={styles.products}>{data.products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+          </> : error ? <ErrorState message="No pudimos cargar los productos destacados." onRetry={retry} /> : null}
         </section>
         <section id="impacto" className={styles.impact}>
           <Image
