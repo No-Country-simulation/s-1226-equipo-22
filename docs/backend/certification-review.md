@@ -16,6 +16,18 @@ Configurar `IMAGEKIT_PRIVATE_KEY` e `IMAGEKIT_URL_ENDPOINT` en el entorno del se
 
 La tarea diaria vence certificaciones verificadas cuya fecha es anterior al día actual. Las decisiones se registran en el historial dentro de la transacción. Un archivo subido antes de un fallo de persistencia puede quedar huérfano en ImageKit y requiere limpieza operativa.
 
-## Validación pendiente
+## Validación previa al despliegue
 
-Ejecutar las pruebas de integración con PostgreSQL y comprobar la carga privada y el acceso firmado en ImageKit. Falta acordar cómo representar una invalidación auditada de VERIFIED dentro de los estados vigentes antes de habilitar esa operación. No se permite editar directamente la evidencia verificada.
+La suite automatizada verifica el esquema PostgreSQL/Flyway, el aislamiento entre marcas, la autorización administrativa, las decisiones concurrentes, el historial, la atomicidad de la revisión y la expiración. No sustituye una comprobación del proveedor.
+
+Antes de habilitar la carga en un entorno desplegado, completar una validación manual con una cuenta de pruebas de ImageKit y credenciales de ese entorno:
+
+1. Cargar un PDF, un PNG y un JPEG válidos; confirmar que la carga queda marcada como privada.
+2. Confirmar que `fileId` y `filePath` devueltos corresponden a la ruta de la marca y se guardan en PostgreSQL.
+3. Obtener la URL desde la API autenticada y confirmar que descarga el archivo antes de cinco minutos.
+4. Confirmar que una URL expirada ya no permite descargarlo.
+5. Comprobar que otra marca no puede obtener la URL y que el endpoint devuelve `Cache-Control: no-store`.
+
+Registrar el resultado y el entorno en la validación del despliegue, sin incluir credenciales ni URLs firmadas. Si no se dispone de una cuenta de pruebas, la validación queda pendiente y la integración real con ImageKit no se considera demostrada.
+
+No se habilita una operación para invalidar una certificación `VERIFIED`: los estados vigentes no definen esa transición y no se permite editar directamente la evidencia verificada.

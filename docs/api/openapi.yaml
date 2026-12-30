@@ -6,8 +6,9 @@ info:
     Contrato del backend. Incluye health y sobre de error común (issue #4), identidad
     CUSTOMER con JWT de Auth0: perfil y direcciones propias (issue #7), cotización previa
     de checkout de solo lectura (issue #31), creación del pedido PENDING_PAYMENT con pago
-    seguro mediante Mercado Pago (issue #18) y verificación bajo demanda del pago con
-    protección de pagos tardíos sin stock (issue #18).
+    seguro mediante Mercado Pago (issue #18), verificación bajo demanda del pago con
+    protección de pagos tardíos sin stock (issue #18) y revisión administrativa de
+    certificaciones y documentos privados (issue #14).
 servers:
   - url: http://localhost:8080
     description: Local
@@ -25,7 +26,168 @@ tags:
     description: >
       Puerta Backend del agente de IA (issue #16). El navegador solo llama a este endpoint;
       el Backend habla con el IA Core con la clave interna, que nunca se expone.
+  - name: certifications
+    description: Certificaciones de marcas, revisión administrativa y acceso temporal a documentos privados (issue #14).
 paths:
+  /api/v1/brand/certifications:
+    get:
+      tags: [certifications]
+      operationId: listBrandCertifications
+      summary: Lista las certificaciones de la marca del usuario autenticado
+      description: La marca se resuelve mediante brand_members; no se acepta un brand_id del cliente.
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Certificaciones de la marca
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/CertificationSummary"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [certifications]
+      operationId: submitBrandCertification
+      summary: Sube una certificación y su documento privado
+      description: La marca se resuelve mediante brand_members. Se aceptan PDF, PNG y JPEG hasta el límite configurado del servidor (5 MiB por defecto).
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type, issuer, certificateNumber, validUntil, document]
+              properties:
+                type:
+                  type: string
+                  enum: [FAIR_TRADE, CARBON_NEUTRAL, ECOLABEL, LCA_REPORT]
+                issuer: {type: string, minLength: 1, pattern: '\S'}
+                certificateNumber: {type: string, minLength: 1, pattern: '\S'}
+                validUntil: {type: string, format: date}
+                document: {type: string, format: binary}
+      responses:
+        "201":
+          description: Certificación recibida para revisión
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "503": {$ref: "#/components/responses/ServiceUnavailable"}
+  /api/v1/brand/certifications/{id}/document:
+    get:
+      tags: [certifications]
+      operationId: getBrandCertificationDocument
+      summary: Obtiene una URL temporal del documento de la marca
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: URL firmada válida durante cinco minutos
+          headers:
+            Cache-Control: {schema: {type: string}, example: no-store}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PrivateDocumentUrl"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/CertificationNotFound"}
+        "503": {$ref: "#/components/responses/ServiceUnavailable"}
+  /api/v1/admin/certifications:
+    get:
+      tags: [certifications]
+      operationId: listPendingCertifications
+      summary: Lista certificaciones pendientes de revisión
+      description: Solo PLATFORM_ADMIN. El único estado consultable en esta cola es PENDING_REVIEW.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: {type: string, enum: [PENDING_REVIEW], default: PENDING_REVIEW}
+      responses:
+        "200":
+          description: Certificaciones pendientes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/CertificationSummary"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+  /api/v1/admin/certifications/{id}:
+    get:
+      tags: [certifications]
+      operationId: getCertificationForReview
+      summary: Consulta el detalle de una certificación
+      description: Solo PLATFORM_ADMIN.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Certificación consultada
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CertificationSummary"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/CertificationNotFound"}
+  /api/v1/admin/certifications/{id}/document:
+    get:
+      tags: [certifications]
+      operationId: getAdminCertificationDocument
+      summary: Obtiene una URL temporal del documento privado
+      description: Solo PLATFORM_ADMIN.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: URL firmada válida durante cinco minutos
+          headers:
+            Cache-Control: {schema: {type: string}, example: no-store}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PrivateDocumentUrl"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/CertificationNotFound"}
+        "503": {$ref: "#/components/responses/ServiceUnavailable"}
+  /api/v1/admin/certifications/{id}/review:
+    patch:
+      tags: [certifications]
+      operationId: reviewCertification
+      summary: Aprueba o rechaza una certificación pendiente
+      description: Solo PLATFORM_ADMIN. Una decisión terminal no puede repetirse. Las correcciones son opcionales; los valores corregidos de issuer y certificate_number no pueden quedar vacíos.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CertificationReviewRequest"}
+      responses:
+        "200":
+          description: Decisión registrada
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CertificationReviewResult"}
+        "400": {$ref: "#/components/responses/CertificationReviewValidationFailed"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/CertificationNotFound"}
+        "409": {$ref: "#/components/responses/InvalidCertificationReviewState"}
   /api/v1/brand/skus/{id}/stock:
     patch:
       summary: Ajusta las existencias de un SKU respetando las reservas
@@ -876,7 +1038,91 @@ components:
             error:
               code: RATE_LIMITED
               message: Se alcanzó el límite de verificaciones. Intente nuevamente en unos segundos.
+    CertificationNotFound:
+      description: La certificación no existe o no contiene documento disponible
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    CertificationReviewValidationFailed:
+      description: Decisión o campos corregibles inválidos
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    InvalidCertificationReviewState:
+      description: La certificación ya no está pendiente de revisión
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    ServiceUnavailable:
+      description: El almacenamiento privado o la firma de documento no están disponibles
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
   schemas:
+    CertificationSummary:
+      type: object
+      required: [id, brand_id, type, status]
+      properties:
+        id: {type: string, format: uuid}
+        brand_id: {type: string, format: uuid}
+        type: {type: string, enum: [FAIR_TRADE, CARBON_NEUTRAL, ECOLABEL, LCA_REPORT]}
+        status: {type: string, enum: [PENDING_REVIEW, VERIFIED, REJECTED, EXPIRED]}
+        issuer: {type: [string, 'null']}
+        certificate_number: {type: [string, 'null']}
+        valid_until: {type: [string, 'null'], format: date}
+        reject_reason:
+          type: [string, 'null']
+          enum: [ILLEGIBLE, EXPIRED_DOCUMENT, NOT_MATCHING_BRAND, NOT_MATCHING_TYPE, OTHER, null]
+    CertificationReviewRequest:
+      type: object
+      required: [decision]
+      allOf:
+        - oneOf:
+            - properties:
+                decision: {const: APPROVE}
+            - required: [decision, reason]
+              properties:
+                decision: {const: REJECT}
+                reason: {enum: [ILLEGIBLE, EXPIRED_DOCUMENT, NOT_MATCHING_BRAND, NOT_MATCHING_TYPE]}
+            - required: [decision, reason, explanation]
+              properties:
+                decision: {const: REJECT}
+                reason: {const: OTHER}
+                explanation: {type: string, minLength: 1, pattern: '\S'}
+      properties:
+        decision: {type: string, enum: [APPROVE, REJECT]}
+        issuer: {type: string, minLength: 1, pattern: '\S'}
+        certificate_number: {type: string, minLength: 1, pattern: '\S'}
+        valid_until: {type: string, format: date}
+        reason:
+          type: string
+          enum: [ILLEGIBLE, EXPIRED_DOCUMENT, NOT_MATCHING_BRAND, NOT_MATCHING_TYPE, OTHER]
+          description: Obligatorio al rechazar.
+        explanation:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Obligatoria si reason es OTHER.
+    CertificationReviewResult:
+      type: object
+      required: [id, status, message]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [VERIFIED, REJECTED]}
+        message: {type: string}
+    PrivateDocumentUrl:
+      type: object
+      required: [url]
+      properties:
+        url: {type: string, format: uri}
     AgentChatRequest:
       type: object
       required: [message]
