@@ -48,7 +48,7 @@ server.listen(0, "127.0.0.1", async () => {
     });
     const base = "http://127.0.0.1:" + server.address().port;
     for (const colorScheme of ["light", "dark"]) {
-      for (const width of [320, 1200]) {
+    for (const width of [320, 768, 1024, 1200]) {
         const page = await browser.newPage({
           colorScheme,
           viewport: { width, height: 800 },
@@ -245,6 +245,21 @@ server.listen(0, "127.0.0.1", async () => {
         const filterSidebar = page.getByRole("complementary", { name: "Filtros del catálogo" });
         for (const filterName of ["Categoría", "Material", "Origen", "Marca", "Impacto ambiental"]) {
           assert.equal(await filterSidebar.getByText(filterName, { exact: true }).isVisible(), true);
+        }
+        await page.goto(base + "/catalog?brand=ecomarca&page=1");
+        const sort = page.getByRole("combobox", { name: "Ordenar por" });
+        assert.equal(await sort.isVisible(), true);
+        assert.deepEqual(await sort.locator("option").evaluateAll((options) => options.map((option) => [option.value, option.textContent])), [
+          ["name_asc", "Nombre"],
+          ["price_asc", "Precio menor"],
+          ["price_desc", "Precio mayor"],
+          ["impact_asc", "Menor impacto"],
+        ]);
+        for (const value of ["name_asc", "price_asc", "price_desc", "impact_asc"]) {
+          await sort.selectOption(value);
+          await page.waitForURL((url) => url.searchParams.get("sort") === value);
+          assert.equal(new URL(page.url()).searchParams.get("brand"), "ecomarca");
+          assert.equal(new URL(page.url()).searchParams.get("page"), "0");
         }
         await page.goto(base + "/catalog?q=paginacion&page=0");
         await page.getByText("Página 1 de 2").waitFor();
