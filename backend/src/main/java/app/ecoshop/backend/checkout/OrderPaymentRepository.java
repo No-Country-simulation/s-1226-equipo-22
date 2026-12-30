@@ -5,6 +5,7 @@ import app.ecoshop.backend.payment.PaymentProvider;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,7 +52,7 @@ public class OrderPaymentRepository {
                 VALUES (?, 'MERCADO_PAGO', ?, ?, ?)
                 ON CONFLICT (provider, provider_payment_id, provider_status, provider_updated_at) DO NOTHING
                 """, UuidV7.generate(), payment.providerPaymentId(), payment.providerStatus(),
-                payment.providerUpdatedAt()) == 1;
+                providerUpdatedAt(payment)) == 1;
     }
 
     public void setProviderEventResult(PaymentProvider.Payment payment, String result) {
@@ -59,7 +60,7 @@ public class OrderPaymentRepository {
                 UPDATE provider_events SET processing_result = ?
                 WHERE provider = 'MERCADO_PAGO' AND provider_payment_id = ?
                   AND provider_status = ? AND provider_updated_at = ?
-                """, result, payment.providerPaymentId(), payment.providerStatus(), payment.providerUpdatedAt());
+                """, result, payment.providerPaymentId(), payment.providerStatus(), providerUpdatedAt(payment));
     }
 
     public void openRefundAlert(UUID orderId, String errorCode) {
@@ -178,5 +179,9 @@ public class OrderPaymentRepository {
     private static Instant timestamp(java.sql.ResultSet rs, String column) throws java.sql.SQLException {
         OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
         return value == null ? null : value.toInstant();
+    }
+
+    private static OffsetDateTime providerUpdatedAt(PaymentProvider.Payment payment) {
+        return OffsetDateTime.ofInstant(payment.providerUpdatedAt(), ZoneOffset.UTC);
     }
 }
