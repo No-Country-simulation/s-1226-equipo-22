@@ -202,14 +202,22 @@ server.listen(0, "127.0.0.1", async () => {
         assert.equal(await page.getByText("MARCA VERIFICADA").count(), 0);
         await page.getByText("Botella reutilizable").waitFor();
         await audit();
-        await page.getByRole("tab", { name: /Certificaciones verificadas/ }).click();
+        const brandTab = page.getByRole("tab", { name: /Catálogo de productos/ });
+        await brandTab.focus();
+        await page.keyboard.press("ArrowRight");
+        assert.equal(
+          await page.getByRole("tab", { name: /Certificaciones verificadas/ }).getAttribute("aria-selected"),
+          "true",
+        );
         await page.getByRole("heading", { name: "Sin certificaciones verificadas" }).waitFor();
-        await page.getByRole("tab", { name: /Metodología de cálculo/ }).click();
+        await page.keyboard.press("ArrowRight");
         await page.getByRole("heading", { name: /Cómo se calcula el impacto/ }).waitFor();
         await page.goto(base + "/brands/ecomoda");
         await page.getByRole("heading", { name: "EcoModa" }).waitFor();
         await page.getByText("Sello vigente").first().waitFor();
         assert.equal(await page.getByText("Sello vencido").count(), 0);
+        await page.getByRole("combobox", { name: /Ordenar por/ }).selectOption("price_desc");
+        await page.getByRole("combobox", { name: /Ordenar por/ }).selectOption("price_asc");
         await audit();
         await page.goto(base + "/");
         const categoryLink = page.getByRole("link", { name: "Moda sostenible" });

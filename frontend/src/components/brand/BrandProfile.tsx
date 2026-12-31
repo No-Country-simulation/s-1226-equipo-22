@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   currentCertifications,
@@ -11,6 +11,11 @@ import {
   type LivePrice,
   type Product,
 } from "@/lib/catalog";
+import {
+  parseMetric,
+  sortBrandProducts,
+  type BrandSortKey,
+} from "@/lib/brand-sort";
 import { ProductImage } from "@/components/ProductImage/ProductImage";
 import SiteIcon from "@/components/layout/SiteIcon";
 import styles from "./BrandProfile.module.css";
@@ -23,7 +28,6 @@ export interface PublicBrand {
   description?: string | null;
 }
 
-type SortKey = "impact_asc" | "name_asc" | "price_asc" | "price_desc";
 type TabKey = "catalog" | "certifications" | "methodology";
 
 const tabOrder: TabKey[] = ["catalog", "certifications", "methodology"];
@@ -36,8 +40,9 @@ export default function BrandProfile({
   products: Product[];
 }) {
   const [activeTab, setActiveTab] = useState<TabKey>("catalog");
-  const [sort, setSort] = useState<SortKey>("impact_asc");
+  const [sort, setSort] = useState<BrandSortKey>("impact_asc");
   const [prices, setPrices] = useState<Record<string, LivePrice>>({});
+  const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
     const skuIds = products
@@ -75,8 +80,8 @@ export default function BrandProfile({
 
   const averageFootprint = useMemo(() => {
     const values = products
-      .map((product) => Number(product.impact?.footprint_kg_co2e))
-      .filter((value) => Number.isFinite(value) && value >= 0);
+      .map((product) => parseMetric(product.impact?.footprint_kg_co2e))
+      .filter((value): value is number => value !== null);
     if (!values.length) return null;
     return (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2);
   }, [products]);
@@ -114,27 +119,10 @@ export default function BrandProfile({
     [products],
   );
 
-  const sortedProducts = useMemo(() => {
-    const copy = [...products];
-    copy.sort((a, b) => {
-      if (sort === "name_asc") {
-        return (a.name ?? "").localeCompare(b.name ?? "", "es");
-      }
-      if (sort === "impact_asc") {
-        const fa = Number(a.impact?.footprint_kg_co2e);
-        const fb = Number(b.impact?.footprint_kg_co2e);
-        const va = Number.isFinite(fa) ? fa : Number.POSITIVE_INFINITY;
-        const vb = Number.isFinite(fb) ? fb : Number.POSITIVE_INFINITY;
-        return va - vb;
-      }
-      const pa = Number(prices[a.skus?.[0]?.id ?? ""]?.price?.amount);
-      const pb = Number(prices[b.skus?.[0]?.id ?? ""]?.price?.amount);
-      const va = Number.isFinite(pa) ? pa : Number.POSITIVE_INFINITY;
-      const vb = Number.isFinite(pb) ? pb : Number.POSITIVE_INFINITY;
-      return sort === "price_asc" ? va - vb : vb - va;
-    });
-    return copy;
-  }, [products, prices, sort]);
+  const sortedProducts = useMemo(
+    () => sortBrandProducts(products, prices, sort),
+    [products, prices, sort],
+  );
 
   const handleTabKeyDown = (event: React.KeyboardEvent, current: TabKey) => {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -145,6 +133,7 @@ export default function BrandProfile({
         ? tabOrder[(index + 1) % tabOrder.length]
         : tabOrder[(index - 1 + tabOrder.length) % tabOrder.length];
     setActiveTab(next);
+    tabRefs.current[next]?.focus();
   };
 
   return (
@@ -233,6 +222,9 @@ export default function BrandProfile({
       <div className={styles.tabs} role="tablist" aria-label="Secciones de la marca">
         <button
           id="tab-catalog"
+          ref={(node) => {
+            tabRefs.current.catalog = node;
+          }}
           type="button"
           role="tab"
           aria-selected={activeTab === "catalog"}
@@ -246,6 +238,9 @@ export default function BrandProfile({
         </button>
         <button
           id="tab-certifications"
+          ref={(node) => {
+            tabRefs.current.certifications = node;
+          }}
           type="button"
           role="tab"
           aria-selected={activeTab === "certifications"}
@@ -259,6 +254,9 @@ export default function BrandProfile({
         </button>
         <button
           id="tab-methodology"
+          ref={(node) => {
+            tabRefs.current.methodology = node;
+          }}
           type="button"
           role="tab"
           aria-selected={activeTab === "methodology"}
@@ -287,7 +285,7 @@ export default function BrandProfile({
                   <select
                     id="brand-sort"
                     value={sort}
-                    onChange={(event) => setSort(event.target.value as SortKey)}
+                    onChange={(event) => setSort(event.target.value as BrandSortKey)}
                   >
                     <option value="impact_asc">Menor huella de carbono</option>
                     <option value="name_asc">Nombre</option>
