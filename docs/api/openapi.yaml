@@ -1,14 +1,14 @@
 openapi: 3.1.0
 info:
   title: EcoShop API
-  version: 1.4.0
+  version: 1.5.0
   description: >
     Contrato del backend. Incluye health y sobre de error común (issue #4), identidad
     CUSTOMER con JWT de Auth0: perfil y direcciones propias (issue #7), cotización previa
     de checkout de solo lectura (issue #31), creación del pedido PENDING_PAYMENT con pago
     seguro mediante Mercado Pago (issue #18), verificación bajo demanda del pago con
     protección de pagos tardíos sin stock (issue #18) y revisión administrativa de
-    certificaciones y documentos privados (issue #14).
+    certificaciones y documentos privados (issue #14), y contacto persistido con correo transaccional (issue #21).
 servers:
   - url: http://localhost:8080
     description: Local
@@ -28,6 +28,8 @@ tags:
       el Backend habla con el IA Core con la clave interna, que nunca se expone.
   - name: certifications
     description: Certificaciones de marcas, revisión administrativa y acceso temporal a documentos privados (issue #14).
+  - name: support
+    description: Contacto humano persistido y cierre administrativo con correo transaccional (issue #21).
 paths:
   /api/v1/brand/certifications:
     get:
@@ -398,6 +400,119 @@ paths:
           $ref: "#/components/responses/CountryNotEnabled"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /api/v1/support/requests:
+    post:
+      tags: [support]
+      operationId: createSupportRequest
+      summary: Envía una solicitud de contacto humano
+      description: >
+        El cuerpo está limitado a 8 KiB. Turnstile se verifica en el Backend; un token ausente
+        o inválido responde 403 `CAPTCHA_FAILED`. Los límites por defecto son 5 solicitudes por
+        hora y 20 por día por IP, y 3 por día por correo; pueden ajustarse con las variables
+        SUPPORT_IP_HOURLY_LIMIT, SUPPORT_IP_DAILY_LIMIT y SUPPORT_EMAIL_DAILY_LIMIT. El secreto
+        SUPPORT_RATE_LIMIT_HMAC_KEY es obligatorio para habilitar el rate limiter.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SupportSubmission"}
+      responses:
+        "201":
+          description: Solicitud persistida con estado OPEN
+          headers:
+            X-Request-Id: {schema: {type: string}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "403": {$ref: "#/components/responses/CaptchaFailed"}
+        "429": {$ref: "#/components/responses/SupportRateLimited"}
+        "500": {$ref: "#/components/responses/SupportPersistenceError"}
+        "503": {$ref: "#/components/responses/SupportRateLimitUnavailable"}
+  /api/v1/admin/support-requests:
+    get:
+      tags: [support]
+      operationId: listSupportRequests
+      summary: Lista hasta 100 solicitudes de contacto para PLATFORM_ADMIN
+      description: >
+        Devuelve solicitudes más recientes primero, incluidos correo, nombre y mensaje. Requiere
+        JWT de Auth0 y rol local PLATFORM_ADMIN. La respuesta se marca `Cache-Control: no-store`.
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Solicitudes ordenadas de más reciente a más antigua, con límite de 100
+          headers:
+            X-Request-Id: {schema: {type: string}}
+            Cache-Control:
+              description: Impide almacenar la respuesta que contiene datos personales.
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/SupportRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/SupportAdminForbidden"}
+        "500": {$ref: "#/components/responses/SupportPersistenceError"}
+  /api/v1/admin/support-requests/{id}:
+    patch:
+      tags: [support]
+      operationId: closeSupportRequest
+      summary: Cierra una solicitud y encola una respuesta de correo
+      description: >
+        Requiere JWT de Auth0 y rol local PLATFORM_ADMIN. El cierre, la inserción en outbox y la
+        auditoría se ejecutan en una transacción. Repetir la misma clave con la misma respuesta
+        devuelve CLOSED sin crear otro evento; reutilizarla con otra respuesta devuelve 409.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SupportClosureRequest"}
+      responses:
+        "200":
+          description: Solicitud cerrada; el evento de correo quedó en outbox
+          headers:
+            X-Request-Id: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SupportClosureResult"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/SupportAdminForbidden"}
+        "404": {$ref: "#/components/responses/SupportRequestNotFound"}
+        "409": {$ref: "#/components/responses/SupportIdempotencyConflict"}
+        "500": {$ref: "#/components/responses/SupportPersistenceError"}
+  /api/v1/admin/support-operations:
+    get:
+      tags: [support]
+      operationId: getSupportOperations
+      summary: Consulta estado y contadores operativos de soporte
+      description: Solo PLATFORM_ADMIN; no incluye contenido de solicitudes ni credenciales. La respuesta no se almacena en caché.
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Estado operativo de la cola de soporte y correo
+          headers:
+            X-Request-Id: {schema: {type: string}}
+            Cache-Control:
+              description: Impide almacenar la respuesta operativa.
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SupportOperations"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/SupportAdminForbidden"}
+        "500": {$ref: "#/components/responses/SupportPersistenceError"}
   /health/live:
     get:
       tags: [health]
@@ -1237,7 +1352,147 @@ components:
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
+    SupportRateLimited:
+      description: Se superó el límite por IP o correo de solicitudes de soporte.
+      headers:
+        X-Request-Id: {schema: {type: string}}
+        Retry-After:
+          description: Segundos restantes para la ventana que alcanzó el límite.
+          schema: {type: integer, minimum: 1}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Too many support requests.
+    SupportRateLimitUnavailable:
+      description: El secreto SUPPORT_RATE_LIMIT_HMAC_KEY no está configurado.
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: Support rate limiting is unavailable.
+    SupportAdminForbidden:
+      description: La identidad autenticada no tiene rol local PLATFORM_ADMIN.
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: FORBIDDEN
+              message: Access is denied.
+    SupportRequestNotFound:
+      description: No existe una solicitud con ese UUID.
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: RESOURCE_NOT_FOUND
+              message: Support request not found.
+    SupportIdempotencyConflict:
+      description: La solicitud ya fue cerrada con otra clave o con otra respuesta para la misma clave.
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: IDEMPOTENCY_KEY_REUSED
+              message: Request already closed.
+    SupportPersistenceError:
+      description: Fallo de persistencia al leer o escribir solicitudes o eventos de correo.
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: PERSISTENCE_ERROR
+              message: A persistence error occurred.
   schemas:
+    SupportSubmission:
+      type: object
+      required: [name, email, message, turnstile_token]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: '\S'
+          description: Se recorta antes de persistir.
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Se recorta y normaliza a minúsculas.
+        message:
+          type: string
+          minLength: 1
+          maxLength: 3000
+          pattern: '\S'
+          description: Se recorta antes de persistir.
+        country:
+          type: [string, 'null']
+          description: Opcional; si se envía debe coincidir con el país configurado.
+        turnstile_token:
+          type: string
+          description: Token Cloudflare Turnstile verificado en Backend; inválido responde 403.
+    SupportRequest:
+      type: object
+      required: [id, email, name, message, status, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, format: email}
+        name: {type: string}
+        message: {type: string}
+        country: {type: [string, 'null']}
+        status: {type: string, enum: [OPEN, CLOSED]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    SupportClosureRequest:
+      type: object
+      required: [response, idempotency_key]
+      properties:
+        response:
+          type: string
+          minLength: 1
+          maxLength: 3000
+          pattern: '\S'
+          description: Respuesta de correo; se recorta antes de encolar.
+        idempotency_key:
+          type: string
+          minLength: 8
+          maxLength: 100
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: Idempotencia por solicitud; mismo valor y respuesta no crea otro evento.
+    SupportClosureResult:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, const: CLOSED}
+    SupportOperations:
+      type: object
+      required: [database, email_configured, pending, failed, oldest_pending_seconds, active_leases, open_over_seven_days]
+      properties:
+        database: {type: string, const: UP}
+        email_configured: {type: boolean}
+        pending: {type: integer, format: int64, minimum: 0}
+        failed: {type: integer, format: int64, minimum: 0}
+        oldest_pending_seconds: {type: integer, format: int64, minimum: 0}
+        active_leases: {type: integer, format: int64, minimum: 0}
+        open_over_seven_days: {type: integer, format: int64, minimum: 0}
     CertificationSummary:
       type: object
       required: [id, brand_id, type, status]

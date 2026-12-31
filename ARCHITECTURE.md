@@ -32,7 +32,7 @@ EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada pr
 | Identidad | Auth0 (OIDC/OAuth2) | Backend & Cloud |
 | Pagos | Mercado Pago (Checkout Pro), detrás de un puerto `PaymentProvider` | Backend & Cloud |
 | Imágenes y documentos | ImageKit | Backend & Cloud |
-| Correo (posterior a demo) | Gmail API, detrás de un puerto `EmailPort` | Backend & Cloud |
+| Correo (posterior a demo) | EmailJS con servicio Gmail conectado, detrás de un puerto `EmailPort` (#21) | Backend & Cloud |
 | Hosting | Cloudflare Pages (frontend), Render ×2 (backend e IA Core), Neon (base de datos), imágenes Docker desplegadas desde Render | Backend & Cloud |
 | Monitoreo | UptimeRobot, logs de Render | Backend & Cloud |
 | Anti-abuso | Cloudflare Turnstile | Backend & Cloud |
@@ -1070,7 +1070,9 @@ La demo conserva claves de idempotencia por 48 horas y eventos de proveedor/audi
 
 ## 16. Correo transaccional — posterior a la demo (#21)
 
-La demo comunica estado de compra en pantalla y en “Mi cuenta”; no depende del correo. El widget muestra un canal externo de contacto y no afirma que haya enviado una solicitud. Correo transaccional, `EmailPort`, outbox, salud y runbook se definen y ejecutan desde el issue #21; no son requisito de aceptación de esta entrega.
+La demo comunica estado de compra en pantalla y en “Mi cuenta”; no depende del correo. El widget muestra un canal externo de contacto y no afirma que haya enviado una solicitud. La integración de #21 usa **EmailJS como API de orquestación**, con un servicio **Gmail conectado** para la entrega final. El Backend llama EmailJS detrás de `EmailPort`; no integra Gmail API. La outbox, salud y operación están descritas en [`docs/backend/support-email.md`](docs/backend/support-email.md).
+
+La configuración acordada para el primer despliegue es **EmailJS Free + Gmail estándar**. Sus cuotas se acumulan: EmailJS permite 200 solicitudes mensuales y su endpoint REST `/send` limita a una solicitud por segundo; Gmail estándar publica hasta 500 mensajes salientes por día por cuenta, incluidos los enviados fuera de EcoShop. Por ello, el límite efectivo es la cuota mensual restante de EmailJS junto con la cuota diaria restante de Gmail. El worker coordina la tasa de 1/s entre instancias. Al agotar la cuota mensual EmailJS indica que descarta las solicitudes adicionales. La aceptación HTTP del proveedor no garantiza que el mensaje llegue a la bandeja del destinatario.
 
 ---
 
@@ -1157,7 +1159,7 @@ Timeout de 10 segundos. Se reintentan lecturas una vez; la creación de preferen
 
 ### 19.1 Plataformas y salida de emergencia
 
-Valores verificados el 9 de diciembre de 2026. Todas se crean sin tarjeta.
+Los valores de infraestructura se verificaron el 9 de diciembre de 2026; las cuotas de correo se verificaron el 31 de diciembre de 2026 con los enlaces de [`docs/backend/support-email.md`](docs/backend/support-email.md). Las cuotas de proveedores pueden cambiar y deben revisarse en los dashboards antes de habilitar envíos. Todas las plataformas se crean sin tarjeta.
 
 | Plataforma | Uso | Límite que importa | Mitigación | Primer pago si se supera |
 | --- | --- | --- | --- | --- |
@@ -1166,14 +1168,15 @@ Valores verificados el 9 de diciembre de 2026. Todas se crean sin tarjeta.
 | Cloudflare Pages | Frontend | 500 builds al mes | Reconstrucción con espera mínima de 3 h | Plan de pago de Cloudflare |
 | Neon | Base de datos | 1 GB; 100 horas de cómputo por proyecto; historial de 6 horas | `/health/live` sin base; purga de datos | Neon Launch |
 | ImageKit | Imágenes y documentos | 20 GB de ancho de banda al mes y 3 GB de almacenamiento; la entrega se detiene al agotar | Ver 14.3 | Plan Lite de ImageKit |
-| Gmail API | Correo | ~500 destinatarios al día | Cola y prioridades | Dominio propio y proveedor transaccional |
+| EmailJS | API de orquestación de correo (#21) | Configuración acordada: plan Free, 200 solicitudes mensuales; REST `/send`: 1 solicitud por segundo | Outbox, coordinación global a 1/s, reintentos transitorios y revisión manual ante resultado ambiguo | Plan Personal (publica 2 000 solicitudes mensuales) si el volumen supera Free |
+| Gmail estándar conectado en EmailJS | Servicio de entrega final (#21) | Hasta 500 mensajes salientes al día por cuenta, compartidos con el uso fuera de EcoShop | Revisar cuota diaria restante; EmailJS Free mantiene además el límite mensual indicado arriba | Migrar a un proveedor transaccional dedicado si el volumen lo requiere |
 | Gemini (gratis) | Agente | Cuota variable; los prompts del plan gratuito pueden usarse para mejorar productos de Google | Sin datos personales hacia el modelo; tope diario | Plan de pago de Gemini |
 | Auth0 | Identidad | 25 000 usuarios activos al mes | — | Plan de pago de Auth0 |
 | GitHub | Código fuente | Repositorio público | Repositorio público | — |
 
 **Orden de gasto recomendado cuando haya ingresos:** (1) instancia de pago para el Backend, (2) dominio propio (~10–15 USD al año) y correo transaccional, (3) Neon Launch, (4) instancia de pago para el IA Core, (5) ImageKit Lite, (6) Gemini de pago.
 
-**Riesgo asumido del prototipo:** las dos cuentas de Render usan sus propias cuotas gratuitas; Render indica que sus instancias gratuitas no son para uso comercial de producción, pero sirven para este prototipo y sus demostraciones. Las cuentas se abren con identidades reales del proyecto. Si Render suspende una cuenta, se aplica el primer paso del orden de gasto. La falta de dominio propio implica que, cuando Gmail deje de ser viable, se necesitará comprar uno.
+**Riesgo asumido del prototipo:** las dos cuentas de Render usan sus propias cuotas gratuitas; Render indica que sus instancias gratuitas no son para uso comercial de producción, pero sirven para este prototipo y sus demostraciones. Las cuentas se abren con identidades reales del proyecto. Si Render suspende una cuenta, se aplica el primer paso del orden de gasto. La falta de dominio propio implica que, cuando el Gmail conectado deje de ser viable, se necesitará comprar uno y evaluar un proveedor transaccional dedicado.
 
 ### 19.2 Imagen y despliegue
 

@@ -38,6 +38,12 @@ logging:
       console: logstash
 
 ecoshop:
+  email:
+    emailjs:
+      service-id: ${EMAILJS_SERVICE_ID:}
+      template-id: ${EMAILJS_TEMPLATE_ID:}
+      public-key: ${EMAILJS_PUBLIC_KEY:}
+      private-key: ${EMAILJS_PRIVATE_KEY:}
   inventory:
     reservation-ttl-minutes: ${RESERVATION_TTL_MINUTES:30}
   order:
