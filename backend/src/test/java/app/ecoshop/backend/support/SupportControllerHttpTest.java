@@ -1,9 +1,13 @@
 package app.ecoshop.backend.support;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
 
 import app.ecoshop.backend.error.GlobalExceptionHandler;
 import app.ecoshop.backend.error.RequestIdFilter;
@@ -24,6 +28,15 @@ class SupportControllerHttpTest {
 
     @MockitoBean
     private SupportService service;
+
+    @Test
+    void administrativeRequestListDisablesHttpCaching() throws Exception {
+        when(service.list()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/admin/support-requests"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"));
+    }
 
     @Test
     void malformedJsonReturnsTheCommonInvalidRequestEnvelope() throws Exception {
