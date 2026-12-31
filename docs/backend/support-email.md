@@ -10,7 +10,7 @@ Funcionalidad posterior a la demo del issue #21. El cierre administrativo sirve 
 
 ## Configuración
 
-Definir `ECOSHOP_AGENT_TURNSTILE_SECRET` para verificar Turnstile y `SUPPORT_RATE_LIMIT_HMAC_KEY` con un secreto aleatorio independiente. Los límites configurables son `SUPPORT_IP_HOURLY_LIMIT` (5), `SUPPORT_IP_DAILY_LIMIT` (20) y `SUPPORT_EMAIL_DAILY_LIMIT` (3). Las claves de los contadores son HMAC y no contienen la IP o el correo en claro. Configurar correctamente el proxy antes de usar direcciones de cliente detrás de él.
+Definir `ECOSHOP_AGENT_TURNSTILE_SECRET` para verificar Turnstile y `SUPPORT_RATE_LIMIT_HMAC_KEY` con un secreto aleatorio independiente. Los límites configurables son `SUPPORT_IP_HOURLY_LIMIT` (5), `SUPPORT_IP_DAILY_LIMIT` (20) y `SUPPORT_EMAIL_DAILY_LIMIT` (3). Las claves de los contadores son HMAC y no contienen la IP o el correo en claro. En Render, soporte usa la última entrada de `X-Forwarded-For`, igual que `/api/v1/agent/chat`; las entradas anteriores no se consideran confiables. Verificar mediante una solicitud al servicio desplegado que Render añade al final la dirección de la conexión antes de habilitar públicamente este límite. Si el proxy cambia esa conducta, corregir la política antes del despliegue.
 
 Crear una cuenta EmailJS, conectar el servicio Gmail desde Email Services y crear una plantilla en Email Templates. Configurar el remitente del servicio conectado, destinatario `{{to_email}}`, asunto `{{subject}}` y contenido `{{message}}`. Guardar el ID de servicio, ID de plantilla, clave pública y clave privada exclusivamente como `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAILJS_PUBLIC_KEY` y `EMAILJS_PRIVATE_KEY` en el entorno. Habilitar la autenticación privada del proveedor según su configuración.
 

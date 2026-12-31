@@ -25,7 +25,7 @@ public class SupportController {
         SupportService.Submission input;
         try { input = json.readValue(body, SupportService.Submission.class); }
         catch (JacksonException ex) { throw new ApiException(ErrorCode.INVALID_REQUEST, HttpStatus.BAD_REQUEST, "Invalid JSON."); }
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", service.submit(input, request.getRemoteAddr())));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", service.submit(input, clientIp(request))));
     }
     @GetMapping("/api/v1/admin/support-requests")
     public ResponseEntity<List<SupportRepository.Request>> list() {
@@ -34,5 +34,18 @@ public class SupportController {
     @PatchMapping("/api/v1/admin/support-requests/{id}")
     public Map<String, String> close(@PathVariable UUID id, @RequestBody SupportService.Closure body) {
         return service.close(id, body);
+    }
+
+    /** Uses the last forwarded entry, following the existing Render proxy policy in AgentChatController. */
+    private static String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            int comma = forwarded.lastIndexOf(',');
+            String candidate = (comma >= 0 ? forwarded.substring(comma + 1) : forwarded).trim();
+            if (!candidate.isEmpty()) {
+                return candidate;
+            }
+        }
+        return request.getRemoteAddr();
     }
 }

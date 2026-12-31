@@ -6,8 +6,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
 
+import java.util.UUID;
 import java.util.List;
+import org.mockito.ArgumentCaptor;
 
 import app.ecoshop.backend.error.GlobalExceptionHandler;
 import app.ecoshop.backend.error.RequestIdFilter;
@@ -48,5 +53,20 @@ class SupportControllerHttpTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"))
                 .andExpect(jsonPath("$.error.message").value("Invalid JSON."))
                 .andExpect(jsonPath("$.error.request_id").exists());
+    }
+
+    @Test
+    void usesLastForwardedIpForSupportRateLimits() throws Exception {
+        when(service.submit(any(), anyString())).thenReturn(UUID.randomUUID());
+
+        mockMvc.perform(post("/api/v1/support/requests")
+                        .header("X-Forwarded-For", "spoofed-client, 198.51.100.24")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Ana\",\"email\":\"ana@example.com\",\"message\":\"Hola\"}"))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<String> ip = ArgumentCaptor.forClass(String.class);
+        verify(service).submit(any(), ip.capture());
+        org.assertj.core.api.Assertions.assertThat(ip.getValue()).isEqualTo("198.51.100.24");
     }
 }
