@@ -265,6 +265,26 @@
   color: var(--mui-palette-text-primary);
 }
 
+.inStock {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: #14532d;
+}
+
+.outStock {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: #992f2f;
+}
+
+:global(html.dark) .inStock {
+  color: #86efac;
+}
+
+:global(html.dark) .outStock {
+  color: #fca5a5;
+}
+
 .impactChip {
   display: inline-block;
   align-self: flex-start;

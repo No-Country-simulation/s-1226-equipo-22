@@ -12,7 +12,9 @@ import {
   type Product,
 } from "@/lib/catalog";
 import {
+  chunkSkuIds,
   parseMetric,
+  resolveProductPricing,
   sortBrandProducts,
   type BrandSortKey,
 } from "@/lib/brand-sort";
@@ -45,19 +47,25 @@ export default function BrandProfile({
   const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
-    const skuIds = products
-      .map((product) => product.skus?.[0]?.id ?? "")
-      .filter(Boolean);
-    if (!skuIds.length) return;
+    const allSkuIds = products.flatMap((product) =>
+      (product.skus ?? []).map((sku) => sku.id ?? ""),
+    );
+    const batches = chunkSkuIds(allSkuIds);
+    if (!batches.length) return;
     const controller = new AbortController();
-    livePrices(skuIds.slice(0, 50), controller.signal)
-      .then((live) => {
-        if (controller.signal.aborted) return;
-        setPrices(Object.fromEntries(live.map((entry) => [entry.sku_id, entry])));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setPrices({});
-      });
+    Promise.allSettled(
+      batches.map((batch) => livePrices(batch, controller.signal)),
+    ).then((results) => {
+      if (controller.signal.aborted) return;
+      const merged: Record<string, LivePrice> = {};
+      for (const result of results) {
+        if (result.status !== "fulfilled") continue;
+        for (const entry of result.value) {
+          if (entry.sku_id) merged[entry.sku_id] = entry;
+        }
+      }
+      setPrices(merged);
+    });
     return () => controller.abort();
   }, [products]);
 
@@ -297,9 +305,13 @@ export default function BrandProfile({
               {sortedProducts.length > 0 ? (
                 <div className={styles.productGrid}>
                   {sortedProducts.map((product) => {
-                    const skuId = product.skus?.[0]?.id ?? "";
-                    const live = prices[skuId];
+                    const pricing = resolveProductPricing(product, prices);
                     const impact = product.impact;
+                    const priceLabel = pricing.price
+                      ? pricing.hasMultiplePrices
+                        ? `Desde ${money(pricing.price)}`
+                        : money(pricing.price)
+                      : "Precio no disponible";
                     return (
                       <article key={product.id ?? product.slug} className={styles.productCard}>
                         <Link href={`/product/${encodeURIComponent(product.slug ?? "")}`}>
@@ -321,7 +333,22 @@ export default function BrandProfile({
                           <span className={styles.cardBrand}>
                             {brand.name ?? brand.slug}
                           </span>
-                          <span className={styles.cardPrice}>{money(live?.price)}</span>
+                          <span className={styles.cardPrice}>{priceLabel}</span>
+                          <span
+                            className={
+                              pricing.hasPriceData
+                                ? pricing.inStock
+                                  ? styles.inStock
+                                  : styles.outStock
+                                : styles.cardMeta
+                            }
+                          >
+                            {pricing.hasPriceData
+                              ? pricing.inStock
+                                ? "Disponible"
+                                : "Agotado"
+                              : "Disponibilidad no disponible"}
+                          </span>
                           <span className={styles.impactChip}>
                             {impact?.footprint_kg_co2e
                               ? `${impact.footprint_kg_co2e} kg CO₂e · ${impactLabel(impact.level)}`

@@ -106,7 +106,7 @@ server.listen(0, "127.0.0.1", async () => {
               failNextPriceRequest = false;
               return route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "No disponible" } } });
             }
-            return route.fulfill({ json: ids.map((sku_id) => ({ sku_id, price: { amount: sku_id === "sku-detail-blue" ? "249.00" : "399.00", currency: "MXN" }, available_quantity: 4, in_stock: true })) });
+            return route.fulfill({ json: ids.map((sku_id) => ({ sku_id, price: { amount: sku_id === "sku-detail-blue" ? "249.00" : "399.00", currency: "MXN" }, available_quantity: sku_id === "sku-detail" ? 0 : 4, in_stock: sku_id !== "sku-detail" })) });
           }
           const alternativesMatch = pathname.match(/\/catalog\/products\/([^/]+)\/alternatives$/);
           if (alternativesMatch) {
@@ -216,6 +216,8 @@ server.listen(0, "127.0.0.1", async () => {
         await page.getByRole("heading", { name: "EcoModa" }).waitFor();
         await page.getByText("Sello vigente").first().waitFor();
         assert.equal(await page.getByText("Sello vencido").count(), 0);
+        await page.getByText(/249[.,]00/).first().waitFor();
+        await page.getByText("Disponible").first().waitFor();
         await page.getByRole("combobox", { name: /Ordenar por/ }).selectOption("price_desc");
         await page.getByRole("combobox", { name: /Ordenar por/ }).selectOption("price_asc");
         await audit();
