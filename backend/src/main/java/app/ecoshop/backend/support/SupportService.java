@@ -42,7 +42,7 @@ public class SupportService {
                 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+") || message.isEmpty() || message.length() > 3000
                 || input.country() != null && !input.country().equals(demo.country())) throw invalid();
         if (!turnstile.verify(input.turnstileToken(), ip)) throw new ApiException(ErrorCode.CAPTCHA_FAILED,
-                HttpStatus.BAD_REQUEST, "Captcha verification failed.");
+                HttpStatus.FORBIDDEN, "Captcha verification failed.");
         limiter.checkEmail(email);
         return persist(name, email, message, input.country());
     }

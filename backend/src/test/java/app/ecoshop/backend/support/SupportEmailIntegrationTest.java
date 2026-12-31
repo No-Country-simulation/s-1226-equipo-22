@@ -2,7 +2,13 @@ package app.ecoshop.backend.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import app.ecoshop.backend.agent.TurnstileVerifier;
 import app.ecoshop.backend.error.ApiException;
 import app.ecoshop.backend.identity.UserRepository;
 import app.ecoshop.backend.security.CurrentUserProvider;
@@ -16,16 +22,24 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest(properties = {"ecoshop.demo.country=MX", "ecoshop.demo.currency=MXN"})
+@SpringBootTest(properties = {
+        "ecoshop.demo.country=MX", "ecoshop.demo.currency=MXN",
+        "SUPPORT_RATE_LIMIT_HMAC_KEY=integration-test-key"
+})
+@AutoConfigureMockMvc
 @Testcontainers
 class SupportEmailIntegrationTest {
     @Container
@@ -38,6 +52,8 @@ class SupportEmailIntegrationTest {
     @Autowired SupportRepository requests;
     @Autowired UserRepository users;
     @Autowired SupportOperations operations;
+    @Autowired MockMvc mockMvc;
+    @MockitoBean TurnstileVerifier turnstile;
 
     @BeforeEach void isolateDatabaseRows() {
         db.update("delete from email_outbox");
@@ -142,6 +158,16 @@ class SupportEmailIntegrationTest {
     @Test void unauthenticatedOperationsAreRejected() {
         assertThatThrownBy(() -> service.list()).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> operations.health()).isInstanceOf(ApiException.class);
+    }
+
+    @Test void invalidTurnstileUsesForbiddenOnThePublicHttpEndpoint() throws Exception {
+        when(turnstile.verify(org.mockito.ArgumentMatchers.eq("invalid-token"), anyString())).thenReturn(false);
+
+        mockMvc.perform(post("/api/v1/support/requests")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Customer\",\"email\":\"captcha-check@example.test\",\"message\":\"Need assistance\",\"turnstile_token\":\"invalid-token\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("CAPTCHA_FAILED"));
     }
 
     private UUID createRequest() {
