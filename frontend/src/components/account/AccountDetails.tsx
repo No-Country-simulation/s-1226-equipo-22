@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import type { components } from "@/lib/api/schema";
 import { EmptyState } from "@/components/feedback/EmptyState/EmptyState";
 import styles from "./AccountDetails.module.css";
@@ -71,6 +72,7 @@ export function AccountDetails({
       <header className={styles.header}>
         <h1>Hola, {profile.display_name || profile.email}</h1>
         <p>{profile.email}</p>
+        <Link className={styles.ordersLink} href="/account/orders">Ver historial de pedidos</Link>
         <nav aria-label="Datos de cuenta" className={styles.tabs}>
           <button type="button" aria-current={tab === "addresses" ? "page" : undefined}
             onClick={() => setTab("addresses")}>Mis direcciones</button>

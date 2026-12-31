@@ -40,7 +40,7 @@ function ProductCard({ product, price }: { product: Product; price?: LivePrice }
         <strong>{money(current)}</strong>
         <span className={styles.footprint}>{product.impact?.footprint_kg_co2e ? `${product.impact.footprint_kg_co2e} kg CO₂e · ${product.impact.quality ?? "Estimación"}` : "Huella no disponible"}</span>
         <span className={stock ? styles.inStock : styles.outStock}>{price ? (stock ? `En stock · ${price.available_quantity ?? ""}` : "Agotado") : "Disponibilidad no disponible"}</span>
-        <button className={styles.add} type="button" disabled={!stock || !current?.amount || !current.currency} onClick={() => { const item: HomeProduct = { id: sku?.id ?? "", name: product.name ?? "Producto", brand: product.brand?.name ?? "", category: product.category?.slug ?? "", image: null, filePath: product.images?.[0]?.file_path ?? null, price: Number(current?.amount), currency: current?.currency ?? "MXN" }; cart.add(item); setAdded(true); }}>Agregar al carrito</button>
+        <button className={styles.add} type="button" disabled={!sku?.id || !stock || !current?.amount || !current.currency} onClick={() => { const item: HomeProduct = { id: sku?.id ?? "", skuId: sku?.id, name: product.name ?? "Producto", brand: product.brand?.name ?? "", category: product.category?.slug ?? "", image: null, filePath: product.images?.[0]?.file_path ?? null, price: Number(current?.amount), currency: current?.currency ?? "MXN" }; cart.add(item); setAdded(true); }}>Agregar al carrito</button>
         <span className={styles.srOnly} role="status">{added ? "Producto agregado al carrito de demostración." : ""}</span>
         {sku?.id && !price && <span className={styles.srOnly}>Consultando precio y disponibilidad vigentes</span>}
       </div>

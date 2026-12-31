@@ -18,9 +18,13 @@ const { outputText } = ts.transpileModule(source, {
     esModuleInterop: true,
   },
 });
+function TestNextLink({ href, children, ...props }) {
+  return createElement("a", { href, ...props }, children);
+}
 const componentModule = { exports: {} };
 const loadComponentDependency = (name) => {
   if (name.endsWith(".module.css")) return {};
+  if (name === "next/link") return TestNextLink;
   if (name.includes("/EmptyState/")) {
     return {
       EmptyState: ({ title, message }) =>
@@ -68,6 +72,7 @@ test("presenta las direcciones y solo las acciones documentadas", () => {
   );
   assert.match(html, /Calle 1/);
   assert.match(html, /Agregar nueva dirección/);
+  assert.match(html, /Ver historial de pedidos/);
   assert.match(html, /Eliminar/);
   assert.doesNotMatch(html, /predeterminada|Editar dirección/i);
 });

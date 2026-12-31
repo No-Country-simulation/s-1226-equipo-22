@@ -161,6 +161,11 @@ server.listen(0, "127.0.0.1", async () => {
             },
           });
         });
+        await page.route("**/api/v1/checkout/quote", async (route) => {
+          const request = route.request().postDataJSON();
+          const items = request.lines.map((line) => ({ ...line, unit_price: "399.00", line_total: (399 * line.quantity).toFixed(2), available_quantity: 8 }));
+          return route.fulfill({ json: { country: "MX", currency: "MXN", items, totals: { items: items.reduce((sum, item) => sum + Number(item.line_total), 0).toFixed(2), shipping: null, total: null }, impact_summary: { footprint_kg_co2e: "0.28", avoided_vs_baseline_kg_co2e: null, method_note: "Estimación del Backend", factor_set_version: "2026.1" }, shipping_pending: true } });
+        });
         await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", (route) =>
           route.fulfill({
             contentType: "application/javascript",
@@ -171,8 +176,9 @@ server.listen(0, "127.0.0.1", async () => {
         const audit = async () => {
           await page.waitForFunction(() => document.title.trim().length > 0);
           await page.addScriptTag({ path: axe });
-          const result = await page.evaluate(async () => ({
+          const result = await page.evaluate(async (expectedWidth) => ({
             scrollWidth: document.documentElement.scrollWidth,
+            overflow: [...document.body.querySelectorAll("*")].filter((element) => element.getBoundingClientRect().right > expectedWidth + 1).map((element) => ({ tag: element.tagName, className: typeof element.className === "string" ? element.className : "", text: element.textContent?.trim().slice(0, 50), right: Math.round(element.getBoundingClientRect().right), width: Math.round(element.getBoundingClientRect().width) })).slice(0, 8),
             violations: (
               await axe.run({
                 runOnly: {
@@ -184,12 +190,12 @@ server.listen(0, "127.0.0.1", async () => {
               id: v.id,
               targets: v.nodes.map((node) => node.target),
             })),
-          }));
-          assert.equal(result.scrollWidth, width);
+          }), width);
+          assert.equal(result.scrollWidth, width, JSON.stringify(result.overflow));
           assert.deepEqual(result.violations, []);
         };
         await page.goto(base + "/");
-        await page.getByRole("button", { name: /Abrir carrito/ }).waitFor();
+        await page.getByRole("link", { name: /Abrir carrito/ }).waitFor();
         await page.getByRole("heading", { name: /Compra mejor/ }).waitFor();
         await audit();
         await page.keyboard.press("Tab");
@@ -268,14 +274,38 @@ server.listen(0, "127.0.0.1", async () => {
           .first()
           .click();
         await page
-          .getByRole("button", { name: "Abrir carrito, 1 productos" })
+          .getByRole("link", { name: "Abrir carrito, 1 producto" })
           .click();
+        await page.getByRole("heading", { name: "Tu carrito", exact: true }).waitFor();
+        await page.getByText("Botella reutilizable").waitFor();
+        await audit();
+        await page.reload();
+        await page.getByRole("heading", { name: "Tu carrito", exact: true }).waitFor();
+        await page.getByText("Botella reutilizable").waitFor();
+        // Recorrido del checkout simulado: sin una sesión CUSTOMER el carrito
+        // enlaza al checkout, que exige iniciar sesión antes de cotizar o crear
+        // el pedido. Las pantallas de pedidos y de resultado se auditan igual.
         await page
-          .getByRole("dialog", { name: "Carrito de demostración" })
+          .getByRole("link", { name: /Continuar con la compra/ })
+          .click();
+        await page.waitForURL(/\/checkout$/);
+        await page
+          .getByRole("heading", { name: "Inicia sesión para continuar" })
           .waitFor();
-        await page.getByRole("button", { name: "Quitar" }).click();
-        await page.getByText("Tu carrito está vacío.").waitFor();
-        await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+        await page.goto(base + "/account/orders");
+        await page
+          .getByRole("heading", { name: "Inicia sesión para ver tus pedidos" })
+          .waitFor();
+        await page.goto(base + "/checkout/result");
+        await page
+          .getByRole("heading", { name: "No se encontró el pedido" })
+          .waitFor();
+        await page.goto(base + "/cart");
+        await page
+          .getByRole("heading", { name: "Tu carrito", exact: true })
+          .waitFor();
+        await page.getByRole("button", { name: "Eliminar" }).click();
+        await page.getByRole("heading", { name: "Tu carrito está vacío" }).waitFor();
         failNextHomeProductsRequest = true;
         await page.goto(base + "/?catalogFailure=1");
         await page.getByRole("heading", { name: "Ahorro cero" }).waitFor();
@@ -369,10 +399,11 @@ server.listen(0, "127.0.0.1", async () => {
         await page.goto(base + "/catalog");
         const filterSidebar = page.getByRole("complementary", { name: "Filtros del catálogo" });
         for (const filterName of ["Categoría", "Material", "Origen", "Marca", "Impacto ambiental"]) {
-          assert.equal(await filterSidebar.getByText(filterName, { exact: true }).isVisible(), true);
+          await filterSidebar.getByText(filterName, { exact: true }).waitFor();
         }
         await page.goto(base + "/catalog?brand=ecomarca&page=1");
         const sort = page.getByRole("combobox", { name: "Ordenar por" });
+        await sort.waitFor();
         assert.equal(await sort.isVisible(), true);
         assert.deepEqual(await sort.locator("option").evaluateAll((options) => options.map((option) => [option.value, option.textContent])), [
           ["name_asc", "Nombre"],

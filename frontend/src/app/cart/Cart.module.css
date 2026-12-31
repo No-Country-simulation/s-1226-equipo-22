@@ -1,0 +1,244 @@
+.page {
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+}
+.breadcrumb {
+  color: var(--mui-palette-text-secondary);
+  font-size: 0.9rem;
+}
+.breadcrumb a,
+.back {
+  color: var(--mui-palette-primary-main);
+}
+.breadcrumb a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin: 2.5rem 0 1.5rem;
+}
+.heading h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+.heading span {
+  color: var(--mui-palette-text-secondary);
+  font-size: 1.2rem;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.43fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+.lines {
+  display: grid;
+  gap: 1rem;
+}
+.line,
+.summary,
+.empty {
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 1rem;
+  padding: 1.25rem;
+  background: var(--mui-palette-background-paper);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 5%);
+}
+.line {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem;
+}
+.image {
+  width: 9rem;
+  height: 9rem;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+.image :global(div) {
+  width: 100%;
+  height: 100%;
+}
+.details {
+  display: grid;
+  gap: 0.45rem;
+}
+.details > span {
+  color: var(--mui-palette-primary-main);
+  text-decoration: underline;
+}
+.details h2 {
+  font-size: 1.2rem;
+}
+.details p {
+  color: var(--mui-palette-text-secondary);
+}
+.actions {
+  display: grid;
+  justify-items: end;
+  gap: 0.65rem;
+}
+.quantity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.quantity span {
+  color: var(--mui-palette-text-secondary);
+}
+.quantity button {
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mui-palette-text-primary);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.quantity button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.quantity output {
+  min-width: 1.5rem;
+  text-align: center;
+  font-weight: 650;
+}
+.actions strong {
+  font-size: 1.2rem;
+}
+.actions > button,
+.error button {
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 1rem;
+  padding: 0.5rem 0.75rem;
+  background: transparent;
+  color: var(--mui-palette-text-primary);
+  cursor: pointer;
+}
+.back {
+  margin: 1rem 0;
+  font-weight: 650;
+}
+.summary h2 {
+  margin-bottom: 1.25rem;
+}
+.summary > p {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.9rem 0;
+}
+.summary em {
+  color: var(--mui-palette-text-secondary);
+}
+.total {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--mui-palette-divider);
+  padding-top: 1rem;
+  margin-top: 1rem;
+  color: var(--mui-palette-primary-main);
+  font-size: 1.25rem;
+}
+.impactBox {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.25rem 0;
+  padding: 1rem;
+  border: 1px solid #bad4a9;
+  border-radius: 0.8rem;
+  background: #edf4e8;
+  color: #174532;
+}
+.impactBox strong {
+  font-size: 1.5rem;
+}
+.impactBox p {
+  font-size: 0.9rem;
+}
+.impactBox a {
+  text-decoration: underline;
+}
+.primary {
+  display: block;
+  margin-top: 1rem;
+  border: 0;
+  border-radius: 2rem;
+  padding: 0.9rem 1.2rem;
+  background: #07543b;
+  color: white;
+  text-align: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+.summary small {
+  display: block;
+  margin-top: 0.8rem;
+  color: var(--mui-palette-text-secondary);
+  text-align: center;
+}
+.note {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 0.7rem;
+}
+.empty {
+  text-align: center;
+  padding: 3rem 1rem;
+}
+.empty h2 {
+  margin-bottom: 0.5rem;
+}
+.empty p {
+  color: var(--mui-palette-text-secondary);
+}
+.error {
+  color: #a32323;
+}
+@media (max-width: 850px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .summary {
+    order: -1;
+  }
+}
+@media (max-width: 560px) {
+  .line {
+    grid-template-columns: 5rem minmax(0, 1fr);
+    padding: 0.85rem;
+    gap: 0.8rem;
+  }
+  .image {
+    width: 5rem;
+    height: 5rem;
+  }
+  .actions {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: start;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .actions .quantity {
+    grid-column: 1/-1;
+  }
+  .actions strong {
+    grid-column: 1;
+  }
+  .actions > button {
+    grid-column: 2;
+  }
+  .heading {
+    margin-top: 1.5rem;
+  }
+}

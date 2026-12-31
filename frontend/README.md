@@ -8,14 +8,16 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Abrí http://localhost:3000. La portada sigue la referencia visual de EcoShop. Los recortes WebP de public/home proceden de los mockups proporcionados para el proyecto. La navegación móvil y el carrito de demostración usan diálogos nativos. Apariencia permite seguir el sistema o elegir un tema manual.
+Abrí http://localhost:3000. La portada sigue la referencia visual de EcoShop. Los recortes WebP de public/home proceden de los mockups proporcionados para el proyecto. La navegación móvil usa un diálogo nativo. Apariencia permite seguir el sistema o elegir un tema manual.
 
 ## Datos y alcance
 
-- El build obtiene `GET /api/v1/catalog/export` con el secreto de servidor `ECOSHOP_CATALOG_BUILD_KEY` y pre-genera la portada, el catálogo y una ficha `/product/<slug>` por producto publicado. La información ambiental y editorial se sirve desde ese HTML; precio y stock se consultan después con `GET /api/v1/catalog/prices` y nunca se presentan como vigentes desde la instantánea del build. Las búsquedas, filtros y páginas no iniciales consultan el contrato `../docs/api/catalog.yaml`. El carrito de demostración continúa siendo temporal y no procesa compras.
+- El build obtiene `GET /api/v1/catalog/export` con el secreto de servidor `ECOSHOP_CATALOG_BUILD_KEY` y pre-genera la portada, el catálogo y una ficha `/product/<slug>` por producto publicado. La información ambiental y editorial se sirve desde ese HTML; precio y stock se consultan después con `GET /api/v1/catalog/prices` y nunca se presentan como vigentes desde la instantánea del build. Las búsquedas, filtros y páginas no iniciales consultan el contrato `../docs/api/catalog.yaml`.
 - `/catalog` implementa búsqueda, filtros por categoría, material, origen, marca e impacto, ordenamiento, paginación y estado vacío. `/product/<slug>` presenta datos ambientales, calidad, materiales, origen, transporte, metodología, certificaciones autorizadas y hasta tres alternativas que devuelve el Backend.
 - src/components/workspace/WorkspaceLayout.tsx ofrece una estructura adaptable para futuros paneles de empresa y plataforma. src/lib/api/brand-metrics.ts usa el contrato existente de métricas de marca. La identidad y las operaciones de panel corresponden a sus tickets. El cliente configurado por el flujo de identidad podrá proporcionarse al adaptador.
-- Las rutas de cuenta y la compra quedan pendientes de sus respectivos flujos.
+- El carrito `/cart` conserva SKU, cantidad y datos de presentación en `localStorage` para sobrevivir a la autenticación y al retorno del proveedor de pago. Los precios, importes y el impacto que muestra el carrito proceden de `POST /api/v1/checkout/quote`; el carrito no calcula importes.
+- `/checkout` requiere una sesión CUSTOMER y una dirección propia de México. Permite elegir una dirección guardada o crear otra, vuelve a cotizar los cambios y envía los importes confirmados con una `Idempotency-Key`. Ante `PRICE_CHANGED`, presenta la nueva cotización y exige confirmación explícita antes de volver a enviar.
+- `/checkout/result?order=<id>` consulta el pedido y solicita al Backend sincronizar el pago pendiente. `/account/orders` y `/account/orders/detail?order=<id>` consumen el historial y detalle de pedidos propios.
 - El contenido informativo se genera desde ../test-data/demo-faq-and-notices.json con pnpm demo:generate. Verificá su sincronización con pnpm demo:check.
 
 ## Configuración pública

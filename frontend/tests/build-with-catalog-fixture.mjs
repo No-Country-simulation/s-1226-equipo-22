@@ -33,6 +33,12 @@ server.listen(0, "127.0.0.1", () => {
       ...process.env,
       NEXT_PUBLIC_API_URL: apiUrl,
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: "test-turnstile-site-key",
+      // Identificadores públicos de prueba para que el build estático ejerza
+      // las pantallas que exigen una sesión CUSTOMER (checkout y pedidos) sin
+      // depender de credenciales reales. No son secretos.
+      NEXT_PUBLIC_AUTH0_DOMAIN: "test-tenant.us.auth0.com",
+      NEXT_PUBLIC_AUTH0_CLIENT_ID: "test-client-id",
+      NEXT_PUBLIC_AUTH0_AUDIENCE: "https://api.ecoshop.test",
       ECOSHOP_CATALOG_BUILD_KEY: buildKey,
     },
   });
