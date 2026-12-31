@@ -29,7 +29,12 @@ server.listen(0, "127.0.0.1", () => {
   const child = spawn(process.execPath, [nextBin, "build"], {
     cwd: frontendRoot,
     stdio: "inherit",
-    env: { ...process.env, NEXT_PUBLIC_API_URL: apiUrl, ECOSHOP_CATALOG_BUILD_KEY: buildKey },
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_API_URL: apiUrl,
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: "test-turnstile-site-key",
+      ECOSHOP_CATALOG_BUILD_KEY: buildKey,
+    },
   });
   child.on("error", (error) => {
     console.error(error);

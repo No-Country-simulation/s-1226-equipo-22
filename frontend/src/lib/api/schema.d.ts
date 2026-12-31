@@ -4,6 +4,127 @@
  */
 
 export interface paths {
+    "/api/v1/brand/certifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista las certificaciones de la marca del usuario autenticado
+         * @description La marca se resuelve mediante brand_members; no se acepta un brand_id del cliente.
+         */
+        get: operations["listBrandCertifications"];
+        put?: never;
+        /**
+         * Sube una certificación y su documento privado
+         * @description La marca se resuelve mediante brand_members. Se aceptan PDF, PNG y JPEG hasta 5 MiB por archivo por defecto (CERTIFICATION_MAX_FILE_SIZE); la solicitud completa admite 6 MiB por defecto (CERTIFICATION_MAX_REQUEST_SIZE) y debe configurarse por encima del límite del archivo.
+         */
+        post: operations["submitBrandCertification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/certifications/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtiene una URL temporal del documento de la marca */
+        get: operations["getBrandCertificationDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/certifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista certificaciones pendientes de revisión
+         * @description Solo PLATFORM_ADMIN. El único estado consultable en esta cola es PENDING_REVIEW.
+         */
+        get: operations["listPendingCertifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/certifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulta el detalle de una certificación
+         * @description Solo PLATFORM_ADMIN.
+         */
+        get: operations["getCertificationForReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/certifications/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtiene una URL temporal del documento privado
+         * @description Solo PLATFORM_ADMIN.
+         */
+        get: operations["getAdminCertificationDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/certifications/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Aprueba o rechaza una certificación pendiente
+         * @description Solo PLATFORM_ADMIN. Una decisión terminal no puede repetirse. Las correcciones son opcionales; los valores corregidos de issuer y certificate_number no pueden quedar vacíos.
+         */
+        patch: operations["reviewCertification"];
+        trace?: never;
+    };
     "/api/v1/brand/skus/{id}/stock": {
         parameters: {
             query?: never;
@@ -697,6 +818,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/support/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envía una solicitud de contacto humano
+         * @description El cuerpo está limitado a 8 KiB. Turnstile se verifica en el Backend; un token ausente o inválido responde 403 `CAPTCHA_FAILED`. Los límites por defecto son 5 solicitudes por hora y 20 por día por IP, y 3 por día por correo; pueden ajustarse con las variables SUPPORT_IP_HOURLY_LIMIT, SUPPORT_IP_DAILY_LIMIT y SUPPORT_EMAIL_DAILY_LIMIT. El secreto SUPPORT_RATE_LIMIT_HMAC_KEY es obligatorio para habilitar el rate limiter.
+         */
+        post: operations["createSupportRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/support-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista hasta 100 solicitudes de contacto para PLATFORM_ADMIN
+         * @description Devuelve solicitudes más recientes primero, incluidos correo, nombre y mensaje. Requiere JWT de Auth0 y rol local PLATFORM_ADMIN. La respuesta se marca `Cache-Control: no-store`.
+         */
+        get: operations["listSupportRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/support-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cierra una solicitud y encola una respuesta de correo
+         * @description Requiere JWT de Auth0 y rol local PLATFORM_ADMIN. El cierre, la inserción en outbox y la auditoría se ejecutan en una transacción. Repetir la misma clave con la misma respuesta devuelve CLOSED sin crear otro evento; reutilizarla con otra respuesta devuelve 409.
+         */
+        patch: operations["closeSupportRequest"];
+        trace?: never;
+    };
+    "/api/v1/admin/support-operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulta estado y contadores operativos de soporte
+         * @description Solo PLATFORM_ADMIN; no incluye contenido de solicitudes ni credenciales. La respuesta no se almacena en caché.
+         */
+        get: operations["getSupportOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -811,10 +1012,221 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crea un pedido PENDING_PAYMENT y prepara el pago
+         * @description Requiere sesión CUSTOMER, país habilitado, dirección propia del mismo país y productos activos con precio vigente y stock. Recibe la cotización de POST /api/v1/checkout/quote y compara SKU, precio y total por línea, el envío y el total antes de generar efectos. Si algo cambió responde 409 PRICE_CHANGED con el desglose vigente y no crea pedido, reserva ni preferencia. Con los importes confirmados crea el pedido PENDING_PAYMENT con instantáneas, reserva stock y crea la preferencia del proveedor de pago. La Idempotency-Key es obligatoria: la misma clave con el mismo cuerpo devuelve la misma respuesta; con un cuerpo distinto responde 409 IDEMPOTENCY_KEY_REUSED. Sin credenciales de prueba del proveedor responde 503 SERVICE_UNAVAILABLE; un fallo definitivo del proveedor responde 502 PAYMENT_PROVIDER_ERROR y compensa el pedido cancelándolo y liberando el stock.
+         */
+        post: operations["createCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista los pedidos propios del cliente
+         * @description Requiere sesión CUSTOMER. Devuelve únicamente pedidos asociados a la identidad autenticada, del más reciente al más antiguo. Cada elemento contiene los snapshots de compra, pago e impacto y el progreso de fulfillments disponible. Las tarifas y moneda corresponden al país guardado en el pedido; no se convierten importes. La respuesta se pagina con `page` (base cero, predeterminado 0; valores negativos se normalizan a 0) y `size` (predeterminado 20; se limita al rango 1–100). La consulta es de solo lectura. La gestión de fulfillments por marca queda fuera de la demo.
+         */
+        get: operations["listCustomerOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulta un pedido propio
+         * @description Requiere sesión CUSTOMER. Solo devuelve pedidos asociados a la identidad autenticada; un pedido ajeno responde como inexistente. Devuelve snapshots de compra, pago e impacto y los fulfillments disponibles. Es una consulta de solo lectura: el Backend mantiene la autoridad sobre los estados.
+         */
+        get: operations["getCustomerOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verifica el pago del pedido y aplica la protección de pagos tardíos
+         * @description Requiere sesión CUSTOMER y solo permite verificar el propio pedido. Consulta a Mercado Pago los pagos asociados al pedido. Si hay un pago aprobado, un pedido PENDING_PAYMENT pasa a PAID consumiendo el stock reservado y creando las entregas por marca. Un pago aprobado sobre un pedido EXPIRED dentro de la ventana de pago tardío intenta reservar de nuevo el inventario: con stock disponible el pedido pasa a PAID; sin stock se solicita un reembolso idempotente (LATE_PAYMENT_NO_STOCK) y el pedido conserva EXPIRED sin marcarse como pagado. Limitado a una verificación cada 10 segundos por usuario (429 RATE_LIMITED). El webhook del proveedor usa este mismo manejador idempotente; la reconciliación automática programada queda fuera de la demo.
+         */
+        post: operations["syncOrderPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/mercadopago": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verifica la notificación y consulta el pago con Mercado Pago
+         * @description La firma se valida con MP_WEBHOOK_SECRET. El cuerpo y los parámetros solo identifican el pago: el Backend consulta su estado y external_reference al proveedor antes de aplicar el manejador idempotente compartido con /orders/{id}/sync. Los eventos duplicados se aceptan sin repetir efectos y los pedidos desconocidos quedan registrados como ignorados. Acepta el topic payment como alternativa al type del cuerpo. Los headers de firma se reciben opcionalmente para devolver un error 401 controlado cuando falten. El parámetro country debe ser el país de demo.
+         */
+        post: operations["receiveMercadoPagoWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SupportSubmission: {
+            /** @description Se recorta antes de persistir. */
+            name: string;
+            /**
+             * Format: email
+             * @description Se recorta y normaliza a minúsculas.
+             */
+            email: string;
+            /** @description Se recorta antes de persistir. */
+            message: string;
+            /** @description Opcional; si se envía debe coincidir con el país configurado. */
+            country?: string | null;
+            /** @description Token Cloudflare Turnstile verificado en Backend; inválido responde 403. */
+            turnstile_token: string;
+        };
+        SupportRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            name: string;
+            message: string;
+            country?: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SupportClosureRequest: {
+            /** @description Respuesta de correo; se recorta antes de encolar. */
+            response: string;
+            /** @description Idempotencia por solicitud; mismo valor y respuesta no crea otro evento. */
+            idempotency_key: string;
+        };
+        SupportClosureResult: {
+            /** @constant */
+            status: "CLOSED";
+        };
+        SupportOperations: {
+            /** @constant */
+            database: "UP";
+            email_configured: boolean;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            oldest_pending_seconds: number;
+            /** Format: int64 */
+            active_leases: number;
+            /** Format: int64 */
+            open_over_seven_days: number;
+        };
+        CertificationSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brand_id: string;
+            /** @enum {string} */
+            type: "FAIR_TRADE" | "CARBON_NEUTRAL" | "ECOLABEL" | "LCA_REPORT";
+            /** @enum {string} */
+            status: "PENDING_REVIEW" | "VERIFIED" | "REJECTED" | "EXPIRED";
+            issuer?: string | null;
+            certificate_number?: string | null;
+            /** Format: date */
+            valid_until?: string | null;
+            /** @enum {string|null} */
+            reject_reason?: "ILLEGIBLE" | "EXPIRED_DOCUMENT" | "NOT_MATCHING_BRAND" | "NOT_MATCHING_TYPE" | "OTHER" | null;
+        };
+        CertificationReviewRequest: {
+            /** @enum {string} */
+            decision: "APPROVE" | "REJECT";
+            issuer?: string;
+            certificate_number?: string;
+            /** Format: date */
+            valid_until?: string;
+            /**
+             * @description Obligatorio al rechazar.
+             * @enum {string}
+             */
+            reason?: "ILLEGIBLE" | "EXPIRED_DOCUMENT" | "NOT_MATCHING_BRAND" | "NOT_MATCHING_TYPE" | "OTHER";
+            /** @description Obligatoria si reason es OTHER. */
+            explanation?: string;
+        } & ({
+            /** @constant */
+            decision?: "APPROVE";
+        } | {
+            /** @constant */
+            decision: "REJECT";
+            /** @enum {unknown} */
+            reason: "ILLEGIBLE" | "EXPIRED_DOCUMENT" | "NOT_MATCHING_BRAND" | "NOT_MATCHING_TYPE";
+        } | {
+            /** @constant */
+            decision: "REJECT";
+            /** @constant */
+            reason: "OTHER";
+            explanation: string;
+        });
+        CertificationReviewResult: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "VERIFIED" | "REJECTED";
+            message: string;
+        };
+        PrivateDocumentUrl: {
+            /** Format: uri */
+            url: string;
+        };
         AgentChatRequest: {
             /** @description Token de sesión firmado de 30 minutos emitido por el Backend. `null` en el primer mensaje, donde se exige `turnstile_token`. */
             session_token?: string | null;
@@ -1004,6 +1416,122 @@ export interface components {
                 factor_set_version: string | null;
             };
             shipping_pending: boolean;
+        };
+        CheckoutRequest: {
+            /** @example MX */
+            country: string;
+            /** @description Máximo 30 líneas; no se admiten SKU duplicados. */
+            items: {
+                /** Format: uuid */
+                sku_id: string;
+                quantity: number;
+            }[];
+            /**
+             * Format: uuid
+             * @description Dirección propia del cliente, del mismo país habilitado.
+             */
+            shipping_address_id: string;
+            /** @enum {string} */
+            payment_provider: "MERCADO_PAGO";
+            /** @description Importes por línea confirmados por el cliente desde la cotización. */
+            expected_items: {
+                /** Format: uuid */
+                sku_id: string;
+                quantity: number;
+                /** @description Importe con dos decimales. */
+                unit_price: string;
+                /** @description Importe con dos decimales. */
+                line_total: string;
+            }[];
+            /** @description Importe de envío con dos decimales. */
+            expected_shipping: string;
+            expected_total: {
+                /** @description Importe total con dos decimales. */
+                amount: string;
+                currency: string;
+            };
+        };
+        /** @description Pedido canónico (ARCHITECTURE §6.2); el Frontend lo reutiliza en GET /api/v1/orders/{id}. */
+        CheckoutResponse: {
+            /** Format: uuid */
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "PENDING_PAYMENT" | "PAID" | "CANCELLED" | "EXPIRED" | "REFUNDED";
+            country: string;
+            currency: string;
+            items: {
+                /** Format: uuid */
+                sku_id: string;
+                /** Format: uuid */
+                product_id: string;
+                /** Format: uuid */
+                brand_id: string;
+                name: string;
+                /** @description Instantánea de atributos del SKU; null si no aplica. */
+                sku_attributes: {
+                    [key: string]: unknown;
+                } | null;
+                quantity: number;
+                /** @description Importe con dos decimales. */
+                unit_price: string;
+                /** @description Importe con dos decimales. */
+                line_total: string;
+                /** @description Huella unitaria con dos decimales; null si falta. */
+                footprint_kg_co2e_unit: string | null;
+                impact_level: string | null;
+            }[];
+            totals: {
+                items: string;
+                shipping: string | null;
+                total: string;
+            };
+            /** @description Instantánea del pago; null si aún no existe. */
+            payment: {
+                /** @example MERCADO_PAGO */
+                provider: string;
+                /** @enum {string} */
+                status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "REFUNDED" | "CHARGED_BACK";
+                method: string | null;
+                /** Format: date-time */
+                approved_at: string | null;
+                /** @description Solo se expone mientras el pedido está en PENDING_PAYMENT. */
+                redirect_url: string | null;
+            } | null;
+            fulfillments: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                brand_id: string;
+                brand_name: string;
+                status: string;
+                tracking_code: string | null;
+                shipping_cost: string;
+            }[];
+            impact_summary: {
+                footprint_kg_co2e: string | null;
+                avoided_vs_baseline_kg_co2e: string | null;
+                method_note: string;
+                factor_set_version: string | null;
+            };
+            shipping_address: {
+                recipient_name: string;
+                line1: string;
+                line2: string | null;
+                city: string;
+                state_region: string | null;
+                postal_code: string;
+                phone: string | null;
+            } | null;
+            /**
+             * Format: date-time
+             * @description null cuando no hay una reserva viva.
+             */
+            reservation_expires_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         Brand: {
             /** Format: uuid */
@@ -1246,6 +1774,230 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description El proveedor de pago falló de forma definitiva. El pedido se compensa cancelándolo y liberando el stock. Un reintento con la misma Idempotency-Key repite el intento de creación de la preferencia. */
+        PaymentProviderError: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "PAYMENT_PROVIDER_ERROR",
+                 *         "message": "No se pudo iniciar el pago. Intente nuevamente."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El checkout no está disponible con la configuración actual (faltan credenciales de prueba) */
+        PaymentUnavailable: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "SERVICE_UNAVAILABLE",
+                 *         "message": "El pago no está disponible con la configuración actual."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El pedido no existe o no pertenece al cliente autenticado */
+        OrderNotFound: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "ORDER_NOT_FOUND",
+                 *         "message": "No se encontró el pedido."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Límite de verificaciones alcanzado (una cada 10 segundos por usuario) */
+        OrderSyncRateLimited: {
+            headers: {
+                "X-Request-Id"?: string;
+                /** @description Segundos antes de reintentar */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "RATE_LIMITED",
+                 *         "message": "Se alcanzó el límite de verificaciones. Intente nuevamente en unos segundos."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description La certificación no existe o no contiene documento disponible */
+        CertificationNotFound: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Decisión o campos corregibles inválidos */
+        CertificationReviewValidationFailed: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description La certificación ya no está pendiente de revisión */
+        InvalidCertificationReviewState: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El almacenamiento privado o la firma de documento no están disponibles */
+        ServiceUnavailable: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Se superó el límite por IP o correo de solicitudes de soporte. */
+        SupportRateLimited: {
+            headers: {
+                "X-Request-Id"?: string;
+                /** @description Segundos restantes para la ventana que alcanzó el límite. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "RATE_LIMITED",
+                 *         "message": "Too many support requests."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El secreto SUPPORT_RATE_LIMIT_HMAC_KEY no está configurado. */
+        SupportRateLimitUnavailable: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "SERVICE_UNAVAILABLE",
+                 *         "message": "Support rate limiting is unavailable."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description La identidad autenticada no tiene rol local PLATFORM_ADMIN. */
+        SupportAdminForbidden: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "FORBIDDEN",
+                 *         "message": "Access is denied."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description No existe una solicitud con ese UUID. */
+        SupportRequestNotFound: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "RESOURCE_NOT_FOUND",
+                 *         "message": "Support request not found."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description La solicitud ya fue cerrada con otra clave o con otra respuesta para la misma clave. */
+        SupportIdempotencyConflict: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "IDEMPOTENCY_KEY_REUSED",
+                 *         "message": "Request already closed."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Fallo de persistencia al leer o escribir solicitudes o eventos de correo. */
+        SupportPersistenceError: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "PERSISTENCE_ERROR",
+                 *         "message": "A persistence error occurred."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Error según el sobre común de la API */
         Error: {
             headers: {
@@ -1266,6 +2018,205 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listBrandCertifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Certificaciones de la marca */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificationSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    submitBrandCertification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    type: "FAIR_TRADE" | "CARBON_NEUTRAL" | "ECOLABEL" | "LCA_REPORT";
+                    issuer: string;
+                    certificateNumber: string;
+                    /** Format: date */
+                    validUntil: string;
+                    /** Format: binary */
+                    document: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Certificación recibida para revisión */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getBrandCertificationDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description URL firmada válida durante cinco minutos */
+            200: {
+                headers: {
+                    /** @example no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateDocumentUrl"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CertificationNotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listPendingCertifications: {
+        parameters: {
+            query?: {
+                status?: "PENDING_REVIEW";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Certificaciones pendientes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificationSummary"][];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCertificationForReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Certificación consultada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificationSummary"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CertificationNotFound"];
+        };
+    };
+    getAdminCertificationDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description URL firmada válida durante cinco minutos */
+            200: {
+                headers: {
+                    /** @example no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateDocumentUrl"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CertificationNotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    reviewCertification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificationReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Decisión registrada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificationReviewResult"];
+                };
+            };
+            400: components["responses"]["CertificationReviewValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CertificationNotFound"];
+            409: components["responses"]["InvalidCertificationReviewState"];
+        };
+    };
     agentChat: {
         parameters: {
             query?: never;
@@ -1293,6 +2244,124 @@ export interface operations {
             403: components["responses"]["CaptchaFailed"];
             422: components["responses"]["CountryNotEnabled"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    createSupportRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportSubmission"];
+            };
+        };
+        responses: {
+            /** @description Solicitud persistida con estado OPEN */
+            201: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            403: components["responses"]["CaptchaFailed"];
+            429: components["responses"]["SupportRateLimited"];
+            500: components["responses"]["SupportPersistenceError"];
+            503: components["responses"]["SupportRateLimitUnavailable"];
+        };
+    };
+    listSupportRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Solicitudes ordenadas de más reciente a más antigua, con límite de 100 */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    /** @description Impide almacenar la respuesta que contiene datos personales. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["SupportAdminForbidden"];
+            500: components["responses"]["SupportPersistenceError"];
+        };
+    };
+    closeSupportRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportClosureRequest"];
+            };
+        };
+        responses: {
+            /** @description Solicitud cerrada; el evento de correo quedó en outbox */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportClosureResult"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["SupportAdminForbidden"];
+            404: components["responses"]["SupportRequestNotFound"];
+            409: components["responses"]["SupportIdempotencyConflict"];
+            500: components["responses"]["SupportPersistenceError"];
+        };
+    };
+    getSupportOperations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado operativo de la cola de soporte y correo */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    /** @description Impide almacenar la respuesta operativa. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportOperations"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["SupportAdminForbidden"];
+            500: components["responses"]["SupportPersistenceError"];
         };
     };
     getLiveness: {
@@ -1562,6 +2631,219 @@ export interface operations {
             409: components["responses"]["InsufficientStock"];
             422: components["responses"]["QuoteUnprocessable"];
             429: components["responses"]["QuoteRateLimited"];
+        };
+    };
+    createCheckout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clave única por intento de compra del cliente autenticado. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "country": "MX",
+                 *       "items": [
+                 *         {
+                 *           "sku_id": "0192f3a1-1111-7000-8000-000000000001",
+                 *           "quantity": 2
+                 *         }
+                 *       ],
+                 *       "shipping_address_id": "0192f3a1-2222-7000-8000-000000000002",
+                 *       "payment_provider": "MERCADO_PAGO",
+                 *       "expected_items": [
+                 *         {
+                 *           "sku_id": "0192f3a1-1111-7000-8000-000000000001",
+                 *           "quantity": 2,
+                 *           "unit_price": "649.00",
+                 *           "line_total": "1298.00"
+                 *         }
+                 *       ],
+                 *       "expected_shipping": "99.00",
+                 *       "expected_total": {
+                 *         "amount": "1397.00",
+                 *         "currency": "MXN"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["CheckoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido creado en PENDING_PAYMENT con la preferencia de pago */
+            201: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutResponse"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["AddressNotFound"];
+            /** @description Precio o stock cambiaron (PRICE_CHANGED), la clave se reutilizó con otro cuerpo (IDEMPOTENCY_KEY_REUSED) o falta stock (INSUFFICIENT_STOCK). */
+            409: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["QuoteUnprocessable"];
+            502: components["responses"]["PaymentProviderError"];
+            503: components["responses"]["PaymentUnavailable"];
+        };
+    };
+    listCustomerOrders: {
+        parameters: {
+            query?: {
+                /** @description Índice de página basado en cero; valores negativos se normalizan a cero. */
+                page?: number;
+                /** @description Cantidad de pedidos por página; el backend limita el valor al rango 1–100. */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedidos propios ordenados por fecha descendente (lista vacía si no hay pedidos) */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutResponse"][];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    getCustomerOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador del pedido. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedido canónico */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutResponse"];
+                };
+            };
+            /** @description El identificador no tiene formato UUID válido. */
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["OrderNotFound"];
+        };
+    };
+    syncOrderPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador del pedido del cliente autenticado. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedido canónico con el estado resultante de la verificación */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutResponse"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["OrderNotFound"];
+            429: components["responses"]["OrderSyncRateLimited"];
+        };
+    };
+    receiveMercadoPagoWebhook: {
+        parameters: {
+            query: {
+                /** @description País de demo asociado a la preferencia. */
+                country: string;
+                /** @description Identificador del pago incluido en el manifiesto de firma. */
+                "data.id"?: string;
+                /** @description Alternativa al campo type del cuerpo; solo se procesa el tópico payment. */
+                topic?: string;
+            };
+            header?: {
+                "x-request-id"?: string;
+                "x-signature"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @example payment */
+                    type?: string;
+                    data?: {
+                        /** @example 123456789 */
+                        id?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Notificación recibida, procesada, duplicada o ignorada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["InvalidRequest"];
+            /** @description Firma inválida. */
+            401: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Falló la consulta del pago o la persistencia; el proveedor puede reintentar. */
+            500: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
 }

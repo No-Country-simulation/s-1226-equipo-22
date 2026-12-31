@@ -82,6 +82,7 @@ server.listen(0, "127.0.0.1", async () => {
         const alternative = { ...products[0], id: "alternative-product", slug: "botella-alternativa", name: "Botella alternativa", skus: [{ id: "sku-alternative" }] };
         const priceRequests = [];
         const requestedPages = [];
+        let agentReplyIndex = 0;
         let failNextPriceRequest = false;
         let failNextHomeProductsRequest = false;
         const environmentalCases = {
@@ -129,6 +130,34 @@ server.listen(0, "127.0.0.1", async () => {
           }
           return route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "No encontrado" } } });
         });
+        await page.route("**/api/v1/agent/chat", async (route) => {
+          const replies = [
+            { status: "ANSWERED", answer: "La huella mostrada es una estimación." },
+            { status: "NEEDS_HUMAN", answer: "Puedo orientarte con el equipo." },
+            { status: "FALLBACK", answer: "No encontré información suficiente." },
+          ];
+          if (agentReplyIndex === 3) {
+            agentReplyIndex += 1;
+            return route.fulfill({ status: 429, json: { error: { code: "RATE_LIMITED", message: "Límite alcanzado" } } });
+          }
+          const reply = replies[agentReplyIndex++] ?? replies[2];
+          return route.fulfill({
+            json: {
+              session_token: "test-signed-session",
+              status: reply.status,
+              answer: reply.answer,
+              escalation_reasons: reply.status === "ANSWERED" ? [] : ["NO_CONTEXT_FOUND"],
+              handoff: { offered: reply.status !== "ANSWERED" },
+              sources: [],
+            },
+          });
+        });
+        await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", (route) =>
+          route.fulfill({
+            contentType: "application/javascript",
+            body: "window.turnstile={render:function(target,options){window.__turnstileOptions=options;return 'test-widget'},reset:function(){},remove:function(){}};",
+          }),
+        );
         page.setDefaultTimeout(15000);
         const audit = async () => {
           await page.waitForFunction(() => document.title.trim().length > 0);
@@ -161,6 +190,37 @@ server.listen(0, "127.0.0.1", async () => {
           ),
           "solid",
         );
+        const agentLauncher = page.getByRole("button", { name: "¿Necesitas ayuda?" });
+        await agentLauncher.click();
+        const agentDialog = page.getByRole("dialog", { name: "Asistente EcoShop" });
+        await agentDialog.waitFor();
+        await page.waitForFunction(() => Boolean(window.__turnstileOptions));
+        const agentInput = agentDialog.getByLabel("Escribe tu pregunta");
+        const sendAgentMessage = agentDialog.getByRole("button", { name: "Enviar mensaje" });
+        assert.equal(await sendAgentMessage.isDisabled(), true);
+        await agentInput.fill("¿Cómo calculan el impacto?");
+        assert.equal(await sendAgentMessage.isDisabled(), true);
+        await page.evaluate(() => window.__turnstileOptions.callback("test-turnstile-token"));
+        await sendAgentMessage.click();
+        await agentDialog.getByText("La huella mostrada es una estimación.").waitFor();
+        assert.equal(await agentDialog.getByRole("link", { name: /Hablar con una persona/ }).count(), 0);
+        await agentInput.fill("Necesito ayuda humana");
+        await sendAgentMessage.click();
+        const contactLink = agentDialog.getByRole("link", { name: /Hablar con una persona/ });
+        await contactLink.waitFor();
+        assert.equal(await contactLink.getAttribute("href"), "mailto:ecoshop.marketplace@gmail.com");
+        await agentInput.fill("Dame información sin contexto");
+        await sendAgentMessage.click();
+        await agentDialog.getByText("Respuesta de respaldo · no verificada").waitFor();
+        await agentInput.fill("Un mensaje más");
+        await sendAgentMessage.click();
+        await agentDialog.getByRole("alert").getByText(/Llegaste al límite temporal/).waitFor();
+        assert.equal(await agentInput.inputValue(), "Un mensaje más");
+        await audit();
+        await page.keyboard.press("Escape");
+        await agentDialog.waitFor({ state: "hidden" });
+        assert.equal(await agentLauncher.getAttribute("aria-expanded"), "false");
+        assert.equal(await agentLauncher.evaluate((element) => document.activeElement === element), true);
         if (width === 320) {
           await page
             .getByRole("button", { name: "Abrir menú de navegación" })
