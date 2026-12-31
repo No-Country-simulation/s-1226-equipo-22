@@ -83,6 +83,7 @@ server.listen(0, "127.0.0.1", async () => {
         const priceRequests = [];
         const requestedPages = [];
         let agentReplyIndex = 0;
+        const agentRequestBodies = [];
         let failNextPriceRequest = false;
         let failNextHomeProductsRequest = false;
         const environmentalCases = {
@@ -136,11 +137,19 @@ server.listen(0, "127.0.0.1", async () => {
             { status: "NEEDS_HUMAN", answer: "Puedo orientarte con el equipo." },
             { status: "FALLBACK", answer: "No encontré información suficiente." },
           ];
-          if (agentReplyIndex === 3) {
+          const requestBody = route.request().postDataJSON();
+          agentRequestBodies.push(requestBody);
+          if (agentReplyIndex === 0 || agentReplyIndex === 2) {
+            agentReplyIndex += 1;
+            return route.fulfill({ status: 403, json: { error: { code: "CAPTCHA_FAILED", message: "No se pudo verificar el captcha." } } });
+          }
+          if (agentReplyIndex === 5) {
             agentReplyIndex += 1;
             return route.fulfill({ status: 429, json: { error: { code: "RATE_LIMITED", message: "Límite alcanzado" } } });
           }
-          const reply = replies[agentReplyIndex++] ?? replies[2];
+          const replyIndex = agentReplyIndex === 1 ? 0 : agentReplyIndex === 3 ? 1 : 2;
+          const reply = replies[replyIndex];
+          agentReplyIndex += 1;
           return route.fulfill({
             json: {
               session_token: "test-signed-session",
@@ -155,7 +164,7 @@ server.listen(0, "127.0.0.1", async () => {
         await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", (route) =>
           route.fulfill({
             contentType: "application/javascript",
-            body: "window.turnstile={render:function(target,options){window.__turnstileOptions=options;return 'test-widget'},reset:function(){},remove:function(){}};",
+            body: "window.__turnstileRenderCount=0;window.__turnstileResetCount=0;window.turnstile={render:function(target,options){window.__turnstileOptions=options;window.__turnstileRenderCount+=1;return 'test-widget-'+window.__turnstileRenderCount},reset:function(){window.__turnstileResetCount+=1},remove:function(){}};",
           }),
         );
         page.setDefaultTimeout(15000);
@@ -202,12 +211,33 @@ server.listen(0, "127.0.0.1", async () => {
         assert.equal(await sendAgentMessage.isDisabled(), true);
         await page.evaluate(() => window.__turnstileOptions.callback("test-turnstile-token"));
         await sendAgentMessage.click();
+        await agentDialog.getByRole("alert").getByText(/No se pudo validar Turnstile/).waitFor();
+        await page.waitForFunction(() => window.__turnstileResetCount === 1);
+        assert.equal(agentRequestBodies[0].session_token, null);
+        assert.equal(agentRequestBodies[0].turnstile_token, "test-turnstile-token");
+        assert.equal(await sendAgentMessage.isDisabled(), true);
+        assert.equal(await agentInput.inputValue(), "¿Cómo calculan el impacto?");
+        await page.evaluate(() => window.__turnstileOptions.callback("test-turnstile-token-retry"));
+        await sendAgentMessage.click();
         await agentDialog.getByText("La huella mostrada es una estimación.").waitFor();
+        assert.equal(agentRequestBodies[1].session_token, null);
+        assert.equal(agentRequestBodies[1].turnstile_token, "test-turnstile-token-retry");
+        assert.equal(await page.evaluate(() => window.__turnstileRenderCount), 1);
         assert.equal(await agentDialog.getByRole("link", { name: /Hablar con una persona/ }).count(), 0);
         await agentInput.fill("Necesito ayuda humana");
         await sendAgentMessage.click();
+        await agentDialog.getByRole("alert").getByText(/La sesión del chat expiró/).waitFor();
+        await page.waitForFunction(() => window.__turnstileRenderCount === 2);
+        assert.equal(agentRequestBodies[2].session_token, "test-signed-session");
+        assert.equal(agentRequestBodies[2].turnstile_token, null);
+        assert.equal(await sendAgentMessage.isDisabled(), true);
+        assert.equal(await agentInput.inputValue(), "Necesito ayuda humana");
+        await page.evaluate(() => window.__turnstileOptions.callback("test-turnstile-token-renewed-session"));
+        await sendAgentMessage.click();
         const contactLink = agentDialog.getByRole("link", { name: /Hablar con una persona/ });
         await contactLink.waitFor();
+        assert.equal(agentRequestBodies[3].session_token, null);
+        assert.equal(agentRequestBodies[3].turnstile_token, "test-turnstile-token-renewed-session");
         assert.equal(await contactLink.getAttribute("href"), "mailto:ecoshop.marketplace@gmail.com");
         await agentInput.fill("Dame información sin contexto");
         await sendAgentMessage.click();

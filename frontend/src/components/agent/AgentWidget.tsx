@@ -35,7 +35,7 @@ const MAX_HISTORY = 6;
 const DEADLINE_MS = 20_000;
 
 function errorMessage(status: number) {
-  if (status === 403) return "No se pudo validar Turnstile. Vuelve a completar la verificación.";
+  if (status === 403) return "No se pudo validar Turnstile. Completa de nuevo la verificación e inténtalo otra vez.";
   if (status === 429) return "Llegaste al límite temporal de mensajes. Espera un momento e inténtalo de nuevo.";
   if (status === 422) return "El agente no está habilitado para este país en la configuración actual.";
   if (status >= 500) return "El agente no está disponible ahora. Puedes volver a intentarlo o consultar el canal de contacto.";
@@ -51,6 +51,7 @@ export default function AgentWidget() {
   const [captchaError, setCaptchaError] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const requiresCaptcha = !sessionToken;
   const panelRef = useRef<HTMLElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -98,13 +99,13 @@ export default function AgentWidget() {
       if (event.key === "Escape") closeWidget();
     }
     window.addEventListener("keydown", closeOnEscape);
-    if (turnstileSiteKey && window.turnstile) renderCaptcha();
+    if (requiresCaptcha && turnstileSiteKey && window.turnstile) renderCaptcha();
     return () => {
       window.removeEventListener("keydown", closeOnEscape);
       if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
       widgetId.current = null;
     };
-  }, [closeWidget, open, renderCaptcha]);
+  }, [closeWidget, open, renderCaptcha, requiresCaptcha]);
 
   useEffect(() => {
     if (open) panelRef.current?.scrollTo({ top: panelRef.current.scrollHeight, behavior: "smooth" });
@@ -144,7 +145,15 @@ export default function AgentWidget() {
         signal: controller.signal,
       });
       const { data, error: apiError, response } = await request;
-      if (!response.ok || apiError || !data) throw new Error(errorMessage(response.status));
+      if (!response.ok || apiError || !data) {
+        if (response.status === 403 && apiError?.error?.code === "CAPTCHA_FAILED" && sessionToken) {
+          setSessionToken(null);
+          setCaptchaToken(null);
+          setCaptchaError(false);
+          throw new Error("La sesión del chat expiró. Completa otra vez la verificación de seguridad y reenvía tu mensaje.");
+        }
+        throw new Error(errorMessage(response.status));
+      }
       const result = data as AgentResponse;
       setSessionToken(result.session_token);
       setMessages((current) => [
