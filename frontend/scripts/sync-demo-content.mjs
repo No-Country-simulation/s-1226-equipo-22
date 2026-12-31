@@ -7,19 +7,29 @@ const source = JSON.parse(
   ),
 );
 const content = {
+  version: source.version,
+  country: source.country,
+  currency: source.currency,
+  factorSetVersion: source.factor_set_version,
+  prototypeBanner: source.prototype_notice.banner,
   prototypeNotice: source.prototype_notice.footer,
-  sources: source.sources.map(({ id, name, license }) => ({
+  chatPrivacy: source.prototype_notice.chat_privacy,
+  sources: source.sources.map(({ id, name, year, license, url, path }) => ({
     id,
     name,
+    year,
     license,
+    ...(url ? { url } : {}),
+    ...(path ? { path } : {}),
   })),
   entries: source.faq_entries
     .filter((entry) => entry.published && entry.country_scope === "MX")
-    .map(({ id, topic, question, answer }) => ({
+    .map(({ id, topic, question, answer, source_ids }) => ({
       id,
       topic,
       question,
       answer,
+      sourceIds: source_ids,
     })),
 };
 const output = JSON.stringify(content, null, 2) + "\n";

@@ -75,7 +75,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct: Prod
           <div className={styles.mainImage}><ProductImage filePath={images[imageIndex]?.file_path ?? null} alt={images[imageIndex]?.alt || product.name || "Producto"} variant="detail" /></div>
         </div>
         <div className={styles.purchase}>
-          <Link className={styles.brand} href={`/catalog?brand=${encodeURIComponent(product.brand?.slug ?? "")}`}>{product.brand?.name}</Link>
+          <Link className={styles.brand} href={`/brands/${encodeURIComponent(product.brand?.slug ?? "")}`}>{product.brand?.name}</Link>
           <h1>{product.name}</h1>
           <p className={styles.price}>{money(live?.price)}</p>
           {impact?.footprint_kg_co2e ? <p className={styles.impactChip}>Huella ambiental {qualityLabel(impact.quality).toLowerCase()}: {impact.footprint_kg_co2e} kg CO₂e</p> : <p className={styles.impactChip}>Huella ambiental no disponible</p>}

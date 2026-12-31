@@ -3,6 +3,7 @@ import "./globals.css";
 import AppProviders from "@/providers/AppProviders";
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import Navbar from "@/components/layout/Navbar/Navbar";
+import PrototypeBanner from "@/components/layout/PrototypeBanner";
 import SiteFooter from "@/components/layout/SiteFooter";
 
 export const metadata: Metadata = {
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <InitColorSchemeScript attribute="class" />
         <AppProviders>
           <Navbar />
+          <PrototypeBanner />
           <main>{children}</main>
           <SiteFooter />
         </AppProviders>

@@ -125,7 +125,7 @@ export default function HomeContent({
             {data.brands.map((brand) => (
               <Link
                 key={brand.slug}
-                href={`/catalog?brand=${encodeURIComponent(brand.slug)}`}
+                href={`/brands/${encodeURIComponent(brand.slug)}`}
               >
                 <SiteIcon name="leaf" /> {brand.name}
               </Link>

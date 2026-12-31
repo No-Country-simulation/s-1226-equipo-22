@@ -1,0 +1,439 @@
+.page {
+  width: min(100%, 1440px);
+  margin: 0 auto;
+  padding: 20px clamp(16px, 4.5vw, 64px) 48px;
+  color: var(--mui-palette-text-primary);
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.breadcrumb {
+  color: var(--mui-palette-text-secondary);
+  font-size: 0.82rem;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.demoTag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--mui-palette-text-secondary);
+  border: 1px solid var(--mui-palette-divider);
+  background: var(--mui-palette-background-paper);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.heroCard {
+  background: var(--mui-palette-background-paper);
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+
+.heroStrip {
+  height: 36px;
+  background: #e8f0dc;
+  border-bottom: 1px solid #d5e4cb;
+}
+
+.heroBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr);
+  gap: 24px;
+  padding: 22px 24px;
+  align-items: start;
+}
+
+.brandIdentity {
+  display: grid;
+  gap: 12px;
+}
+
+.brandHeader {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.logoBox {
+  flex: 0 0 auto;
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  border: 1px solid var(--mui-palette-divider);
+  background: var(--mui-palette-action-hover);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--mui-palette-primary-main);
+}
+
+.logoBox svg {
+  width: 34px;
+  height: 34px;
+}
+
+.logoBox > div {
+  width: 100%;
+  height: 100%;
+}
+
+.brandHeader h1 {
+  color: var(--mui-palette-primary-main);
+  font-size: clamp(1.6rem, 2.5vw, 2.2rem);
+  line-height: 1.15;
+}
+
+.brandDescription {
+  color: var(--mui-palette-text-secondary);
+  font-size: 0.94rem;
+  line-height: 1.55;
+  max-width: 65ch;
+}
+
+.certBadges {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.certBadge {
+  font-size: 0.84rem;
+  color: #174532;
+  font-weight: 600;
+}
+
+.certBadge span {
+  color: var(--mui-palette-text-secondary);
+  font-weight: 400;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.statCard {
+  background: var(--mui-palette-action-hover);
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.statCard span {
+  font-size: 0.76rem;
+  color: var(--mui-palette-text-secondary);
+}
+
+.statCard strong {
+  font-size: 1rem;
+  color: var(--mui-palette-text-primary);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  border-bottom: 1px solid var(--mui-palette-divider);
+  margin-bottom: 20px;
+}
+
+.tab {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--mui-palette-text-secondary);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  padding: 10px 2px;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--mui-palette-primary-main);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--mui-palette-primary-main);
+  border-bottom-color: var(--mui-palette-primary-main);
+}
+
+.contentGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 22px;
+  align-items: start;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.toolbar p {
+  font-size: 0.88rem;
+  color: var(--mui-palette-text-secondary);
+}
+
+.sortLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--mui-palette-text-secondary);
+}
+
+.sortLabel select {
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: var(--mui-palette-background-paper);
+  color: var(--mui-palette-text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.productGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.productCard {
+  background: var(--mui-palette-background-paper);
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.imageWrap {
+  width: 100%;
+  height: 190px;
+  background: var(--mui-palette-action-hover);
+}
+
+.imageWrap > div {
+  width: 100%;
+  height: 100%;
+}
+
+.cardBody {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+}
+
+.cardTitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--mui-palette-text-primary);
+}
+
+.cardBrand {
+  font-size: 0.78rem;
+  color: var(--mui-palette-text-secondary);
+}
+
+.cardPrice {
+  font-size: 1.05rem;
+  font-weight: 750;
+  color: var(--mui-palette-text-primary);
+}
+
+.impactChip {
+  display: inline-block;
+  align-self: flex-start;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  background: #e8f2df;
+  color: #1d492f;
+}
+
+.cardMeta {
+  font-size: 0.76rem;
+  color: var(--mui-palette-text-secondary);
+}
+
+.viewLink {
+  margin-top: auto;
+  align-self: flex-start;
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--mui-palette-primary-main);
+}
+
+.viewLink:hover {
+  background: var(--mui-palette-action-hover);
+}
+
+.panelCard {
+  background: var(--mui-palette-background-paper);
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.panelCard h2 {
+  font-size: 1.15rem;
+  color: var(--mui-palette-primary-main);
+  margin-bottom: 10px;
+}
+
+.panelCard p {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--mui-palette-text-secondary);
+  margin-bottom: 12px;
+}
+
+.certList {
+  display: grid;
+  gap: 10px;
+}
+
+.certRow {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--mui-palette-action-hover);
+  border: 1px solid var(--mui-palette-divider);
+  display: grid;
+  gap: 4px;
+}
+
+.certRow strong {
+  color: var(--mui-palette-primary-main);
+  font-size: 0.92rem;
+}
+
+.certRow span {
+  font-size: 0.84rem;
+  color: var(--mui-palette-text-secondary);
+}
+
+.sidebar {
+  background: var(--mui-palette-background-paper);
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 14px;
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+}
+
+.sidebar h2 {
+  font-size: 1.05rem;
+  color: var(--mui-palette-primary-main);
+}
+
+.sidebar p {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--mui-palette-text-secondary);
+  margin: 0;
+}
+
+.sidebar h3 {
+  font-size: 0.84rem;
+  color: var(--mui-palette-text-primary);
+  margin-bottom: 6px;
+}
+
+.sidebar ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--mui-palette-text-secondary);
+}
+
+.sidebarLink {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--mui-palette-primary-main);
+  text-decoration: underline;
+}
+
+.emptyState {
+  padding: 28px 20px;
+  border-radius: 12px;
+  border: 1px dashed var(--mui-palette-divider);
+  background: var(--mui-palette-action-hover);
+  text-align: center;
+  display: grid;
+  gap: 6px;
+}
+
+.emptyState h3 {
+  font-size: 1rem;
+  color: var(--mui-palette-text-primary);
+}
+
+.emptyState p {
+  font-size: 0.88rem;
+  color: var(--mui-palette-text-secondary);
+  margin: 0;
+}
+
+:global(html.dark) .heroStrip {
+  background: #17271d;
+  border-bottom-color: #2b4434;
+}
+
+:global(html.dark) .certBadge {
+  color: #86efac;
+}
+
+:global(html.dark) .impactChip {
+  background: #233b2d;
+  color: #86efac;
+}
+
+@media (max-width: 1100px) {
+  .productGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .contentGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 750px) {
+  .heroBody {
+    grid-template-columns: 1fr;
+  }
+  .productGrid {
+    grid-template-columns: 1fr;
+  }
+  .statsGrid {
+    grid-template-columns: 1fr;
+  }
+}
