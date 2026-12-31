@@ -77,14 +77,13 @@ export default function Navbar() {
           <Link href="/account" aria-label="Mi cuenta">
             <SiteIcon name="account" />
           </Link>
-          <button
-            type="button"
-            onClick={cart.open}
-            aria-label={`Abrir carrito, ${cart.count} productos`}
+          <Link
+            href="/cart"
+            aria-label={`Abrir carrito, ${cart.count} ${cart.count === 1 ? "producto" : "productos"}`}
           >
             <SiteIcon name="cart" />
             <span className={styles.badge}>{cart.count}</span>
-          </button>
+          </Link>
           <button
             className={styles.menuButton}
             type="button"

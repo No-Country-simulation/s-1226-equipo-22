@@ -61,7 +61,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct: Prod
   );
   const add = () => {
     if (!sku?.id || !live?.in_stock || !live.price?.amount || !live.price.currency) return;
-    const cartProduct: HomeProduct = { id: sku.id, name: product.name ?? "Producto", brand: product.brand?.name ?? "", category: product.category?.slug ?? "", image: null, filePath: images[0]?.file_path ?? null, price: Number(live.price.amount), currency: live.price.currency };
+    const cartProduct: HomeProduct = { id: sku.id, skuId: sku.id, name: product.name ?? "Producto", brand: product.brand?.name ?? "", category: product.category?.slug ?? "", image: null, filePath: images[0]?.file_path ?? null, price: Number(live.price.amount), currency: live.price.currency };
     for (let count = 0; count < quantity; count++) cart.add(cartProduct);
     setAdded(true);
   };
@@ -81,7 +81,7 @@ export default function ProductDetail({ initialProduct }: { initialProduct: Prod
           {impact?.footprint_kg_co2e ? <p className={styles.impactChip}>Huella ambiental {qualityLabel(impact.quality).toLowerCase()}: {impact.footprint_kg_co2e} kg CO₂e</p> : <p className={styles.impactChip}>Huella ambiental no disponible</p>}
           <p className={live?.in_stock ? styles.inStock : styles.outStock}>{live ? (live.in_stock ? `En stock · ${live.available_quantity ?? ""} unidades disponibles` : "Agotado") : "Precio y disponibilidad no disponibles"}</p>
           {skus.length > 1 ? <label className={styles.variant} htmlFor="product-variant">Variante<select id="product-variant" value={sku?.id ?? ""} onChange={(event) => { setSelectedSkuId(event.target.value); setQuantity(1); setAdded(false); }}><option value="" disabled>Elige una variante</option>{skus.map((option) => <option key={option.id} value={option.id}>{Object.entries(option.attributes ?? {}).map(([key, value]) => `${key}: ${String(value)}`).join(" · ") || option.sku_code || "Variante"}</option>)}</select></label> : sku?.attributes && Object.entries(sku.attributes).map(([key, value]) => <p key={key}><strong>{key}:</strong> {String(value)}</p>)}
-          <div className={styles.quantity}><label htmlFor="quantity">Cantidad</label><button type="button" aria-label="Reducir cantidad" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button><output id="quantity">{quantity}</output><button type="button" aria-label="Aumentar cantidad" disabled={quantity >= (live?.available_quantity ?? 1)} onClick={() => setQuantity((value) => value + 1)}>+</button></div>
+          <div className={styles.quantity}><label htmlFor="quantity">Cantidad</label><button type="button" aria-label="Reducir cantidad" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button><output id="quantity">{quantity}</output><button type="button" aria-label="Aumentar cantidad" disabled={quantity >= Math.min(20, live?.available_quantity ?? 1)} onClick={() => setQuantity((value) => Math.min(20, value + 1))}>+</button></div>
           <button className={styles.add} type="button" disabled={!live?.in_stock || !live.price?.amount} onClick={add}>Agregar al carrito</button>
           <p className={styles.status} role="status">{added ? "Producto agregado al carrito de demostración." : ""}</p>
           <p className={styles.description}>{product.description}</p>

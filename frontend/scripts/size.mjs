@@ -9,7 +9,7 @@ const brandRoutes = fs.existsSync("out/brands")
       .filter((file) => file.endsWith(".html"))
       .map((file) => "brands/" + file.slice(0, -5))
   : [];
-for (const route of ["index", "catalog", ...productRoutes, ...brandRoutes, "account", "information"]) {
+for (const route of ["index", "catalog", ...productRoutes, ...brandRoutes, "account", "account/orders", "account/orders/detail", "cart", "checkout", "checkout/result", "information"]) {
   const html = fs.readFileSync("out/" + route + ".html", "utf8");
   const scripts = new Set(
     [...html.matchAll(/<script(?![^>]*nomodule)[^>]+src="([^"]+\.js)"/gi)].map(

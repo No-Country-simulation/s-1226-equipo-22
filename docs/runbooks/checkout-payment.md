@@ -14,8 +14,10 @@ Variables en `backend/.env` (ver `backend/.env.example`):
   responde `503 SERVICE_UNAVAILABLE` y no crea pedidos ni reservas.
 - `MP_WEBHOOK_SECRET`: secreto para verificar la firma de los webhooks (usado en #19).
 - `MP_BASE_URL`: por defecto `https://api.mercadopago.com`.
-- `MP_NOTIFICATION_URL` y `MP_BACK_URL_BASE`: opcionales. Si están vacías, esos campos se
-  omiten de la preferencia.
+- `MP_NOTIFICATION_URL`: opcional. Si está vacía, se omite de la preferencia.
+- `MP_BACK_URL_BASE`: configura la URL pública del Frontend `.../checkout/result` para
+  que Mercado Pago regrese a EcoShop con `?order=<id>`. Si queda vacía, la preferencia no
+  incluye URL de retorno y el cliente no verá la pantalla de resultado al volver del pago.
 - `MP_TIMEOUT_SECONDS`: tiempo máximo de cada llamada al proveedor (por defecto 10 s).
 
 El país y la moneda provienen de `ECOSHOP_DEMO_COUNTRY` y `ECOSHOP_DEMO_CURRENCY`.
