@@ -12,6 +12,10 @@ spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
     default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: ${CERTIFICATION_MAX_FILE_SIZE:${CERTIFICATION_MAX_BYTES:5MB}}
+      max-request-size: ${CERTIFICATION_MAX_REQUEST_SIZE:6MB}
   datasource:
     url: ${SPRING_DATASOURCE_URL:}
     username: ${SPRING_DATASOURCE_USERNAME:}
@@ -48,6 +52,9 @@ ecoshop:
   demo:
     country: ${ECOSHOP_DEMO_COUNTRY:DEMO_COUNTRY}
     currency: ${ECOSHOP_DEMO_CURRENCY:DEMO_CURRENCY}
+  certification:
+    upload:
+      max-file-size: ${CERTIFICATION_MAX_FILE_SIZE:${CERTIFICATION_MAX_BYTES:5MB}}
   catalog:
     build-key: ${ECOSHOP_CATALOG_BUILD_KEY:}
   agent:
