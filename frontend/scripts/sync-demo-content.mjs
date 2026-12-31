@@ -33,12 +33,18 @@ const content = {
     })),
 };
 const output = JSON.stringify(content, null, 2) + "\n";
+const privacyOutput = JSON.stringify({ chatPrivacy: content.chatPrivacy }, null, 2) + "\n";
 const destination = new URL("../src/data/demo-content.json", import.meta.url);
+const privacyDestination = new URL("../src/data/chat-privacy.json", import.meta.url);
 if (process.argv.includes("--check")) {
   if ((await readFile(destination, "utf8")).replace(/\r\n/g, "\n") !== output) {
     throw new Error("El contenido de demo cambió. Ejecutá pnpm demo:generate.");
   }
+  if ((await readFile(privacyDestination, "utf8")).replace(/\r\n/g, "\n") !== privacyOutput) {
+    throw new Error("El aviso del agente cambió. Ejecutá pnpm demo:generate.");
+  }
 } else {
   await mkdir(new URL("../src/data/", import.meta.url), { recursive: true });
   await writeFile(destination, output);
+  await writeFile(privacyDestination, privacyOutput);
 }

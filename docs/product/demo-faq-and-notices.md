@@ -31,7 +31,7 @@ Textos aprobados por Producto para consumo directo de Frontend (issue #23).
 > EcoShop es un prototipo funcional de demostración habilitado únicamente para **México (`MX`)** con precios expresados en **MXN**. El flujo de compra utiliza un entorno de pruebas de Mercado Pago y datos de catálogo sintéticos; no representa una operación comercial real. Todas las cifras de huella ambiental (`kg CO2e`) son **estimaciones del MVP** calculadas con factores públicos versionados (`2026.1`, DEFRA/DESNZ 2026 bajo Open Government Licence v3.0) y comparadas frente a un **producto de referencia de la categoría**, no frente a un promedio de mercado. Consulta la metodología y sus límites en la documentación del proyecto.
 
 ### 2.3 Aviso del widget de chat (privacidad)
-> Asistente de demostración: responde solo con información pública de EcoShop. No compartas datos personales, direcciones ni datos de pago.
+> Asistente de demostración: responde solo con información pública de EcoShop. No compartas datos personales, direcciones ni datos de pago. No se conserva una transcripción como historial; Backend puede conservar el mensaje ya redactado y datos técnicos para métricas operativas hasta 30 días.
 
 ---
 
@@ -103,7 +103,7 @@ Todas las entradas se publican con `country_scope = 'MX'` y `published = true` e
 
 #### 9. `01a27c26-1400-7ccc-8000-000000000009`
 - **Pregunta:** ¿Cómo funciona el asistente de EcoShop y cómo puedo contactar a una persona?
-- **Respuesta:** El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado. En esta demo se muestra ecoshopatencion@example.com como correo ilustrativo no operativo; no recibe solicitudes.
+- **Respuesta:** El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. La conversación no se conserva como historial. Backend puede conservar temporalmente el mensaje ya redactado y datos técnicos para métricas operativas; se purgan a los 30 días. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado para esta demo: ecoshop.marketplace@gmail.com. El enlace abre tu cliente de correo; EcoShop no envía ni confirma solicitudes.
 - **Respaldo:** `ARCHITECTURE.md` v1.6 §4.2, §5.2, §6.3 y §12.2.
 - **IDs de fuente:** `architecture_v1_6`.
 

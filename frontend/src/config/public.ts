@@ -26,3 +26,7 @@ const imageEndpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT;
 export const imageKitEndpoint = imageEndpoint
   ? publicEndpoint(imageEndpoint)
   : undefined;
+
+export const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+export const agentContactEmail =
+  process.env.NEXT_PUBLIC_AGENT_CONTACT_EMAIL?.trim() || "ecoshop.marketplace@gmail.com";

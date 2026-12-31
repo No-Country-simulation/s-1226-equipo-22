@@ -5,6 +5,7 @@ import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import Navbar from "@/components/layout/Navbar/Navbar";
 import PrototypeBanner from "@/components/layout/PrototypeBanner";
 import SiteFooter from "@/components/layout/SiteFooter";
+import AgentWidget from "@/components/agent/AgentWidget";
 
 export const metadata: Metadata = {
   title: "EcoShop",
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <PrototypeBanner />
           <main>{children}</main>
           <SiteFooter />
+          <AgentWidget />
         </AppProviders>
       </body>
     </html>

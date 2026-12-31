@@ -637,7 +637,7 @@ fuera de la demo (#20).
 }
 ```
 
-En `FALLBACK`, `answer` es el texto de la mejor entrada de FAQ encontrada (copiado tal cual) o, si no hay ninguna, un mensaje fijo que ofrece hablar con una persona. Cuando `handoff.offered = true`, el Frontend muestra el canal externo configurado según §12.2, sin formulario interno ni confirmación de recepción. En la demo, `ecoshopatencion@example.com` es un correo ilustrativo no operativo. Los bloques derivados de IA (`intent`, `confidence`) son `null` cuando no existe una respuesta válida del servicio.
+En `FALLBACK`, `answer` es el texto de la mejor entrada de FAQ encontrada (copiado tal cual) o, si no hay ninguna, un mensaje fijo que ofrece hablar con una persona. Cuando `handoff.offered = true`, el Frontend muestra el canal externo configurado según §12.2, sin formulario interno ni confirmación de recepción. Para esta demo, el canal elegido es `ecoshop.marketplace@gmail.com`; el enlace `mailto:` abre el cliente de correo de la persona y EcoShop no envía ni confirma solicitudes. Los bloques derivados de IA (`intent`, `confidence`) son `null` cuando no existe una respuesta válida del servicio.
 
 
 ## 7. Estados (Máquinas de Estados)
@@ -926,7 +926,7 @@ La demo muestra una certificación solo si la fuente ya fue verificada y está v
 
 ### 12.2 Escalamiento humano del agente
 
-En la demo, cuando `handoff.offered = true`, el Frontend muestra un canal externo configurado sin afirmar que la solicitud fue recibida. El correo `ecoshopatencion@example.com` es ilustrativo y no operativo; no recibe solicitudes. El formulario persistido y su cierre administrativo se definen después en #21 y #26; no se crea un sistema de tickets.
+En la demo, cuando `handoff.offered = true`, el Frontend muestra `ecoshop.marketplace@gmail.com`, canal elegido para esta demo, mediante un enlace `mailto:`. Este enlace abre el cliente de correo de la persona; EcoShop no envía ni confirma la recepción y no crea una solicitud persistida. El formulario de contacto y su cierre administrativo se definen después en #21 y #26; no se crea un sistema de tickets.
 
 ---
 
@@ -1045,7 +1045,7 @@ Todas las tablas usan `id uuid` (v7), `created_at` y `updated_at` (`timestamptz`
 | `faq_entries` | `question`, `answer`, `country_scope` (nullable), `published`, `search_vector` | Búsqueda de texto completo en español. |
 | `articles` | `slug`, `title`, `body_markdown`, `published_at` | |
 | `support_requests` | `email`, `name`, `message`, `country`, `status` | |
-| `agent_interactions` | `occurred_at`, `country`, `intent`, `confidence_global`, `status`, `escalation_reasons`, `latency_ms`, `message_redacted` | Texto ya redactado; se purga a los 30 días. |
+| `agent_interactions` | `occurred_at`, `country`, `intent`, `confidence_global`, `status`, `escalation_reasons`, `latency_ms`, `message_redacted` | Puede conservar el mensaje actual ya redactado y métricas de la interacción; se purga a los 30 días. No conserva la transcripción conversacional. |
 | `email_outbox` | `type`, `to_address`, `payload` (JSONB), `priority`, `status`, `attempts`, `next_attempt_at`, `last_error_code`, `sent_at` | Sección 16. |
 | `catalog_state` | `dirty_at`, `last_build_triggered_at` | Una sola fila. |
 | `audit_log` | `actor_id`, `action`, `entity_type`, `entity_id`, `metadata`, `occurred_at` | **Append-only**; acciones de administración. |
