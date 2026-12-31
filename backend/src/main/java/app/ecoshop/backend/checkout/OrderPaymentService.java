@@ -6,6 +6,7 @@ import app.ecoshop.backend.identity.User;
 import app.ecoshop.backend.identity.UserService;
 import app.ecoshop.backend.payment.PaymentProvider;
 import app.ecoshop.backend.security.CurrentUser;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -49,6 +50,27 @@ public class OrderPaymentService {
                 .findFirst()
                 .map(payment -> paymentEvents.handleVerified(orderId, payment))
                 .orElseGet(() -> read(orderId));
+    }
+
+    /** Historial del cliente autenticado, con cada pedido en su representación canónica. */
+    public List<CheckoutModels.Response> list(CurrentUser currentUser) {
+        return list(currentUser, 0, 20);
+    }
+
+    public List<CheckoutModels.Response> list(CurrentUser currentUser, int page, int size) {
+        var user = userService.findProfile(currentUser);
+        if (user.isEmpty()) {
+            return List.of();
+        }
+        int safeSize = Math.clamp(size, 1, 100);
+        int safePage = Math.max(page, 0);
+        return repository.readAllForUser(user.get().id(), safeSize, (long) safePage * safeSize);
+    }
+
+    /** Detalle del pedido solo para su propietario; los pedidos ajenos son indistinguibles de inexistentes. */
+    public CheckoutModels.Response get(UUID orderId, CurrentUser currentUser) {
+        User user = userService.getProfile(currentUser);
+        return repository.readForUser(orderId, user.id()).orElseThrow(OrderPaymentService::notFound);
     }
 
     private CheckoutModels.Response read(UUID orderId) {

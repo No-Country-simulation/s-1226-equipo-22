@@ -1,4 +1,4 @@
-# Creación de pedido y pago seguro · Issue #18
+# Pagos y webhooks seguros · Issues #18 y #19
 
 `POST /api/v1/checkout` confirma una compra para una sesión CUSTOMER: valida el carrito
 contra una cotización vigente, crea el pedido `PENDING_PAYMENT` con instantáneas, reserva
@@ -19,6 +19,36 @@ Variables en `backend/.env` (ver `backend/.env.example`):
 - `MP_TIMEOUT_SECONDS`: tiempo máximo de cada llamada al proveedor (por defecto 10 s).
 
 El país y la moneda provienen de `ECOSHOP_DEMO_COUNTRY` y `ECOSHOP_DEMO_CURRENCY`.
+
+## Confirmación desde Mercado Pago
+
+Mercado Pago envía `POST /api/v1/webhooks/mercadopago?country=<ECOSHOP_DEMO_COUNTRY>`.
+El Backend valida `x-signature` y `x-request-id` con `MP_WEBHOOK_SECRET`, rechaza firmas
+con timestamps a más de 300 segundos del reloj del servidor y toma el
+identificador firmado del pago, lo consulta con el proveedor y solo entonces utiliza
+`external_reference` para encontrar el pedido. El estado del cuerpo del webhook y el
+retorno del navegador no confirman pagos.
+
+La clave única de `provider_events` evita repetir efectos para la misma combinación de
+proveedor, identificador, estado y fecha de actualización. El resultado se escribe al
+terminar el manejo. Los resultados finales ignoran duplicados; `RETRYABLE_REFUND` permite
+reintentar el mismo evento mientras su reembolso siga en `REQUESTED` por timeout, error o
+respuesta no terminal. Un rechazo explícito queda `FAILED` y el evento se marca `PROCESSED`,
+para evitar volver a enviar automáticamente un reembolso que el proveedor rechazó. Firmas
+inválidas responden 401 sin consultar pagos ni cambiar pedidos o stock. Los pagos de pedidos
+desconocidos se registran como `IGNORED_UNKNOWN_ORDER` y responden 200 para evitar reintentos
+permanentes. Los errores al consultar al proveedor o persistir el resultado responden 500
+para que Mercado Pago reintente.
+
+Las transiciones del pedido y el inventario usan transacciones propias y bloquean el pedido.
+No se mantiene una transacción de base de datos al llamar a Mercado Pago. Si un pago tardío
+no puede recuperar stock, el intento de reserva se revierte; la solicitud, la respuesta del
+proveedor y el resultado del evento se guardan en transacciones separadas. Cada reintento usa
+la clave estable `late-payment-no-stock:<order_id>`.
+
+`POST /api/v1/orders/{id}/sync` mantiene la reconciliación bajo demanda y pasa el pago
+consultado al mismo `PaymentEventHandler` que usa el webhook. La reconciliación automática
+programada sigue fuera del alcance de la demo.
 
 ## Idempotencia
 
@@ -81,18 +111,22 @@ ORDER BY updated_at;
 ```
 
 Después de corregir el importe en el proveedor, o cuando Mercado Pago permita recuperar un
-reembolso fallido, volver a sincronizar el pedido. El reintento del reembolso reutiliza la
-misma clave `late-payment-no-stock:<order_id>`. La alerta se resuelve cuando el Backend
-confirma el reembolso; la discrepancia de importe se resuelve al recibir un pago aprobado
-que coincide con el total guardado.
+reembolso rechazado, iniciar una sincronización bajo demanda del pedido. El webhook duplicado
+no reintenta un rechazo explícito. Los fallos transitorios sí se reintentan al recibir de
+nuevo el evento. Todo intento reutiliza la misma clave
+`late-payment-no-stock:<order_id>`. La alerta se resuelve cuando el Backend confirma el
+reembolso; la discrepancia de importe se resuelve al recibir un pago aprobado que coincide
+con el total guardado.
 
 ## Alcance
 
-Fuera de #18: compra como invitado, países simultáneos, administración de tarifas,
-reembolsos administrativos/parciales, webhook y reconciliación automática (#19). La
-sincronización bajo demanda `/orders/{id}/sync` y el reembolso automático por pago tardío
-sin stock se incluyen aquí; no completan el alcance de #19. La lectura y cancelación del
-pedido corresponden a #20 y #24.
+Fuera del alcance: compra como invitado, países simultáneos, administración de tarifas,
+reembolsos iniciados por administración/parciales y reconciliación automática programada.
+El webhook, la sincronización bajo demanda `/orders/{id}/sync` y el reembolso idempotente
+por pago tardío sin stock cubren el flujo de confirmación de #19. El historial
+`GET /orders` y el detalle `GET /orders/{id}` exponen solo pedidos propios con sus snapshots
+y fulfillments existentes (#20); no permiten gestionar estados de entrega por marca. La
+cancelación del pedido corresponde a #24.
 
 ## Validación
 
@@ -115,6 +149,12 @@ Docker; sin Docker esas pruebas se omiten.
 6. Solicitar más cantidad que el stock: `409 INSUFFICIENT_STOCK` con `details`.
 7. Provocar un fallo del proveedor (token o `MP_BASE_URL` inválidos): `502`
    `PAYMENT_PROVIDER_ERROR` y el pedido queda `CANCELLED` con el stock liberado.
+8. Entregar una notificación firmada con pago aprobado; validar consulta del pago y
+   transición a `PAID`. Repetir exactamente el evento y verificar que no se repitan los
+   efectos sobre pedido, stock ni entregas.
+9. Enviar una firma inválida y verificar `401` sin cambios de pedido ni stock.
+10. Enviar una referencia externa desconocida y verificar `200` con registro
+    `IGNORED_UNKNOWN_ORDER`.
 
 Estos pasos requieren una instancia integrada y un proveedor accesible; no se ejecutan
 como parte de las pruebas unitarias locales.

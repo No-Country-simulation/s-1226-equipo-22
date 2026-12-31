@@ -55,7 +55,7 @@ Este perfil define el trabajo ejecutable desde el lunes 14 de diciembre de 2026 
 - Contenido informativo y FAQ suficientes para el recorrido de demo; acceso al canal externo de contacto cuando corresponda.
 - Prueba de extremo a extremo con credenciales de prueba y datos sintéticos. Nunca se marca un pedido como pagado por el retorno del navegador.
 
-**Fuera de esta entrega:** revisión de certificaciones (#14); soporte persistido y correo (#21); panel de operaciones (#26); ampliación a un segundo país y preparación de sus datos ambientales adicionales (#5 y #30; el paquete inicial de factores para México forma parte de esta demo); reembolsos administrativos y reconciliación programada (#19); y eco-wallet o comparación independiente (#9 y #22). La reconstrucción de contenido se hace manualmente según #29. La protección de pago tardío sin stock descrita en §10.4 sí forma parte de la demo. Los datos de demo no usan certificaciones ni comparaciones ambientales sin fuente verificable.
+**Fuera de esta entrega:** revisión de certificaciones (#14); soporte persistido y correo (#21); panel de operaciones (#26); ampliación a un segundo país y preparación de sus datos ambientales adicionales (#5 y #30; el paquete inicial de factores para México forma parte de esta demo); reembolsos administrativos y reconciliación programada; y eco-wallet o comparación independiente (#9 y #22). La reconstrucción de contenido se hace manualmente según #29. La protección de pago tardío sin stock descrita en §10.4 sí forma parte de la demo. Los datos de demo no usan certificaciones ni comparaciones ambientales sin fuente verificable.
 
 ---
 
@@ -168,7 +168,7 @@ Las tablas describen los contratos del sistema. La demo implementa las rutas nec
 | `GET /me`, `PATCH /me`, `DELETE /me` | Perfil; eliminación durable posterior a demo (#7). |
 | `GET /me/addresses`, `POST /me/addresses`, `DELETE /me/addresses/{id}` | Direcciones de envío. |
 | `POST /checkout` | Crea pedido y preferencia de pago. Exige `Idempotency-Key`. |
-| `GET /orders`, `GET /orders/{id}` | Historial y detalle (solo los propios). |
+| `GET /orders`, `GET /orders/{id}` | Historial y detalle (solo los propios, ordenados del más reciente al más antiguo; #20). |
 | `POST /orders/{id}/sync` | Verifica el pago contra Mercado Pago (límite: 1 cada 10 s). |
 | `POST /orders/{id}/cancel` | Cancela solo si está en `PENDING_PAYMENT`. |
 | `GET /me/impact` | Reporte de impacto del usuario (sección 9.7). |
@@ -527,6 +527,14 @@ El Backend traduce estos resultados según la sección 18.1.
 
 ### 6.2 Pedido: `GET /api/v1/orders/{id}`
 
+`GET /api/v1/orders` devuelve una lista de estos mismos pedidos canónicos, solo del
+CUSTOMER autenticado y ordenada por `created_at` descendente (desempate por `id`
+descendente). Una lista sin pedidos es `200 []`. El detalle de un pedido ajeno responde
+`404 ORDER_NOT_FOUND` para no revelar su existencia. Ambos endpoints son de solo lectura;
+los estados y los snapshots los conserva el Backend. El progreso de fulfillment se incluye
+cuando existe y no agrega operaciones de administración de envíos por marca, que quedan
+fuera de la demo (#20).
+
 ```json
 {
   "id": "0192f3a3-0001-7000-8000-000000000020",
@@ -854,23 +862,24 @@ La preferencia incluye: `external_reference = order.id`; los ítems con precio e
 
 ### 10.4 Webhook: pasos obligatorios
 
-1. Verificar la firma HMAC-SHA256 de Mercado Pago con el secreto del país. Si falla: `401` y no se procesa nada.
+1. Verificar la firma HMAC-SHA256 de Mercado Pago con el secreto del país y rechazar timestamps a más de 300 segundos del reloj local. Si falla: `401` y no se procesa nada. La ventana sigue el SDK oficial de Mercado Pago; el reloj del servidor debe estar sincronizado.
 2. **Consultar el pago** a Mercado Pago por su identificador. El cuerpo del webhook nunca es fuente de verdad.
 3. Localizar el pedido por `external_reference`. Si no existe: responder `200`, registrar `IGNORED_UNKNOWN_ORDER` y no reintentar.
-4. **Idempotencia:** insertar en `provider_events` con clave única `(provider, provider_payment_id, provider_status, provider_updated_at)`. Si ya existía, responder `200` sin hacer nada.
-5. Bloquear la fila del pedido (`SELECT ... FOR UPDATE`) y aplicar la transición solo si es **hacia adelante** según la sección 7. Un evento viejo que llega tarde no retrocede un estado.
-6. En la misma transacción: actualizar el pago, el pedido, consumir el stock reservado y crear los renglones de entrega asociados a la compra.
-7. Responder `200`. Si falla la consulta a Mercado Pago o la base de datos: `500`, para que Mercado Pago reintente.
+4. **Idempotencia:** consultar `provider_events` por `(provider, provider_payment_id, provider_status, provider_updated_at)`. Un resultado final ya registrado (`PROCESSED`, `IGNORED_UNKNOWN_ORDER` o `IGNORED_UNMAPPED`) no repite efectos. El resultado `RETRYABLE_REFUND` permite procesar otra vez una notificación repetida cuyo reembolso siga en `REQUESTED`.
+5. No mantener una transacción exterior durante el manejador ni durante llamadas al proveedor. Las transiciones bloquean la fila del pedido (`SELECT ... FOR UPDATE`) y se aplican solo si avanzan según la sección 7. Un evento viejo que llega tarde no retrocede un estado; dos aprobaciones concurrentes son seguras e idempotentes.
+6. Actualizar pago, pedido, stock reservado y entregas en la transacción de transición. Para un pago tardío sin stock, revertir la transacción de nueva reserva; registrar la solicitud de reembolso en otra transacción, llamar al proveedor fuera de una transacción y guardar su resultado en una transacción breve. La clave `late-payment-no-stock:<order_id>` se reutiliza en cada intento.
+7. Registrar el resultado del evento en una transacción breve al terminar el manejo. La clave única absorbe notificaciones concurrentes idénticas y todas las solicitudes de reembolso usan `late-payment-no-stock:<order_id>`. Si el reembolso queda `REQUESTED` por timeout, error o respuesta no terminal, guardar `RETRYABLE_REFUND`. Un rechazo explícito del proveedor queda `FAILED` y el evento `PROCESSED`: no se reintenta con cada webhook duplicado. Una persona puede iniciar una nueva consulta y recuperación mediante la sincronización bajo demanda. Si falla la lectura del proveedor o la persistencia, responder `500` para que Mercado Pago reintente.
+8. Responder `200` tras persistir el resultado final o reintentable.
 
 **Pago tardío sobre un pedido `EXPIRED`:** dentro de la ventana definida en configuración, intentar reservar de nuevo el stock. Si alcanza, el pedido pasa a `PAID`. Si no, el Backend solicita un reembolso idempotente (`LATE_PAYMENT_NO_STOCK`), conserva el pedido como `EXPIRED` y muestra el resultado al cliente. Este flujo de seguridad pertenece a la demo; los reembolsos solicitados por administradores y la conciliación programada quedan para sus tickets posteriores.
 
 ### 10.5 Reconciliación
 
-En la demo, el endpoint `POST /orders/{id}/sync` permite a la persona volver a consultar el estado con Mercado Pago y entrega el pago verificado al manejador idempotente compartido (`PaymentEventHandler`). El webhook de #19 debe consultar el pago directamente con Mercado Pago y entregar su resultado al mismo manejador; la verificación de firma y la deduplicación de `provider_events` pertenecen al controlador/adaptador del webhook. La tarea periódica de conciliación se registra en el issue posterior #19; el recorrido de demo funciona con sincronización bajo demanda.
+En la demo, el endpoint `POST /orders/{id}/sync` permite a la persona volver a consultar el estado con Mercado Pago y entrega el pago verificado al manejador idempotente compartido (`PaymentEventHandler`). El webhook definido en #19 consulta el pago directamente con Mercado Pago y entrega su resultado al mismo manejador; la verificación de firma y la deduplicación de `provider_events` pertenecen al controlador/adaptador del webhook. La conciliación periódica queda fuera de la demo; el recorrido funciona con webhook y sincronización bajo demanda.
 
-### 10.6 Reembolsos administrativos — posterior a la demo (#19)
+### 10.6 Reembolsos administrativos — posterior a la demo
 
-La demo solo implementa el reembolso idempotente por pago tardío sin stock descrito en §10.4. Reembolsos iniciados por administradores, reposición de stock y devoluciones se definen en #19 antes de implementarse.
+La demo solo implementa el reembolso idempotente por pago tardío sin stock descrito en §10.4. Reembolsos iniciados por administradores, reposición de stock y devoluciones quedan fuera de esta entrega.
 
 ---
 
@@ -905,7 +914,7 @@ La demo carga el stock inicial como dato reproducible y permite ajustes por BRAN
 
 Para MX el inventario es compartido por SKU. El país del pedido debe estar habilitado y el SKU debe tener precio en ese país. El ajuste recibe `stock_on_hand` y devuelve `stock_on_hand`, `stock_reserved` y `available_quantity`.
 
-El servicio de inventario reserva las líneas persistidas del pedido dentro de la transacción del checkout. Consumo, liberación y nueva reserva por pago tardío deben ejecutarse en la misma transacción que la transición del pedido. La tarea de vencimiento consulta el puerto `ReservationPaymentProbe` antes de liberar. Sin un adaptador de consulta disponible, o ante un fallo, conserva la reserva para el siguiente intento. La conexión real al proveedor corresponde a #18 y la conciliación de pagos a #19.
+El servicio de inventario reserva las líneas persistidas del pedido dentro de la transacción del checkout. Consumo, liberación y nueva reserva por pago tardío deben ejecutarse en la misma transacción que la transición del pedido. La tarea de vencimiento consulta el puerto `ReservationPaymentProbe` antes de liberar. Sin un adaptador de consulta disponible, o ante un fallo, conserva la reserva para el siguiente intento. El checkout y la conexión al proveedor se implementaron en #18; el webhook y la sincronización de pagos se implementan en #19.
 
 ---
 
@@ -1115,7 +1124,7 @@ Si el segundo intento tiene éxito, se descarta el motivo técnico del primero. 
 
 ### 18.2 Política Backend → Mercado Pago
 
-Timeout de 10 segundos. Se reintentan lecturas una vez; la creación de preferencias y los reembolsos usan claves idempotentes estables y solo se repiten con la misma clave. Falla definitiva → `502 PAYMENT_PROVIDER_ERROR`. Si no se puede confirmar el reembolso por pago tardío, queda en `REQUESTED`, el Backend conserva el estado y la clave, registra una alerta operativa y muestra que el reembolso sigue en proceso. La conciliación periódica pertenece a #19, posterior a la demo.
+Timeout de 10 segundos. Se reintentan lecturas una vez; la creación de preferencias y los reembolsos usan claves idempotentes estables y solo se repiten con la misma clave. Falla definitiva → `502 PAYMENT_PROVIDER_ERROR`. Si no se puede confirmar el reembolso por pago tardío, queda en `REQUESTED`, el Backend conserva el estado y la clave, registra una alerta operativa y muestra que el reembolso sigue en proceso. La conciliación periódica es posterior a la demo.
 
 ### 18.3 Consistencia PostgreSQL ↔ Mercado Pago (sin transacción distribuida)
 
@@ -1217,7 +1226,7 @@ La recuperación de la base de datos depende de las opciones del proveedor.
 - Demo: API pública de catálogo, precios y stock; perfiles CUSTOMER y direcciones; cotización, checkout idempotente, reserva, Mercado Pago, webhook y sincronización bajo demanda; cálculo de impacto; puerta Backend para IA, límites y fallback.
 - Contrato Backend ↔ IA Core: normalización, validación de la respuesta, política de timeout, reintento y fallback, y la construcción final de `escalation_reasons`.
 - Migraciones, contratos OpenAPI, datos de demo reproducibles, health, secretos y despliegue manual. Trabajos durables para vencer reservas y procesar pagos tardíos de forma idempotente.
-- El catálogo administrativo y las imágenes públicas de producto forman parte de la demo (#25). Email, certificaciones, operaciones administrativas ajenas al catálogo, reembolsos administrativos y reconciliación programada conservan sus tickets posteriores (#14, #19, #21 y #26).
+- El catálogo administrativo y las imágenes públicas de producto forman parte de la demo (#25). Email, certificaciones y operaciones administrativas ajenas al catálogo conservan sus tickets posteriores (#14, #21 y #26). Los reembolsos administrativos y la reconciliación programada quedan fuera de la demo.
 - Configuración de Render, Neon, Cloudflare y UptimeRobot; validación y despliegue manuales.
 
 ### Squad IA Core

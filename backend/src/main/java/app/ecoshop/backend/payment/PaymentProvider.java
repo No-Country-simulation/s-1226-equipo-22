@@ -25,7 +25,12 @@ public interface PaymentProvider {
 
     record CheckoutResult(String preferenceId, String redirectUrl) {}
 
-    record Payment(String providerPaymentId, String providerStatus, String method, String amount) {}
+    record Payment(String providerPaymentId, String providerStatus, String method, String amount,
+            String externalReference, Instant providerUpdatedAt) {
+        public Payment(String providerPaymentId, String providerStatus, String method, String amount) {
+            this(providerPaymentId, providerStatus, method, amount, null, null);
+        }
+    }
 
     record RefundRequest(String providerPaymentId, String amount, String idempotencyKey) {}
 

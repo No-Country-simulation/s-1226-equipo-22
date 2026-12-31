@@ -194,6 +194,30 @@ public class CheckoutRepository {
         return Optional.of(assemble(header.get()));
     }
 
+    /** Lista únicamente pedidos del cliente, del más reciente al más antiguo. */
+    public List<CheckoutModels.Response> readAllForUser(UUID userId, int limit, long offset) {
+        List<Header> headers = db.query("""
+                SELECT id, order_number, status, country, currency, items_total, shipping_total, total,
+                       shipping_address::text AS shipping_address, impact_footprint_kg_co2e,
+                       impact_avoided_kg_co2e, factor_set_version, reservation_expires_at,
+                       created_at, updated_at
+                FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
+                """, (rs, n) -> header(rs), userId, limit, offset);
+        return headers.stream().map(this::assemble).toList();
+    }
+
+    /** Resuelve el detalle dentro del filtro de propietario para no revelar pedidos ajenos. */
+    public Optional<CheckoutModels.Response> readForUser(UUID orderId, UUID userId) {
+        return db.query("""
+                SELECT id, order_number, status, country, currency, items_total, shipping_total, total,
+                       shipping_address::text AS shipping_address, impact_footprint_kg_co2e,
+                       impact_avoided_kg_co2e, factor_set_version, reservation_expires_at,
+                       created_at, updated_at
+                FROM orders WHERE id = ? AND user_id = ?
+                """, (rs, n) -> header(rs), orderId, userId).stream()
+                .findFirst().map(this::assemble);
+    }
+
     public String serialize(CheckoutModels.Response response) {
         return write(response);
     }
@@ -264,6 +288,17 @@ public class CheckoutRepository {
                 header.country(), header.currency(), items, totals, payment, fulfillments, impact,
                 shippingAddress(header.shippingAddress()), header.reservationExpiresAt(),
                 header.createdAt(), header.updatedAt());
+    }
+
+    private static Header header(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new Header(
+                rs.getObject("id", UUID.class), rs.getString("order_number"), rs.getString("status"),
+                rs.getString("country"), rs.getString("currency"), rs.getBigDecimal("items_total"),
+                rs.getBigDecimal("shipping_total"), rs.getBigDecimal("total"),
+                rs.getString("shipping_address"), rs.getBigDecimal("impact_footprint_kg_co2e"),
+                rs.getBigDecimal("impact_avoided_kg_co2e"), rs.getString("factor_set_version"),
+                timestamp(rs, "reservation_expires_at"), timestamp(rs, "created_at"),
+                timestamp(rs, "updated_at"));
     }
 
     private CheckoutModels.ShippingAddress shippingAddress(String value) {

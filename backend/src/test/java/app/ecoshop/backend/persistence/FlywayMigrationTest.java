@@ -95,4 +95,34 @@ class FlywayMigrationTest {
         assertThat(supportFields).isEqualTo(3);
         assertThat(indexes).isEqualTo(2);
     }
+
+    @Test
+    void certificationSchemaSupportsReviewAndAutomaticExpiryHistory() {
+        Integer certificationTables = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM information_schema.tables
+                 WHERE table_schema = 'public'
+                   AND table_name IN ('certifications', 'product_certifications',
+                                      'certification_review_history', 'brand_members')
+                """, Integer.class);
+        assertThat(certificationTables).isEqualTo(4);
+
+        Boolean actorNullable = jdbcTemplate.queryForObject("""
+                SELECT is_nullable = 'YES' FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'certification_review_history'
+                   AND column_name = 'actor_id'
+                """, Boolean.class);
+        Boolean timestampHasDefault = jdbcTemplate.queryForObject("""
+                SELECT column_default IS NOT NULL FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'certification_review_history'
+                   AND column_name = 'occurred_at'
+                """, Boolean.class);
+        Integer sequenceUnique = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM pg_indexes
+                 WHERE schemaname = 'public' AND tablename = 'certification_review_history'
+                   AND indexdef LIKE '%(certification_id, sequence)%'
+                """, Integer.class);
+        assertThat(actorNullable).isTrue();
+        assertThat(timestampHasDefault).isTrue();
+        assertThat(sequenceUnique).isEqualTo(1);
+    }
 }
