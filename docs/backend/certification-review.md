@@ -12,7 +12,7 @@ Funcionalidad posterior a la demo del issue #14. Requiere los contratos de ident
 
 ## Configuración
 
-Configurar `IMAGEKIT_PRIVATE_KEY` e `IMAGEKIT_URL_ENDPOINT` en el entorno del servidor. El servidor carga documentos privados en ImageKit y guarda solo sus referencias. `CERTIFICATION_MAX_BYTES` limita el tamaño de la carga. El límite multipart del servidor también debe admitir el tamaño configurado. Se aceptan PDF, PNG y JPEG según la cabecera binaria.
+Configurar `IMAGEKIT_PRIVATE_KEY` e `IMAGEKIT_URL_ENDPOINT` en el entorno del servidor. El servidor carga documentos privados en ImageKit y guarda solo sus referencias. `CERTIFICATION_MAX_FILE_SIZE` limita el archivo tanto en el multipart resolver como en el servicio (5 MiB por defecto). `CERTIFICATION_MAX_REQUEST_SIZE` limita la solicitud completa, incluido el overhead multipart (6 MiB por defecto); si se aumenta el límite del archivo, aumentar también el límite de solicitud para que quede por encima del archivo. El valor antiguo `CERTIFICATION_MAX_BYTES`, expresado en bytes, se conserva como fallback para `CERTIFICATION_MAX_FILE_SIZE`. Se aceptan PDF, PNG y JPEG según la cabecera binaria.
 
 La tarea diaria vence certificaciones verificadas cuya fecha es anterior al día actual. Las decisiones se registran en el historial dentro de la transacción. Un archivo subido antes de un fallo de persistencia puede quedar huérfano en ImageKit y requiere limpieza operativa.
 

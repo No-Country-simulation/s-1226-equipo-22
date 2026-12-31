@@ -50,7 +50,7 @@ paths:
       tags: [certifications]
       operationId: submitBrandCertification
       summary: Sube una certificación y su documento privado
-      description: La marca se resuelve mediante brand_members. Se aceptan PDF, PNG y JPEG hasta el límite configurado del servidor (5 MiB por defecto).
+      description: La marca se resuelve mediante brand_members. Se aceptan PDF, PNG y JPEG hasta 5 MiB por archivo por defecto (CERTIFICATION_MAX_FILE_SIZE); la solicitud completa admite 6 MiB por defecto (CERTIFICATION_MAX_REQUEST_SIZE) y debe configurarse por encima del límite del archivo.
       security: [{bearerAuth: []}]
       requestBody:
         required: true

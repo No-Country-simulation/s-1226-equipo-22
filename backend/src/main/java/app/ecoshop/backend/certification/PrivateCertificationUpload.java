@@ -1,6 +1,7 @@
 package app.ecoshop.backend.certification;
 import app.ecoshop.backend.error.ApiException;
 import app.ecoshop.backend.error.ErrorCode;
+import app.ecoshop.backend.config.CertificationUploadProperties;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.UUID;
@@ -23,8 +24,8 @@ public class PrivateCertificationUpload {
     private final long maxBytes;
     private final RestClient client;
     public PrivateCertificationUpload(RestClient.Builder builder, @Value("${IMAGEKIT_PRIVATE_KEY:}") String key,
-            @Value("${CERTIFICATION_MAX_BYTES:5242880}") long maxBytes) {
-        this.key = key; this.maxBytes = maxBytes;
+            CertificationUploadProperties uploadProperties) {
+        this.key = key; this.maxBytes = uploadProperties.maxFileSize().toBytes();
         this.client = builder.baseUrl("https://upload.imagekit.io").build();
     }
     public Stored store(UUID brand, MultipartFile file) {

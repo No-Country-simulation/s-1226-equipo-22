@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @WebMvcTest(controllers = {LivenessController.class, ErrorEnvelopeTest.StubController.class})
 @Import({RequestIdFilter.class, GlobalExceptionHandler.class, ErrorEnvelopeTest.StubController.class})
@@ -46,6 +47,11 @@ class ErrorEnvelopeTest {
         @GetMapping("/test-errors/unexpected")
         String unexpectedError() {
             throw new IllegalStateException("boom");
+        }
+
+        @GetMapping("/test-errors/upload-size")
+        String uploadSizeError() {
+            throw new MaxUploadSizeExceededException(1024L);
         }
     }
 
@@ -88,5 +94,15 @@ class ErrorEnvelopeTest {
         mockMvc.perform(get("/test-errors/unexpected"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"));
+    }
+
+    @Test
+    void multipartSizeExceededReturnsBadRequestEnvelope() throws Exception {
+        mockMvc.perform(get("/test-errors/upload-size"))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().exists("X-Request-Id"))
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.error.message").value(
+                        "The uploaded file exceeds the configured size limit."));
     }
 }

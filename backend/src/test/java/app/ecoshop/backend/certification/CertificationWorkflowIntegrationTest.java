@@ -13,6 +13,7 @@ import app.ecoshop.backend.error.ErrorCode;
 import app.ecoshop.backend.impact.ImpactService;
 import app.ecoshop.backend.security.CurrentUser;
 import app.ecoshop.backend.security.CurrentUserProvider;
+import jakarta.servlet.MultipartConfigElement;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -30,7 +31,11 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest(properties = "ecoshop.demo.country=MX")
+@SpringBootTest(properties = {
+        "ecoshop.demo.country=MX",
+        "CERTIFICATION_MAX_FILE_SIZE=5MB",
+        "CERTIFICATION_MAX_REQUEST_SIZE=6MB"
+})
 @Testcontainers(disabledWithoutDocker = true)
 class CertificationWorkflowIntegrationTest {
     private static final String BRAND_SUBJECT = "cert-brand-user";
@@ -56,6 +61,7 @@ class CertificationWorkflowIntegrationTest {
     @Autowired CertificationQueryService queries;
     @Autowired CertificationReviewService reviews;
     @Autowired CertificationExpiryJob expiryJob;
+    @Autowired MultipartConfigElement multipartConfig;
 
     @MockitoBean CurrentUserProvider identity;
     @MockitoBean PrivateDocumentSigner signer;
@@ -173,6 +179,12 @@ class CertificationWorkflowIntegrationTest {
         assertThat(db.queryForObject("select occurred_at from certification_review_history where certification_id = ?",
                 java.time.OffsetDateTime.class, EXPIRED_CERTIFICATION)).isNotNull();
         verify(impact, times(1)).publishIfChanged(PRODUCT, "MX");
+    }
+
+    @Test
+    void multipartLimitsMatchTheConfiguredCertificationUploadLimit() {
+        assertThat(multipartConfig.getMaxFileSize()).isEqualTo(5L * 1024 * 1024);
+        assertThat(multipartConfig.getMaxRequestSize()).isEqualTo(6L * 1024 * 1024);
     }
 
     private Object reviewAfter(CountDownLatch start, CertificationReviewService.Review request) throws Exception {
