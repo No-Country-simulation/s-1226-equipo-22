@@ -81,4 +81,18 @@ class FlywayMigrationTest {
                 Integer.class);
         assertThat(tables).isEqualTo(5);
     }
+
+    @Test
+    void flywayAppliesSupportEmailMigrationAndRegistersVersionTen() {
+        Integer version = jdbcTemplate.queryForObject("SELECT max(version::integer) FROM flyway_schema_history", Integer.class);
+        assertThat(version).isEqualTo(10);
+        Integer supportFields = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='support_requests' AND column_name IN ('closed_at','closure_key','closure_hash')",
+                Integer.class);
+        Integer indexes = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND indexname IN ('ix_email_outbox_due','ix_support_open_age')",
+                Integer.class);
+        assertThat(supportFields).isEqualTo(3);
+        assertThat(indexes).isEqualTo(2);
+    }
 }

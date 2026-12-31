@@ -32,7 +32,7 @@ EcoShop es una tienda en línea **multimarca** de productos sostenibles. Cada pr
 | Identidad | Auth0 (OIDC/OAuth2) | Backend & Cloud |
 | Pagos | Mercado Pago (Checkout Pro), detrás de un puerto `PaymentProvider` | Backend & Cloud |
 | Imágenes y documentos | ImageKit | Backend & Cloud |
-| Correo (posterior a demo) | Gmail API, detrás de un puerto `EmailPort` | Backend & Cloud |
+| Correo (posterior a demo) | EmailJS con servicio Gmail conectado, detrás de un puerto `EmailPort` (#21) | Backend & Cloud |
 | Hosting | Cloudflare Pages (frontend), Render ×2 (backend e IA Core), Neon (base de datos), imágenes Docker desplegadas desde Render | Backend & Cloud |
 | Monitoreo | UptimeRobot, logs de Render | Backend & Cloud |
 | Anti-abuso | Cloudflare Turnstile | Backend & Cloud |

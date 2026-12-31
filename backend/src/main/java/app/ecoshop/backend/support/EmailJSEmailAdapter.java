@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
@@ -14,10 +15,18 @@ import tools.jackson.databind.ObjectMapper;
 public class EmailJSEmailAdapter implements EmailPort {
     private final EmailJsProperties properties;
     private final ObjectMapper json;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private final HttpClient http;
+    private final URI endpoint;
+    @Autowired
     public EmailJSEmailAdapter(EmailJsProperties properties, ObjectMapper json) {
+        this(properties, json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build(),
+                URI.create("https://api.emailjs.com/api/v1.0/email/send"));
+    }
+    EmailJSEmailAdapter(EmailJsProperties properties, ObjectMapper json, HttpClient http, URI endpoint) {
         this.properties = properties;
         this.json = json;
+        this.http = http;
+        this.endpoint = endpoint;
     }
     public boolean configured() {
         return !blank(properties.serviceId()) && !blank(properties.templateId())
@@ -34,7 +43,7 @@ public class EmailJSEmailAdapter implements EmailPort {
         payload.put("user_id", properties.publicKey());
         payload.put("accessToken", properties.privateKey());
         payload.put("template_params", Map.of("to_email", message.recipient(), "subject", message.subject(), "message", message.body()));
-        var request = HttpRequest.newBuilder(URI.create("https://api.emailjs.com/api/v1.0/email/send"))
+        var request = HttpRequest.newBuilder(endpoint)
                 .timeout(Duration.ofSeconds(20)).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build();
         try {

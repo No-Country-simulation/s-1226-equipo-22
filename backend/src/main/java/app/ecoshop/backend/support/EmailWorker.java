@@ -25,20 +25,7 @@ public class EmailWorker {
                 var next = store.claim();
                 if (next.isEmpty()) break;
                 var claim = next.get();
-                try {
-                    adapter.send(new EmailPort.Message(claim.recipient(), claim.subject(), claim.body()));
-                    store.sent(claim);
-                } catch (EmailDeliveryException ex) {
-                    if (ex.kind() == EmailDeliveryException.Kind.TRANSIENT && claim.attempts() < 5) {
-                        long delay = DELAYS[claim.attempts() - 1];
-                        if (ex.retryAfterSeconds() != null) delay = Math.max(delay, Math.min(maxRetryAfter, Math.max(0, ex.retryAfterSeconds())));
-                        store.retry(claim, Duration.ofSeconds(delay));
-                    } else {
-                        String code = ex.kind() == EmailDeliveryException.Kind.UNCERTAIN ? "DELIVERY_UNCERTAIN" : "DELIVERY_FAILED";
-                        store.failed(claim, code);
-                        log.warn("Alerta de correo {} código {}", claim.id(), code);
-                    }
-                }
+                process(claim);
                 // Espacia peticiones también dentro de la misma instancia.
                 if (i < 19) Thread.sleep(1100);
             }
@@ -46,6 +33,26 @@ public class EmailWorker {
             Thread.currentThread().interrupt();
         } catch (RuntimeException ex) {
             log.warn("No se pudo procesar la cola de correo");
+        }
+    }
+
+    void process(EmailQueueStore.Claim claim) {
+        try {
+            adapter.send(new EmailPort.Message(claim.recipient(), claim.subject(), claim.body()));
+            store.sent(claim);
+        } catch (EmailDeliveryException ex) {
+            if (ex.kind() == EmailDeliveryException.Kind.TRANSIENT && claim.attempts() < 5) {
+                long delay = DELAYS[claim.attempts() - 1];
+                if (ex.retryAfterSeconds() != null) {
+                    delay = Math.max(delay, Math.min(maxRetryAfter, Math.max(0, ex.retryAfterSeconds())));
+                }
+                store.retry(claim, Duration.ofSeconds(delay));
+            } else {
+                String code = ex.kind() == EmailDeliveryException.Kind.UNCERTAIN
+                        ? "DELIVERY_UNCERTAIN" : "DELIVERY_FAILED";
+                store.failed(claim, code);
+                log.warn("Alerta de correo {} código {}", claim.id(), code);
+            }
         }
     }
 }
