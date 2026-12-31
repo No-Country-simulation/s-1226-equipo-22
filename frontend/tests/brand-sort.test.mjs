@@ -78,6 +78,53 @@ test("resolveProductPricing marca agotado cuando ningún SKU tiene stock", () =>
   assert.equal(summary.hasMultiplePrices, true);
 });
 
+test("resolveProductPricing ignora stock de SKU con precio inválido al calcular disponibilidad", () => {
+  const mixedProduct = {
+    id: "mixed",
+    slug: "mixto",
+    name: "Producto mixto",
+    skus: [{ id: "sku-invalid" }, { id: "sku-out" }],
+  };
+  const mixedPrices = {
+    "sku-invalid": { sku_id: "sku-invalid", price: { amount: "", currency: "MXN" }, available_quantity: 5, in_stock: true },
+    "sku-out": { sku_id: "sku-out", price: { amount: "399.00", currency: "MXN" }, available_quantity: 0, in_stock: false },
+  };
+  const summary = resolveProductPricing(mixedProduct, mixedPrices);
+  assert.equal(summary.hasPriceData, true);
+  assert.equal(summary.inStock, false);
+  assert.equal(summary.numericPrice, 399);
+  assert.equal(summary.price?.amount, "399.00");
+  assert.equal(summary.hasMultiplePrices, false);
+});
+
+test("resolveProductPricing distingue ausencia de datos vs todos los precios inválidos", () => {
+  const product = {
+    id: "p",
+    slug: "p",
+    name: "Producto",
+    skus: [{ id: "sku-1" }],
+  };
+  const noData = resolveProductPricing(product, {});
+  assert.deepEqual(noData, {
+    hasPriceData: false,
+    inStock: false,
+    price: null,
+    numericPrice: null,
+    hasMultiplePrices: false,
+  });
+
+  const allInvalid = resolveProductPricing(product, {
+    "sku-1": { sku_id: "sku-1", price: { amount: "N/A", currency: "MXN" }, available_quantity: 3, in_stock: true },
+  });
+  assert.deepEqual(allInvalid, {
+    hasPriceData: false,
+    inStock: false,
+    price: null,
+    numericPrice: null,
+    hasMultiplePrices: false,
+  });
+});
+
 test("sortBrandProducts ordena productos multi-SKU usando la variante disponible más barata", () => {
   const multiProducts = [
     { id: "shirt", slug: "camiseta", name: "Camiseta", skus: [{ id: "sku-green" }, { id: "sku-blue" }] },

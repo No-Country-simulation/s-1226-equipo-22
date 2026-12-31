@@ -73,8 +73,8 @@ export function resolveProductPricing(
   }
 
   return {
-    hasPriceData: true,
-    inStock: entries.some((entry) => entry.in_stock === true),
+    hasPriceData: withValidPrice.length > 0,
+    inStock: inStockEntries.length > 0,
     price: best?.entry.price ?? null,
     numericPrice: best?.numeric ?? null,
     hasMultiplePrices: distinctPrices.size > 1,
