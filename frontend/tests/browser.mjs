@@ -282,6 +282,28 @@ server.listen(0, "127.0.0.1", async () => {
         await page.reload();
         await page.getByRole("heading", { name: "Tu carrito", exact: true }).waitFor();
         await page.getByText("Botella reutilizable").waitFor();
+        // Recorrido del checkout simulado: sin una sesión CUSTOMER el carrito
+        // enlaza al checkout, que exige iniciar sesión antes de cotizar o crear
+        // el pedido. Las pantallas de pedidos y de resultado se auditan igual.
+        await page
+          .getByRole("link", { name: /Continuar con la compra/ })
+          .click();
+        await page.waitForURL(/\/checkout$/);
+        await page
+          .getByRole("heading", { name: "Inicia sesión para continuar" })
+          .waitFor();
+        await page.goto(base + "/account/orders");
+        await page
+          .getByRole("heading", { name: "Inicia sesión para ver tus pedidos" })
+          .waitFor();
+        await page.goto(base + "/checkout/result");
+        await page
+          .getByRole("heading", { name: "No se encontró el pedido" })
+          .waitFor();
+        await page.goto(base + "/cart");
+        await page
+          .getByRole("heading", { name: "Tu carrito", exact: true })
+          .waitFor();
         await page.getByRole("button", { name: "Eliminar" }).click();
         await page.getByRole("heading", { name: "Tu carrito está vacío" }).waitFor();
         failNextHomeProductsRequest = true;
@@ -377,7 +399,7 @@ server.listen(0, "127.0.0.1", async () => {
         await page.goto(base + "/catalog");
         const filterSidebar = page.getByRole("complementary", { name: "Filtros del catálogo" });
         for (const filterName of ["Categoría", "Material", "Origen", "Marca", "Impacto ambiental"]) {
-          assert.equal(await filterSidebar.getByText(filterName, { exact: true }).isVisible(), true);
+          await filterSidebar.getByText(filterName, { exact: true }).waitFor();
         }
         await page.goto(base + "/catalog?brand=ecomarca&page=1");
         const sort = page.getByRole("combobox", { name: "Ordenar por" });

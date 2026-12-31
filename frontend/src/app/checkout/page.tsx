@@ -41,6 +41,7 @@ export default function CheckoutPage() {
   const [stockNeedsReview, setStockNeedsReview] = useState(false);
   const [newAddress, setNewAddress] = useState(false);
   const [reload, setReload] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   useEffect(() => {
     if (!ready || !authenticated) return;
@@ -147,7 +148,8 @@ export default function CheckoutPage() {
       quote.shipping_pending ||
       !addressId ||
       !quote.totals.shipping ||
-      !quote.totals.total
+      !quote.totals.total ||
+      !termsAccepted
     )
       return;
     const body: CheckoutRequest = {
@@ -191,6 +193,7 @@ export default function CheckoutPage() {
     const result = await api.checkout(body, key);
     if (result.ok) {
       window.sessionStorage.removeItem("ecoshop.checkout.idempotency");
+      cart.clear();
       const order: Order = result.data;
       if (order.payment?.redirect_url)
         window.location.assign(order.payment.redirect_url);
@@ -234,7 +237,7 @@ export default function CheckoutPage() {
         );
       }
     } else setError(result.error);
-  }, [api, addressId, cart.lines, quote, router]);
+  }, [api, addressId, cart, quote, router, termsAccepted]);
 
   const applyAvailableStock = useCallback(() => {
     for (const [skuId, available] of Object.entries(stockAvailable)) {
@@ -447,6 +450,18 @@ export default function CheckoutPage() {
               Serás redirigido de manera segura a Mercado Pago. El estado del
               pago se confirmará consultando al Backend.
             </p>
+            <label className={styles.terms}>
+              <input
+                type="checkbox"
+                checked={termsAccepted}
+                onChange={(event) => setTermsAccepted(event.target.checked)}
+              />{" "}
+              Acepto los{" "}
+              <Link href="/information#aviso">
+                Términos de uso y el Aviso de privacidad
+              </Link>{" "}
+              de EcoShop México.
+            </label>
           </section>
         </section>
         <aside className={styles.panel} aria-label="Resumen de cotización">
@@ -540,7 +555,8 @@ export default function CheckoutPage() {
               stockNeedsReview ||
               !quote ||
               quote.shipping_pending ||
-              !addressId
+              !addressId ||
+              !termsAccepted
             }
             onClick={() => void pay()}
           >

@@ -87,13 +87,17 @@ export default function OrdersPage() {
       {loading && !orders.length ? (
         <p role="status">Cargando pedidos…</p>
       ) : !orders.length ? (
-        <section className={styles.empty}>
-          <h2>Aún no tienes pedidos</h2>
-          <p>Cuando completes una compra, aparecerá aquí.</p>
-          <Link className={styles.primary} href="/catalog">
-            Explorar catálogo
-          </Link>
-        </section>
+        // El estado vacío solo es válido si la consulta terminó bien. Ante un
+        // error se muestra únicamente el aviso con la opción de reintentar.
+        error ? null : (
+          <section className={styles.empty}>
+            <h2>Aún no tienes pedidos</h2>
+            <p>Cuando completes una compra, aparecerá aquí.</p>
+            <Link className={styles.primary} href="/catalog">
+              Explorar catálogo
+            </Link>
+          </section>
+        )
       ) : (
         <div className={styles.list}>
           {orders.map((order) => (

@@ -122,9 +122,14 @@ export function OrderView({
           {order.items.map((item, index) => (
             <li key={`${item.sku_id}-${index}`}>
               <div>
-                <strong>
-                  {item.name} × {item.quantity}
-                </strong>
+                <span className={styles.itemName}>
+                  <strong>
+                    {item.name} × {item.quantity}
+                  </strong>
+                  {item.footprint_kg_co2e_unit && (
+                    <small>{item.footprint_kg_co2e_unit} kg CO₂e</small>
+                  )}
+                </span>
                 <span>{formatMoney(item.line_total, order.currency)}</span>
               </div>
             </li>
@@ -150,6 +155,12 @@ export function OrderView({
             ? `${order.impact_summary.footprint_kg_co2e} kg CO₂e`
             : "No disponible"}
         </strong>
+        {order.impact_summary.avoided_vs_baseline_kg_co2e && (
+          <p>
+            {order.impact_summary.avoided_vs_baseline_kg_co2e} kg CO₂e evitados
+            frente a un producto de referencia de la categoría.
+          </p>
+        )}
         <p>{order.impact_summary.method_note}</p>
       </section>
       {order.shipping_address && (

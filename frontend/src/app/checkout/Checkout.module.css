@@ -210,6 +210,23 @@
   color: var(--mui-palette-text-secondary);
   line-height: 1.5;
 }
+.terms {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  color: var(--mui-palette-text-secondary);
+  cursor: pointer;
+}
+.terms input {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.terms a {
+  color: var(--mui-palette-primary-main);
+  text-decoration: underline;
+}
 .stockNotice {
   margin-top: 0.5rem;
   color: #9c2e18;

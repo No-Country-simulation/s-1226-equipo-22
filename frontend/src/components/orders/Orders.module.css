@@ -130,6 +130,14 @@
   padding: 0.6rem 0;
   border-bottom: 1px solid var(--mui-palette-divider);
 }
+.itemName {
+  display: grid;
+  gap: 0.15rem;
+}
+.itemName small {
+  color: var(--mui-palette-text-secondary);
+  font-size: 0.85rem;
+}
 .card li > div,
 .row,
 .total {

@@ -100,32 +100,30 @@ export default function CartPage() {
                           ? "Consultando precio vigente…"
                           : "Precio no disponible"}
                     </p>
-                    <p className={styles.impact}>
-                      {quote?.impact_summary.footprint_kg_co2e
-                        ? `${quote.impact_summary.footprint_kg_co2e} kg CO₂e · estimación del Backend`
-                        : "Huella ambiental no disponible"}
-                    </p>
                   </div>
                   <div className={styles.actions}>
-                    <label>
-                      Cantidad{" "}
-                      <select
-                        aria-label={`Cantidad de ${product.name}`}
-                        value={quantity}
-                        onChange={(event) =>
-                          cart.setQuantity(sku, Number(event.target.value))
-                        }
+                    <div className={styles.quantity}>
+                      <span>Cantidad</span>
+                      <button
+                        type="button"
+                        aria-label={`Reducir cantidad de ${product.name}`}
+                        disabled={quantity <= 1}
+                        onClick={() => cart.setQuantity(sku, quantity - 1)}
                       >
-                        {Array.from(
-                          { length: 20 },
-                          (_, index) => index + 1,
-                        ).map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        −
+                      </button>
+                      <output aria-label={`Cantidad de ${product.name}`}>
+                        {quantity}
+                      </output>
+                      <button
+                        type="button"
+                        aria-label={`Aumentar cantidad de ${product.name}`}
+                        disabled={quantity >= 20}
+                        onClick={() => cart.setQuantity(sku, quantity + 1)}
+                      >
+                        +
+                      </button>
+                    </div>
                     <strong>
                       {item
                         ? formatMoney(item.line_total, quote?.currency ?? "MXN")

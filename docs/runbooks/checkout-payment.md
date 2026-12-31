@@ -160,3 +160,11 @@ Docker; sin Docker esas pruebas se omiten.
 
 Estos pasos requieren una instancia integrada y un proveedor accesible; no se ejecutan
 como parte de las pruebas unitarias locales.
+
+## Validación integrada pendiente
+
+Las pruebas del Frontend usan APIs simuladas. La validación integrada real con Mercado
+Pago sigue pendiente y cubre: creación de la preferencia, URL de retorno configurada con
+`MP_BACK_URL_BASE`, consulta del pedido después del retorno, confirmación del pago por el
+Backend y el caso en que el proveedor no devuelve una URL de pago. Se comprueba solo con
+las credenciales de prueba y una instancia integrada.

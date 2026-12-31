@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useDemoCart } from "@/components/cart/DemoCart";
 import SiteIcon from "@/components/layout/SiteIcon";
 import { ProductImage } from "@/components/ProductImage/ProductImage";
+import { qualityLabel } from "@/lib/catalog";
 import { formatPrice, type HomeProduct } from "@/lib/home-data";
 import styles from "./Home.module.css";
 
@@ -34,8 +35,12 @@ export default function ProductCard({ product }: { product: HomeProduct }) {
         <strong>{product.livePrice && product.inStock !== null && product.inStock !== undefined ? formatPrice(Number(product.livePrice), product.currency) : product.livePrice === null ? "Precio no disponible" : formatPrice(product.price, product.currency)}</strong>
         {product.livePrice !== undefined && <span>{product.livePrice === null || product.inStock === null ? "Disponibilidad no disponible" : product.inStock ? "En stock" : "Agotado"}</span>}
         <span className={styles.footprint}>
-          <SiteIcon name="leaf" /> Huella ambiental
-          <br /> {product.footprint ? `${product.footprint} kg CO₂e · ${product.impactQuality ?? "estimada"}` : product.livePrice !== undefined ? "no disponible" : "estimada"}
+          <SiteIcon name="leaf" />
+          {product.footprint
+            ? `Huella ambiental ${qualityLabel(product.impactQuality ?? undefined).toLowerCase()}: ${product.footprint} kg CO₂e`
+            : product.livePrice !== undefined
+              ? "Huella ambiental no disponible"
+              : "Huella ambiental estimada"}
         </span>
         <button
           type="button"
