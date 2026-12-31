@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { agentContactEmail, turnstileSiteKey } from "@/config/public";
+import agentPrivacy from "@/data/chat-privacy.json";
 import SiteIcon from "@/components/layout/SiteIcon";
 import styles from "./AgentWidget.module.css";
 
@@ -209,7 +210,7 @@ export default function AgentWidget() {
             </div>
             <button className={styles.close} type="button" aria-label="Cerrar asistente" onClick={closeWidget}>×</button>
           </header>
-          <p className={styles.privacy}>Asistente de demostración: responde solo con información pública de EcoShop. No compartas datos personales, direcciones ni datos de pago.</p>
+          <p className={styles.privacy}>{agentPrivacy.chatPrivacy}</p>
           <div className={styles.transcript} aria-live="polite" aria-relevant="additions text">
             {messages.length === 0 && <p className={styles.welcome}>¡Hola! Puedo ayudarte con productos, su impacto estimado y preguntas frecuentes.</p>}
             {messages.map((item, index) => (
@@ -248,7 +249,7 @@ export default function AgentWidget() {
               {sending ? "…" : "Enviar"}
             </button>
           </form>
-          <p className={styles.footer}>No se guarda el historial al cerrar el widget.</p>
+          <p className={styles.footer}>No se conserva una transcripción como historial. El Backend puede conservar mensajes redactados y métricas de interacción hasta 30 días.</p>
         </section>
       )}
       {open && turnstileSiteKey && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" strategy="afterInteractive" onReady={renderCaptcha} onError={() => setCaptchaError(true)} />}

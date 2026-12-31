@@ -65,7 +65,7 @@ VALUES
   (
     '01a27c26-1400-7ccc-8000-000000000009'::uuid,
     '¿Cómo funciona el asistente de EcoShop y cómo puedo contactar a una persona?',
-    'El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado. En esta demo se muestra ecoshopatencion@example.com como correo ilustrativo no operativo; no recibe solicitudes.',
+    'El asistente responde preguntas en español usando únicamente el contexto público de EcoShop (preguntas frecuentes, datos de impacto del producto y alternativas). No inventa cifras, no accede a tu cuenta ni a tus pedidos y no realiza acciones sobre compras. Por tratarse de un prototipo, no compartas datos personales, direcciones ni datos de pago en el chat. La conversación no se conserva como historial. Backend puede conservar temporalmente el mensaje ya redactado y datos técnicos para métricas operativas; se purgan a los 30 días. Si el asistente no encuentra información suficiente o no está disponible, te mostrará la opción Hablar con una persona y el canal externo de contacto configurado para esta demo: ecoshop.marketplace@gmail.com. El enlace abre tu cliente de correo; EcoShop no envía ni confirma solicitudes.',
     'MX',
     true
   )
