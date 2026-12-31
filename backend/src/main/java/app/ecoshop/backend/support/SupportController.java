@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import tools.jackson.core.JacksonException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,7 +24,7 @@ public class SupportController {
         if (body.length > 8192) throw new ApiException(ErrorCode.INVALID_REQUEST, HttpStatus.BAD_REQUEST, "Request too large.");
         SupportService.Submission input;
         try { input = json.readValue(body, SupportService.Submission.class); }
-        catch (RuntimeException ex) { throw new ApiException(ErrorCode.INVALID_REQUEST, HttpStatus.BAD_REQUEST, "Invalid JSON."); }
+        catch (JacksonException ex) { throw new ApiException(ErrorCode.INVALID_REQUEST, HttpStatus.BAD_REQUEST, "Invalid JSON."); }
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", service.submit(input, request.getRemoteAddr())));
     }
     @GetMapping("/api/v1/admin/support-requests")
