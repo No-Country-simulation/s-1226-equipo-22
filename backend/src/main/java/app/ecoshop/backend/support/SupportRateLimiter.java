@@ -45,8 +45,11 @@ public class SupportRateLimiter {
                 on conflict(bucket_key) do update set count = least(support_rate_limits.count + 1, 2147483646)
                 returning count
                 """, Integer.class, bucket, OffsetDateTime.ofInstant(Instant.ofEpochSecond(start), ZoneOffset.UTC));
-        if (count != null && count > limit) throw new ApiException(ErrorCode.RATE_LIMITED,
-                HttpStatus.TOO_MANY_REQUESTS, "Too many support requests.");
+        if (count != null && count > limit) {
+            long retryAfterSeconds = Math.max(1, start + seconds - now);
+            throw new ApiException(ErrorCode.RATE_LIMITED, HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many support requests.", null, retryAfterSeconds);
+        }
     }
     private String digest(String value) {
         try {

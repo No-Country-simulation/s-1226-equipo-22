@@ -3,8 +3,10 @@ import app.ecoshop.backend.error.ApiException;
 import app.ecoshop.backend.error.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,7 +27,9 @@ public class SupportController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", service.submit(input, request.getRemoteAddr())));
     }
     @GetMapping("/api/v1/admin/support-requests")
-    public java.util.List<SupportRepository.Request> list() { return service.list(); }
+    public ResponseEntity<List<SupportRepository.Request>> list() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list());
+    }
     @PatchMapping("/api/v1/admin/support-requests/{id}")
     public Map<String, String> close(@PathVariable UUID id, @RequestBody SupportService.Closure body) {
         return service.close(id, body);

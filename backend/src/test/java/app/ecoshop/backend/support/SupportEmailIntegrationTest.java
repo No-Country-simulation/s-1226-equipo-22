@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -168,6 +169,24 @@ class SupportEmailIntegrationTest {
                         .content("{\"name\":\"Customer\",\"email\":\"captcha-check@example.test\",\"message\":\"Need assistance\",\"turnstile_token\":\"invalid-token\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("CAPTCHA_FAILED"));
+    }
+
+    @Test void publicSupportRateLimitReturnsRetryAfter() throws Exception {
+        when(turnstile.verify(org.mockito.ArgumentMatchers.eq("invalid-token"), anyString())).thenReturn(false);
+        String remoteIp = "support-test-" + UUID.randomUUID();
+        String body = "{\"name\":\"Customer\",\"email\":\"rate-check@example.test\",\"message\":\"Need assistance\",\"turnstile_token\":\"invalid-token\"}";
+        for (int attempt = 0; attempt < 5; attempt++) {
+            mockMvc.perform(post("/api/v1/support/requests")
+                            .with(request -> { request.setRemoteAddr(remoteIp); return request; })
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(post("/api/v1/support/requests")
+                        .with(request -> { request.setRemoteAddr(remoteIp); return request; })
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
     }
 
     private UUID createRequest() {
