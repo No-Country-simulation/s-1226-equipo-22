@@ -266,6 +266,7 @@ paths:
   /api/v1/brand/products/{id}/impact-preview:
     get:
       summary: Calcula el impacto sin persistirlo
+      description: Requiere ser miembro de la marca del producto o PLATFORM_ADMIN. Solo lectura, no persiste el resultado.
       security: [{bearerAuth: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -284,6 +285,7 @@ paths:
   /api/v1/brand/products/{id}/impact:
     post:
       summary: Calcula y publica el impacto
+      description: Requiere ser miembro de la marca del producto o PLATFORM_ADMIN. Persiste el resultado en product_impact.
       security: [{bearerAuth: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1338,7 +1340,7 @@ paths:
       tags: [brand-catalog]
       operationId: updateBrandProduct
       summary: Actualiza los campos de un producto en borrador o archivado
-      description: No modifica el slug ni el estado; un producto activo debe archivarse antes de editarse.
+      description: No modifica el slug ni el estado. El contenido editorial (nombre, descripción, categoría) y los insumos ambientales requieren DRAFT o ARCHIVED; las variantes (SKU), sus precios y las imágenes sí se gestionan con el producto ACTIVE.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1408,7 +1410,7 @@ paths:
       tags: [brand-catalog]
       operationId: replaceBrandProductImages
       summary: Reemplaza las imágenes del producto
-      description: Solo referencias (file_id, file_path); la subida a ImageKit corresponde al issue #46.
+      description: Solo referencias (file_id, file_path); la subida a ImageKit corresponde al issue #46. Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1502,7 +1504,7 @@ paths:
       tags: [brand-catalog]
       operationId: createBrandProductSku
       summary: Crea una variante (SKU) del producto
-      description: El sku_code es único global. El stock inicial no puede ser negativo.
+      description: El sku_code es único global. El stock inicial no puede ser negativo. Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1530,6 +1532,7 @@ paths:
       tags: [brand-catalog]
       operationId: updateBrandSku
       summary: Actualiza los atributos o el estado de un SKU
+      description: Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1550,7 +1553,7 @@ paths:
       tags: [brand-catalog]
       operationId: deleteBrandSku
       summary: Elimina un SKU
-      description: Un SKU con pedidos o reservas asociadas no se puede eliminar (409).
+      description: Un SKU con pedidos o reservas asociadas no se puede eliminar (409). Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       responses:
         "204": {description: SKU eliminado}
@@ -1568,7 +1571,7 @@ paths:
       tags: [brand-catalog]
       operationId: replaceBrandSkuPrices
       summary: Reemplaza los precios por país de un SKU
-      description: Cada precio requiere country, currency y amount no negativo; no se admiten países duplicados.
+      description: Cada precio requiere country, currency y amount no negativo; no se admiten países duplicados. Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1811,6 +1814,7 @@ paths:
       tags: [admin-catalog]
       operationId: adminReplaceProductImages
       summary: Reemplaza las imágenes de un producto
+      description: Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1901,6 +1905,7 @@ paths:
       tags: [admin-catalog]
       operationId: adminCreateProductSku
       summary: Crea una variante (SKU) del producto
+      description: Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1928,6 +1933,7 @@ paths:
       tags: [admin-catalog]
       operationId: adminUpdateSku
       summary: Actualiza los atributos o el estado de un SKU
+      description: Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1948,6 +1954,7 @@ paths:
       tags: [admin-catalog]
       operationId: adminDeleteSku
       summary: Elimina un SKU
+      description: Un SKU con pedidos o reservas asociadas no se puede eliminar (409). Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       responses:
         "204": {description: SKU eliminado}
@@ -1965,6 +1972,7 @@ paths:
       tags: [admin-catalog]
       operationId: adminReplaceSkuPrices
       summary: Reemplaza los precios por país de un SKU
+      description: Se permite con el producto ACTIVE o ARCHIVED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true

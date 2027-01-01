@@ -62,6 +62,8 @@ Reglas clave:
 - Las invitaciones solo persisten `token_hash`. El token en claro se devuelve una única vez (demo sin correo transaccional) y solo acepta la cuenta cuyo correo coincide (`403 INVITATION_EMAIL_MISMATCH`); una invitación ya aceptada o expirada responde `409 INVALID_BRAND_STATE`.
 - `PUT /brand/products/{id}/impact-inputs` escribe solo los campos de entrada de ARCHITECTURE §9.1. El impacto (`product_impact`) se recalcula únicamente al publicar, vía `ImpactService`, que sigue siendo el único escritor del resultado.
 - Borrado: solo se eliminan productos en `DRAFT` sin pedidos asociados (si no, `409 INVALID_PRODUCT_STATE`); un SKU con pedidos o reservas tampoco se elimina (`409`).
+- `GET /brand/products/{id}/impact-preview` y `POST /brand/products/{id}/impact` aceptan a un miembro de la marca del producto o a un `PLATFORM_ADMIN` (§13.2). La vista previa es de solo lectura; `POST …/impact` persiste `product_impact`, cuyo único escritor sigue siendo `ImpactService`.
+- Variantes (`SKU`), precios e imágenes se gestionan también con el producto `ACTIVE`; el contenido editorial (nombre, descripción, categoría) y los `impact-inputs` exigen `DRAFT` o `ARCHIVED` (si no, `409 INVALID_PRODUCT_STATE`). El stock se ajusta por `PATCH /brand/skus/{id}/stock` sin cambiar el estado.
 
 Validación local: desde `backend/` con JDK 25 y Docker, ejecutar `.\mvnw.cmd "-Dtest=BrandCatalogControllerTest,BrandAdminCatalogIntegrationTest,FlywayMigrationTest" test`. El slice verifica los contratos HTTP; la integración levanta PostgreSQL con Testcontainers y carga `test-data/load-and-verify-2026.1.sql` para categorías, materiales y factores.
 

@@ -331,6 +331,112 @@ class BrandAdminCatalogIntegrationTest {
     }
 
     @Test
+    void platformAdminAndBrandMembersCanPreviewImpactOfAnyBrandProduct() throws Exception {
+        String owner = tokenFor("auth0|brand-owner-i", "owner-i@ecoshop.test");
+        registerProfile(owner);
+        mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Marca Preview\"}"))
+                .andExpect(status().isCreated());
+        UUID brandId = query("select id from brands where slug = 'marca-preview'", UUID.class);
+        approveBrand(brandId);
+
+        mockMvc.perform(post("/api/v1/brand/products").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productBody("Producto Preview")))
+                .andExpect(status().isCreated());
+        UUID productId = query("select id from products where slug = 'producto-preview'", UUID.class);
+        completeProduct(owner, productId);
+
+        // El PLATFORM_ADMIN gestiona los productos de cualquier marca (§13.2).
+        String admin = tokenFor("auth0|platform-admin-i", "admin-i@ecoshop.test");
+        registerProfile(admin);
+        UUID adminId = query("select id from users where auth_subject = 'auth0|platform-admin-i'", UUID.class);
+        db.update("update users set is_platform_admin = true where id = ?", adminId);
+
+        mockMvc.perform(get("/api/v1/brand/products/{id}/impact-preview", productId)
+                        .param("country", "MX")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.country").value("MX"))
+                .andExpect(jsonPath("$.footprint_kg_co2e").exists());
+
+        // La vista previa no persiste el resultado (§9.1).
+        assertThat(query("select count(*) from product_impact where product_id = ?", Integer.class, productId))
+                .isZero();
+
+        // Un miembro de la propia marca también previsualiza.
+        mockMvc.perform(get("/api/v1/brand/products/{id}/impact-preview", productId)
+                        .param("country", "MX")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk());
+
+        // Una cuenta ajena (ni miembro ni admin) no ve el producto.
+        String outsider = tokenFor("auth0|brand-outsider-i", "outsider-i@ecoshop.test");
+        registerProfile(outsider);
+        mockMvc.perform(get("/api/v1/brand/products/{id}/impact-preview", productId)
+                        .param("country", "MX")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(outsider)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void activeProductKeepsVariantsPricesAndImagesEditableButNotEditorialFields() throws Exception {
+        String owner = tokenFor("auth0|brand-owner-j", "owner-j@ecoshop.test");
+        registerProfile(owner);
+        mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Marca Activa\"}"))
+                .andExpect(status().isCreated());
+        UUID brandId = query("select id from brands where slug = 'marca-activa'", UUID.class);
+        approveBrand(brandId);
+
+        mockMvc.perform(post("/api/v1/brand/products").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productBody("Producto Activo")))
+                .andExpect(status().isCreated());
+        UUID productId = query("select id from products where slug = 'producto-activo'", UUID.class);
+        completeProduct(owner, productId);
+        mockMvc.perform(post("/api/v1/brand/products/{id}/publish", productId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        // El contenido editorial exige archivar el producto antes de editarlo (§7.1).
+        mockMvc.perform(patch("/api/v1/brand/products/{id}", productId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Producto Activo Renombrado\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_PRODUCT_STATE"));
+
+        // Variantes, precios e imágenes se siguen gestionando con el producto publicado.
+        mockMvc.perform(post("/api/v1/brand/products/{id}/skus", productId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sku_code\":\"ACT-2\",\"stock_on_hand\":3,\"active\":true,"
+                                + "\"prices\":[{\"country\":\"MX\",\"currency\":\"MXN\",\"amount\":150.00}]}"))
+                .andExpect(status().isCreated());
+
+        UUID skuId = query("select id from product_skus where sku_code = 'ACT-2'", UUID.class);
+        mockMvc.perform(put("/api/v1/brand/skus/{id}/prices", skuId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"prices\":[{\"country\":\"MX\",\"currency\":\"MXN\",\"amount\":139.00}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prices[0].amount").exists());
+
+        mockMvc.perform(put("/api/v1/brand/products/{id}/images", productId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"images\":[{\"file_id\":\"f2\",\"file_path\":\"/products/f2.png\","
+                                + "\"alt\":\"Vista lateral\"}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.images[0].alt").value("Vista lateral"));
+    }
+
+    @Test
     void draftDeletionSucceedsAndActiveDeletionIsRejected() throws Exception {
         String owner = tokenFor("auth0|brand-owner-e", "owner-e@ecoshop.test");
         registerProfile(owner);
@@ -413,7 +519,9 @@ class BrandAdminCatalogIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
     }
 
+    /** El sku_code es único global; se deriva de la parte aleatoria del UUID v7 para no repetirlo entre pruebas. */
     private void completeProduct(String token, UUID productId) throws Exception {
+        String skuCode = "PUB-" + productId.toString().substring(24);
         mockMvc.perform(put("/api/v1/brand/products/{id}/impact-inputs", productId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(token))
                         .contentType(MediaType.APPLICATION_JSON).content(impactInputsBody()))
@@ -427,7 +535,7 @@ class BrandAdminCatalogIntegrationTest {
         mockMvc.perform(post("/api/v1/brand/products/{id}/skus", productId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sku_code\":\"PUB-1\",\"stock_on_hand\":5,\"active\":true,"
+                        .content("{\"sku_code\":\"" + skuCode + "\",\"stock_on_hand\":5,\"active\":true,"
                                 + "\"prices\":[{\"country\":\"MX\",\"currency\":\"MXN\",\"amount\":120.00}]}"))
                 .andExpect(status().isCreated());
         mockMvc.perform(put("/api/v1/brand/shipping-rates").header(HttpHeaders.AUTHORIZATION, bearer(token))

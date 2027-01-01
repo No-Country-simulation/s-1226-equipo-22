@@ -655,6 +655,8 @@ Cada estado es un enum único y compartido por todos los squads (sin variantes c
 
 **Invariantes para pasar a `ACTIVE`:** al menos 1 imagen con texto alternativo; al menos 1 SKU con precio en al menos 1 país **habilitado**; tarifa de envío de la marca para ese país; categoría; `impact-inputs` completos y un impacto calculable para ese país (el origen debe tener distancia definida, sección 9). Si falla, `400 PRODUCT_VALIDATION_FAILED` con la lista de incumplimientos en `details`.
 
+**Alcance de la edición:** el contenido editorial (nombre, descripción, categoría) y los `impact-inputs` solo se modifican con el producto en `DRAFT` o `ARCHIVED`; un producto `ACTIVE` se archiva primero. Las variantes (`SKU`), sus precios y las imágenes se gestionan también con el producto `ACTIVE`, y el stock se ajusta sin cambiar el estado (sección 11).
+
 ### 7.2 Pedido (`OrderStatus`)
 
 `OrderStatus` describe el ciclo de **cobro**. La entrega se describe aparte, por marca.
