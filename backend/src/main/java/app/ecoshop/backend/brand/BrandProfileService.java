@@ -40,14 +40,17 @@ public class BrandProfileService {
     @Transactional
     public BrandView register(CurrentUser current, BrandRegistration request) {
         User user = access.user(current);
-        Integer memberships = db.queryForObject(
-                "select count(*) from brand_members where user_id = ?", Integer.class, user.id());
-        if (memberships != null && memberships > 0)
-            throw BrandAccess.invalidBrandState("La cuenta ya pertenece a una marca.");
         if (request == null) throw BrandAccess.invalid("La solicitud es obligatoria.");
         BrandView brand = create(request.name(), request.slug(), request.description(),
                 request.logoFileId(), request.logoPath(), "PENDING_APPROVAL");
-        addMember(brand.id(), user.id(), "OWNER");
+        // La única marca por cuenta se garantiza con el índice único de brand_members(user_id):
+        // la inserción es atómica y, ante una carrera, solo una transacción confirma la membresía.
+        int inserted = db.update("""
+                insert into brand_members (id, brand_id, user_id, role) values (?, ?, ?, ?)
+                on conflict do nothing
+                """, UuidV7.generate(), brand.id(), user.id(), "OWNER");
+        if (inserted == 0)
+            throw BrandAccess.invalidBrandState("La cuenta ya pertenece a una marca.");
         audit.record(user.id(), "BRAND_REGISTERED", "BRAND", brand.id(), Map.of("slug", brand.slug()));
         return brand;
     }
@@ -65,14 +68,6 @@ public class BrandProfileService {
                 """, brandId, resolved, name.trim(), trimToNull(description), trimToNull(logoFileId),
                 trimToNull(logoPath), status);
         return load(brandId);
-    }
-
-    @Transactional
-    public void addMember(UUID brandId, UUID userId, String role) {
-        db.update("""
-                insert into brand_members (id, brand_id, user_id, role) values (?, ?, ?, ?)
-                on conflict (brand_id, user_id) do nothing
-                """, UuidV7.generate(), brandId, userId, role);
     }
 
     @Transactional(readOnly = true)
@@ -111,6 +106,19 @@ public class BrandProfileService {
     @Transactional(readOnly = true)
     public BrandView load(UUID brandId) {
         List<BrandView> brands = db.query("select " + COLUMNS + " from brands where id = ?",
+                BrandProfileService::map, brandId);
+        if (brands.isEmpty()) throw BrandAccess.brandNotFound();
+        return brands.getFirst();
+    }
+
+    /**
+     * Carga la marca bloqueando su fila ({@code SELECT ... FOR UPDATE}). Las transiciones
+     * administrativas de estado leen y validan la transición bajo este bloqueo para que dos
+     * administradores concurrentes no apliquen cambios sobre un estado obsoleto (ARCHITECTURE §13.2).
+     */
+    @Transactional
+    public BrandView loadForUpdate(UUID brandId) {
+        List<BrandView> brands = db.query("select " + COLUMNS + " from brands where id = ? for update",
                 BrandProfileService::map, brandId);
         if (brands.isEmpty()) throw BrandAccess.brandNotFound();
         return brands.getFirst();

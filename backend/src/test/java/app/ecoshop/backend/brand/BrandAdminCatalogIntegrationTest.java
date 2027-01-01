@@ -13,14 +13,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.ecoshop.backend.security.AudienceValidator;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +82,7 @@ class BrandAdminCatalogIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate db;
+    @Autowired private DataSource dataSource;
 
     private static boolean seeded;
     private final JwtEncoder encoder = NimbusJwtEncoder.withSecretKey(KEY).build();
@@ -504,7 +515,285 @@ class BrandAdminCatalogIntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("SLUG_ALREADY_EXISTS"));
     }
 
+    // --- Concurrencia e invariantes de integridad (#45) ---
+
+    @Test
+    void simultaneousInvitationAcceptanceForTwoBrandsKeepsSingleBrand() throws Exception {
+        String invitedEmail = "conc-invitee@ecoshop.test";
+        String invited = tokenFor("auth0|conc-invitee", invitedEmail);
+        registerProfile(invited);
+
+        String ownerA = tokenFor("auth0|conc-owner-a", "conc-owner-a@ecoshop.test");
+        registerProfile(ownerA);
+        mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(ownerA))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Marca Concu A\",\"slug\":\"marca-concu-a\"}"))
+                .andExpect(status().isCreated());
+        String tokenA = invitationToken(ownerA, invitedEmail);
+
+        String ownerB = tokenFor("auth0|conc-owner-b", "conc-owner-b@ecoshop.test");
+        registerProfile(ownerB);
+        mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(ownerB))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Marca Concu B\",\"slug\":\"marca-concu-b\"}"))
+                .andExpect(status().isCreated());
+        String tokenB = invitationToken(ownerB, invitedEmail);
+
+        // Dos aceptaciones simultáneas de marcas distintas: solo una membresía puede confirmarse.
+        List<Integer> statuses = runConcurrently(
+                () -> acceptInvitation(invited, tokenA),
+                () -> acceptInvitation(invited, tokenB));
+
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        assertThat(query("select count(*) from brand_members m join users u on u.id = m.user_id "
+                + "where u.auth_subject = 'auth0|conc-invitee'", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void simultaneousBrandRegistrationKeepsSingleBrand() throws Exception {
+        String user = tokenFor("auth0|conc-register", "conc-register@ecoshop.test");
+        registerProfile(user);
+
+        // Dos registros de marca simultáneos para la misma cuenta: solo uno puede persistir.
+        List<Integer> statuses = runConcurrently(
+                () -> registerBrand(user, "Marca Registro A", "marca-registro-a"),
+                () -> registerBrand(user, "Marca Registro B", "marca-registro-b"));
+
+        assertThat(statuses).containsExactlyInAnyOrder(201, 409);
+        assertThat(query("select count(*) from brand_members m join users u on u.id = m.user_id "
+                + "where u.auth_subject = 'auth0|conc-register'", Integer.class)).isEqualTo(1);
+        assertThat(query("select count(*) from brands where slug in ('marca-registro-a','marca-registro-b')",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void publishWaitsForBrandRowLockAndActivatesOnlyAfterRelease() throws Exception {
+        Ready ready = readyProduct("lock", "Producto Bloqueo");
+
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> holder = pool.submit(() -> {
+                try (Connection connection = dataSource.getConnection()) {
+                    connection.setAutoCommit(false);
+                    try (var statement = connection.prepareStatement("select id from brands where id = ? for update")) {
+                        statement.setObject(1, ready.brandId());
+                        try (var rows = statement.executeQuery()) {
+                            assertThat(rows.next()).isTrue();
+                        }
+                    }
+                    locked.countDown();
+                    release.await(15, TimeUnit.SECONDS);
+                    connection.commit();
+                } catch (Exception ex) {
+                    throw new IllegalStateException(ex);
+                }
+            });
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+
+            Future<Integer> publishing = pool.submit(() -> mockMvc.perform(
+                            post("/api/v1/brand/products/{id}/publish", ready.productId())
+                                    .header(HttpHeaders.AUTHORIZATION, bearer(ready.owner())))
+                    .andReturn().getResponse().getStatus());
+
+            // La publicación compite por el bloqueo de la marca: no debe activar el producto
+            // mientras la fila está bloqueada por otra transacción (§7.1, §13.2).
+            Thread.sleep(700);
+            assertThat(publishing.isDone()).isFalse();
+
+            release.countDown();
+            assertThat(publishing.get(20, TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(query("select status from products where id = ?", String.class, ready.productId()))
+                    .isEqualTo("ACTIVE");
+            holder.get(20, TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void deletingLastActiveSkuOfPublishedProductIsRejected() throws Exception {
+        Published published = publishedProduct("skudel", "Producto Sku Borrado");
+
+        mockMvc.perform(delete("/api/v1/brand/skus/{id}", published.skuId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(published.owner())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("PRODUCT_VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.details[*].field", hasItem("skus")));
+
+        assertThat(query("select count(*) from product_skus where id = ?", Integer.class, published.skuId()))
+                .isEqualTo(1);
+        assertThat(query("select status from products where id = ?", String.class, published.productId()))
+                .isEqualTo("ACTIVE");
+        mockMvc.perform(get("/api/v1/catalog/products/{slug}", published.productSlug()).param("country", "MX"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void deactivatingLastActiveSkuOfPublishedProductIsRejected() throws Exception {
+        Published published = publishedProduct("skuoff", "Producto Sku Inactivo");
+
+        mockMvc.perform(patch("/api/v1/brand/skus/{id}", published.skuId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(published.owner()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("PRODUCT_VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.details[*].field", hasItem("skus")));
+
+        assertThat(query("select active from product_skus where id = ?", Boolean.class, published.skuId()))
+                .isTrue();
+    }
+
+    @Test
+    void emptyingPricesOfPublishedProductIsRejected() throws Exception {
+        Published published = publishedProduct("price0", "Producto Sin Precio");
+
+        mockMvc.perform(put("/api/v1/brand/skus/{id}/prices", published.skuId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(published.owner()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"prices\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("PRODUCT_VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.details[*].field", hasItem("skus")));
+
+        assertThat(query("select count(*) from product_prices where sku_id = ? and country = 'MX'",
+                Integer.class, published.skuId())).isEqualTo(1);
+    }
+
+    @Test
+    void removingAllImagesOfPublishedProductIsRejected() throws Exception {
+        Published published = publishedProduct("img0", "Producto Sin Imagen");
+
+        mockMvc.perform(put("/api/v1/brand/products/{id}/images", published.productId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(published.owner()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"images\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("PRODUCT_VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.details[*].field", hasItem("images")));
+
+        assertThat(query("select count(*) from product_images where product_id = ?",
+                Integer.class, published.productId())).isEqualTo(1);
+    }
+
+    @Test
+    void publishedProductRemainsInPublicCatalogAfterAllowedEdits() throws Exception {
+        Published published = publishedProduct("visible", "Producto Visible");
+        mockMvc.perform(get("/api/v1/catalog/products/{slug}", published.productSlug()).param("country", "MX"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slug").value(published.productSlug()));
+
+        // Ediciones permitidas: nueva variante con precio, nuevos precios y nuevas imágenes.
+        mockMvc.perform(post("/api/v1/brand/products/{id}/skus", published.productId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(published.owner()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sku_code\":\"VIS-2\",\"stock_on_hand\":4,\"active\":true,"
+                                + "\"prices\":[{\"country\":\"MX\",\"currency\":\"MXN\",\"amount\":99.00}]}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(put("/api/v1/brand/skus/{id}/prices", published.skuId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(published.owner()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"prices\":[{\"country\":\"MX\",\"currency\":\"MXN\",\"amount\":109.00}]}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/brand/products/{id}/images", published.productId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(published.owner()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"images\":[{\"file_id\":\"f9\",\"file_path\":\"/products/f9.png\","
+                                + "\"alt\":\"Vista nueva\"}]}"))
+                .andExpect(status().isOk());
+
+        assertThat(query("select status from products where id = ?", String.class, published.productId()))
+                .isEqualTo("ACTIVE");
+        mockMvc.perform(get("/api/v1/catalog/products/{slug}", published.productSlug()).param("country", "MX"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slug").value(published.productSlug()));
+        mockMvc.perform(get("/api/v1/catalog/products").param("country", "MX").param("q", published.productSlug()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].slug", hasItem(published.productSlug())));
+    }
+
     // --- Utilidades ---
+
+    private record Ready(String owner, UUID brandId, UUID productId) {}
+
+    private record Published(String owner, UUID brandId, UUID productId, UUID skuId, String productSlug) {}
+
+    /** Marca aprobada con un producto en borrador que ya cumple todas las invariantes de publicación. */
+    private Ready readyProduct(String key, String name) throws Exception {
+        String owner = tokenFor("auth0|seed-" + key, key + "@ecoshop.test");
+        registerProfile(owner);
+        mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Marca " + key + "\",\"slug\":\"marca-" + key + "\"}"))
+                .andExpect(status().isCreated());
+        UUID brandId = query("select id from brands where slug = ?", UUID.class, "marca-" + key);
+        approveBrand(brandId);
+        mockMvc.perform(post("/api/v1/brand/products").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\",\"slug\":\"prod-" + key + "\",\"category_id\":\""
+                                + CATEGORY + "\"}"))
+                .andExpect(status().isCreated());
+        UUID productId = query("select id from products where slug = ?", UUID.class, "prod-" + key);
+        completeProduct(owner, productId);
+        return new Ready(owner, brandId, productId);
+    }
+
+    private Published publishedProduct(String key, String name) throws Exception {
+        Ready ready = readyProduct(key, name);
+        mockMvc.perform(post("/api/v1/brand/products/{id}/publish", ready.productId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(ready.owner())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        UUID skuId = query("select id from product_skus where product_id = ?", UUID.class, ready.productId());
+        return new Published(ready.owner(), ready.brandId(), ready.productId(), skuId, "prod-" + key);
+    }
+
+    private String invitationToken(String owner, String email) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/brand/members/invitations")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"role\":\"MANAGER\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return field(result.getResponse().getContentAsString(), "token");
+    }
+
+    private int acceptInvitation(String token, String invitation) throws Exception {
+        return mockMvc.perform(post("/api/v1/invitations/{token}/accept", invitation)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private int registerBrand(String token, String name, String slug) throws Exception {
+        return mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\",\"slug\":\"" + slug + "\"}"))
+                .andReturn().getResponse().getStatus();
+    }
+
+    /** Ejecuta las tareas a la vez (barrera común) y devuelve el estado HTTP de cada una. */
+    @SafeVarargs
+    private final List<Integer> runConcurrently(Callable<Integer>... tasks) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(tasks.length);
+        try {
+            CyclicBarrier barrier = new CyclicBarrier(tasks.length);
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (Callable<Integer> task : tasks) {
+                futures.add(pool.submit(() -> {
+                    barrier.await(10, TimeUnit.SECONDS);
+                    return task.call();
+                }));
+            }
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> future : futures) statuses.add(future.get(30, TimeUnit.SECONDS));
+            return statuses;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 
     private void approveBrand(UUID brandId) throws Exception {
         String admin = tokenFor("auth0|platform-admin-shared", "admin-shared@ecoshop.test");

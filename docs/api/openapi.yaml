@@ -1410,7 +1410,7 @@ paths:
       tags: [brand-catalog]
       operationId: replaceBrandProductImages
       summary: Reemplaza las imágenes del producto
-      description: Solo referencias (file_id, file_path); la subida a ImageKit corresponde al issue #46. Se permite con el producto ACTIVE o ARCHIVED.
+      description: Solo referencias (file_id, file_path); la subida a ImageKit corresponde al issue #46. Se permite con el producto ACTIVE o ARCHIVED; con el producto ACTIVE no se admite dejarlo sin imágenes (400 PRODUCT_VALIDATION_FAILED).
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1571,7 +1571,7 @@ paths:
       tags: [brand-catalog]
       operationId: replaceBrandSkuPrices
       summary: Reemplaza los precios por país de un SKU
-      description: Cada precio requiere country, currency y amount no negativo; no se admiten países duplicados. Se permite con el producto ACTIVE o ARCHIVED.
+      description: Cada precio requiere country, currency y amount no negativo; no se admiten países duplicados. Se permite con el producto ACTIVE o ARCHIVED; dejar un producto ACTIVE sin ningún SKU con precio en el país habilitado responde 400 PRODUCT_VALIDATION_FAILED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1933,7 +1933,7 @@ paths:
       tags: [admin-catalog]
       operationId: adminUpdateSku
       summary: Actualiza los atributos o el estado de un SKU
-      description: Se permite con el producto ACTIVE o ARCHIVED.
+      description: Se permite con el producto ACTIVE o ARCHIVED; desactivar el último SKU activo de un producto ACTIVE responde 400 PRODUCT_VALIDATION_FAILED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1954,10 +1954,11 @@ paths:
       tags: [admin-catalog]
       operationId: adminDeleteSku
       summary: Elimina un SKU
-      description: Un SKU con pedidos o reservas asociadas no se puede eliminar (409). Se permite con el producto ACTIVE o ARCHIVED.
+      description: Un SKU con pedidos o reservas asociadas no se puede eliminar (409). Se permite con el producto ACTIVE o ARCHIVED; eliminar el último SKU activo de un producto ACTIVE responde 400 PRODUCT_VALIDATION_FAILED.
       security: [{bearerAuth: []}]
       responses:
         "204": {description: SKU eliminado}
+        "400": {$ref: "#/components/responses/ProductValidationFailed"}
         "401": {$ref: "#/components/responses/Unauthenticated"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/ResourceNotFound"}
@@ -1972,7 +1973,7 @@ paths:
       tags: [admin-catalog]
       operationId: adminReplaceSkuPrices
       summary: Reemplaza los precios por país de un SKU
-      description: Se permite con el producto ACTIVE o ARCHIVED.
+      description: Se permite con el producto ACTIVE o ARCHIVED; dejar un producto ACTIVE sin ningún SKU con precio en el país habilitado responde 400 PRODUCT_VALIDATION_FAILED.
       security: [{bearerAuth: []}]
       requestBody:
         required: true

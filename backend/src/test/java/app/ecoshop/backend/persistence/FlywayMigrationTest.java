@@ -85,7 +85,7 @@ class FlywayMigrationTest {
     @Test
     void flywayAppliesSupportEmailMigrationAndRegistersLatestVersion() {
         Integer version = jdbcTemplate.queryForObject("SELECT max(version::integer) FROM flyway_schema_history", Integer.class);
-        assertThat(version).isEqualTo(11);
+        assertThat(version).isEqualTo(12);
         Integer supportFields = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='support_requests' AND column_name IN ('closed_at','closure_key','closure_hash')",
                 Integer.class);
@@ -110,8 +110,18 @@ class FlywayMigrationTest {
         Integer tokenHashIndex = jdbcTemplate.queryForObject("""
                 SELECT count(*) FROM pg_indexes
                  WHERE schemaname = 'public' AND indexname = 'idx_brand_invitations_token_hash'
+                   AND indexdef LIKE '%UNIQUE%'
                 """, Integer.class);
         assertThat(tokenHashIndex).isEqualTo(1);
+
+        // Una sola marca por cuenta: la unicidad por user_id protege la política frente a
+        // registros y aceptaciones de invitación concurrentes (V12, ARCHITECTURE §13.2).
+        Integer memberUserIndex = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM pg_indexes
+                 WHERE schemaname = 'public' AND tablename = 'brand_members'
+                   AND indexdef LIKE '%UNIQUE%' AND indexdef LIKE '%(user_id)%'
+                """, Integer.class);
+        assertThat(memberUserIndex).isEqualTo(1);
     }
 
     @Test

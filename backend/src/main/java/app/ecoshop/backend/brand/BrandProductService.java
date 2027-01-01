@@ -196,7 +196,7 @@ public class BrandProductService {
     public ProductView replaceImages(CurrentUser current, UUID productId, List<ImageInput> images) {
         User user = access.user(current);
         access.productBrand(user, productId);
-        lockStatus(productId);
+        String status = lockStatus(productId);
         if (images == null) throw BrandAccess.invalid("La lista de imágenes es obligatoria.");
         for (ImageInput image : images) {
             if (image == null || blank(image.fileId()) || blank(image.filePath()) || blank(image.alt()))
@@ -213,6 +213,7 @@ public class BrandProductService {
                     image.position() == null ? position : image.position());
             position++;
         }
+        requirePublishedContent(productId, status);
         return load(productId);
     }
 
@@ -246,11 +247,14 @@ public class BrandProductService {
         User user = access.user(current);
         access.skuBrand(user, skuId);
         if (request == null) throw BrandAccess.invalid("La solicitud es obligatoria.");
+        UUID productId = skuProductId(skuId);
+        String status = lockStatus(productId);
         db.update("""
                 update product_skus set attributes = coalesce(?::jsonb, attributes),
                 active = coalesce(?, active) where id = ?
                 """, request.attributes() == null ? null : attributesJson(request.attributes()),
                 request.active(), skuId);
+        requirePublishedContent(productId, status);
         return loadSku(skuId);
     }
 
@@ -258,6 +262,8 @@ public class BrandProductService {
     public void deleteSku(CurrentUser current, UUID skuId) {
         User user = access.user(current);
         access.skuBrand(user, skuId);
+        UUID productId = skuProductId(skuId);
+        String status = lockStatus(productId);
         List<Map<String, Object>> references = new ArrayList<>();
         int orders = count("select count(*) from order_items where sku_id = ?", skuId);
         if (orders > 0) references.add(detail("orders", orders));
@@ -268,15 +274,19 @@ public class BrandProductService {
                     "El SKU tiene referencias y no se puede eliminar.", references);
         db.update("delete from product_prices where sku_id = ?", skuId);
         db.update("delete from product_skus where id = ?", skuId);
+        requirePublishedContent(productId, status);
     }
 
     @Transactional
     public SkuView replacePrices(CurrentUser current, UUID skuId, List<PriceInput> prices) {
         User user = access.user(current);
         access.skuBrand(user, skuId);
+        UUID productId = skuProductId(skuId);
+        String status = lockStatus(productId);
         List<PriceInput> valid = validatePrices(prices);
         db.update("delete from product_prices where sku_id = ?", skuId);
         insertPrices(skuId, valid);
+        requirePublishedContent(productId, status);
         return loadSku(skuId);
     }
 
@@ -286,8 +296,11 @@ public class BrandProductService {
     public ProductView publish(CurrentUser current, UUID productId) {
         User user = access.user(current);
         UUID brandId = access.productBrand(user, productId);
-        // Los bloqueos de factores preceden a los del producto para respetar el orden de activación.
+        // Orden de bloqueos: factores (origen del cálculo) -> marca -> producto. Se bloquea también
+        // la marca para que la comprobación de marca ACTIVE y la publicación sean atómicas frente a
+        // una suspensión/aprobación concurrente (ARCHITECTURE §7.1, §13.2).
         impact.lockActiveVersion();
+        db.query("select id from brands where id = ? for update", (rs, n) -> rs.getObject(1, UUID.class), brandId);
         List<String[]> states = db.query("""
                 select p.status, b.status from products p join brands b on b.id = p.brand_id
                 where p.id = ? for update of p
@@ -301,15 +314,9 @@ public class BrandProductService {
             violations.add(detail("status", "El producto no está en borrador ni activo."));
         if (!"ACTIVE".equals(brandStatus))
             violations.add(detail("brand_status", "La marca requiere aprobación de plataforma antes de publicar."));
-        if (!Boolean.TRUE.equals(db.queryForObject("""
-                select exists (select 1 from product_images
-                where product_id = ? and btrim(alt) <> '' and btrim(file_path) <> '')
-                """, Boolean.class, productId)))
+        if (!hasPublishableImage(productId))
             violations.add(detail("images", "Se requiere al menos una imagen con texto alternativo."));
-        if (!Boolean.TRUE.equals(db.queryForObject("""
-                select exists (select 1 from product_skus s join product_prices pr on pr.sku_id = s.id
-                where s.product_id = ? and s.active and pr.country = ? and pr.currency = ?)
-                """, Boolean.class, productId, demo.country(), demo.currency())))
+        if (!hasPublishableSku(productId))
             violations.add(detail("skus", "Se requiere al menos un SKU activo con precio en el país habilitado."));
         if (!Boolean.TRUE.equals(db.queryForObject(
                 "select exists (select 1 from shipping_rates where brand_id = ? and country = ?)",
@@ -521,6 +528,44 @@ public class BrandProductService {
         return db.query("select status from products where id = ? for update",
                 (rs, n) -> rs.getString(1), productId).stream().findFirst()
                 .orElseThrow(BrandAccess::productNotFound);
+    }
+
+    private UUID skuProductId(UUID skuId) {
+        List<UUID> ids = db.query("select product_id from product_skus where id = ?",
+                (rs, n) -> rs.getObject(1, UUID.class), skuId);
+        if (ids.isEmpty()) throw BrandAccess.skuNotFound();
+        return ids.getFirst();
+    }
+
+    /**
+     * Revalida las invariantes de publicación (§7.1) tras modificar SKUs, precios o imágenes cuando
+     * el producto está ACTIVE: no se permite dejarlo sin imagen ni sin un SKU activo con precio para
+     * el país habilitado, ya que en ese caso desaparecería del catálogo público sin archivarse.
+     */
+    private void requirePublishedContent(UUID productId, String status) {
+        if (!"ACTIVE".equals(status)) return;
+        List<Map<String, Object>> violations = new ArrayList<>();
+        if (!hasPublishableImage(productId))
+            violations.add(detail("images", "Un producto activo requiere al menos una imagen con texto alternativo."));
+        if (!hasPublishableSku(productId))
+            violations.add(detail("skus", "Un producto activo requiere al menos un SKU activo con precio en el país habilitado."));
+        if (!violations.isEmpty())
+            throw new ApiException(ErrorCode.PRODUCT_VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
+                    "La modificación dejaría un producto activo sin contenido publicable.", violations);
+    }
+
+    private boolean hasPublishableImage(UUID productId) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+                select exists (select 1 from product_images
+                where product_id = ? and btrim(alt) <> '' and btrim(file_path) <> '')
+                """, Boolean.class, productId));
+    }
+
+    private boolean hasPublishableSku(UUID productId) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+                select exists (select 1 from product_skus s join product_prices pr on pr.sku_id = s.id
+                where s.product_id = ? and s.active and pr.country = ? and pr.currency = ?)
+                """, Boolean.class, productId, demo.country(), demo.currency()));
     }
 
     private void requireEditable(String status, String message) {

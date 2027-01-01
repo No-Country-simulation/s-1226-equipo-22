@@ -127,15 +127,17 @@ public class BrandMemberService {
             throw BrandAccess.invalidBrandState("La invitación expiró.");
         if (user.email() == null || !user.email().equalsIgnoreCase(invitation.email()))
             throw BrandAccess.invitationEmailMismatch();
-        Integer otherBrands = db.queryForObject(
-                "select count(*) from brand_members where user_id = ? and brand_id <> ?",
-                Integer.class, user.id(), invitation.brandId());
-        if (otherBrands != null && otherBrands > 0)
-            throw BrandAccess.invalidBrandState("La cuenta ya pertenece a otra marca.");
-        db.update("""
+        // La única marca por cuenta se garantiza con el índice único de brand_members(user_id):
+        // la inserción es atómica y, ante aceptaciones concurrentes de marcas distintas, solo una
+        // transacción confirma la membresía; la otra detecta el conflicto y se rechaza.
+        int inserted = db.update("""
                 insert into brand_members (id, brand_id, user_id, role) values (?, ?, ?, ?)
-                on conflict (brand_id, user_id) do nothing
+                on conflict do nothing
                 """, UuidV7.generate(), invitation.brandId(), user.id(), invitation.role());
+        if (inserted == 0 && !Boolean.TRUE.equals(db.queryForObject(
+                "select exists (select 1 from brand_members where user_id = ? and brand_id = ?)",
+                Boolean.class, user.id(), invitation.brandId())))
+            throw BrandAccess.invalidBrandState("La cuenta ya pertenece a otra marca.");
         db.update("update brand_invitations set accepted_at = now() where id = ?", invitation.id());
         audit.record(user.id(), "INVITATION_ACCEPTED", "BRAND", invitation.brandId(), Map.of("role", invitation.role()));
         return new InvitationAcceptance(invitation.brandId(), invitation.role());

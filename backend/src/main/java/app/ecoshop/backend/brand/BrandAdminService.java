@@ -83,7 +83,9 @@ public class BrandAdminService {
         if (request == null) throw BrandAccess.invalid("La solicitud es obligatoria.");
         if (request.name() != null && request.name().isBlank())
             throw BrandAccess.invalid("El nombre no puede estar vacío.");
-        BrandView existing = profiles.load(brandId);
+        // La fila de la marca se bloquea antes de leer y validar la transición para que dos
+        // administradores concurrentes no apliquen cambios sobre un estado obsoleto (ARCHITECTURE §13.2).
+        BrandView existing = profiles.loadForUpdate(brandId);
         String next = request.status() == null ? null : request.status().toUpperCase();
         if (next != null) {
             if (!STATUSES.contains(next)) throw BrandAccess.invalidBrandState("El estado de marca no es válido.");
