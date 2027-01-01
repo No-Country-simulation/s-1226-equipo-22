@@ -31,6 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Miembros e invitaciones de marca (ARCHITECTURE §13.3). El propietario invita y cualquier
  * persona autenticada con el correo invitado acepta. Solo se persiste el hash del token; el
  * valor en claro se devuelve una vez porque la demo no tiene correo transaccional.
+ *
+ * <p>Política de una sola marca por cuenta: {@link BrandAccess#ownBrand} resuelve la marca del
+ * BRAND_ADMIN por pertenencia, por lo que se rechaza la aceptación cuando la cuenta ya pertenece
+ * a otra marca. Es coherente con {@link BrandProfileService#register}, que impide un segundo registro.
  */
 @Service
 public class BrandMemberService {
@@ -123,6 +127,11 @@ public class BrandMemberService {
             throw BrandAccess.invalidBrandState("La invitación expiró.");
         if (user.email() == null || !user.email().equalsIgnoreCase(invitation.email()))
             throw BrandAccess.invitationEmailMismatch();
+        Integer otherBrands = db.queryForObject(
+                "select count(*) from brand_members where user_id = ? and brand_id <> ?",
+                Integer.class, user.id(), invitation.brandId());
+        if (otherBrands != null && otherBrands > 0)
+            throw BrandAccess.invalidBrandState("La cuenta ya pertenece a otra marca.");
         db.update("""
                 insert into brand_members (id, brand_id, user_id, role) values (?, ?, ?, ?)
                 on conflict (brand_id, user_id) do nothing

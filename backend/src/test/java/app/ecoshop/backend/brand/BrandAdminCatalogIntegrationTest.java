@@ -252,6 +252,51 @@ class BrandAdminCatalogIntegrationTest {
     }
 
     @Test
+    void acceptingInvitationWhenAlreadyInAnotherBrandIsRejected() throws Exception {
+        // La cuenta ya es propietaria de su propia marca.
+        String member = tokenFor("auth0|brand-member-h", "member-h@ecoshop.test");
+        registerProfile(member);
+        mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(member))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Marca Miembro\"}"))
+                .andExpect(status().isCreated());
+        UUID ownBrand = query("select id from brands where slug = 'marca-miembro'", UUID.class);
+
+        // Otra marca invita a la misma cuenta como MANAGER.
+        String owner = tokenFor("auth0|brand-owner-h", "owner-h@ecoshop.test");
+        registerProfile(owner);
+        mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Marca Anfitriona\"}"))
+                .andExpect(status().isCreated());
+        UUID hostBrand = query("select id from brands where slug = 'marca-anfitriona'", UUID.class);
+        MvcResult invitation = mockMvc.perform(post("/api/v1/brand/members/invitations")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"member-h@ecoshop.test\",\"role\":\"MANAGER\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String token = field(invitation.getResponse().getContentAsString(), "token");
+
+        // Coherencia con ownBrand(): no se admite una segunda marca por cuenta.
+        mockMvc.perform(post("/api/v1/invitations/{token}/accept", token)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(member)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_BRAND_STATE"));
+
+        assertThat(query("select count(*) from brand_members m join users u on u.id = m.user_id "
+                + "where u.auth_subject = 'auth0|brand-member-h'", Integer.class)).isEqualTo(1);
+        assertThat(query("select count(*) from brand_members m join users u on u.id = m.user_id "
+                + "where u.auth_subject = 'auth0|brand-member-h' and m.brand_id = ?",
+                Integer.class, hostBrand)).isZero();
+
+        // La cuenta conserva el acceso a su propia marca.
+        mockMvc.perform(get("/api/v1/brand").header(HttpHeaders.AUTHORIZATION, bearer(member)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ownBrand.toString()));
+    }
+
+    @Test
     void nonMembersAreDeniedAndPlatformAdminOperatesAnyBrand() throws Exception {
         String stranger = tokenFor("auth0|brand-outsider-d", "outsider-d@ecoshop.test");
         registerProfile(stranger);

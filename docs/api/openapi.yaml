@@ -1251,7 +1251,10 @@ paths:
       summary: Acepta una invitación de marca
       description: >
         El correo de la cuenta autenticada debe coincidir con el de la invitación. Una invitación
-        ya aceptada o expirada responde 409; un token desconocido responde 404.
+        ya aceptada o expirada responde 409; un token desconocido responde 404. La plataforma
+        admite una sola marca por cuenta (coherente con la resolución de la marca por pertenencia),
+        por lo que aceptar una invitación cuando la cuenta ya pertenece a otra marca responde
+        409 INVALID_BRAND_STATE sin crear la membresía.
       security: [{bearerAuth: []}]
       parameters:
         - name: token
