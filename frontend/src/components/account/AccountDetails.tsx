@@ -73,6 +73,7 @@ export function AccountDetails({
         <h1>Hola, {profile.display_name || profile.email}</h1>
         <p>{profile.email}</p>
         <Link className={styles.ordersLink} href="/account/orders">Ver historial de pedidos</Link>
+        <Link className={styles.ordersLink} href="/operations">Panel de operaciones</Link>
         <nav aria-label="Datos de cuenta" className={styles.tabs}>
           <button type="button" aria-current={tab === "addresses" ? "page" : undefined}
             onClick={() => setTab("addresses")}>Mis direcciones</button>

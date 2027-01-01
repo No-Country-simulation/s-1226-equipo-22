@@ -4,6 +4,43 @@
  */
 
 export interface paths {
+    "/api/v1/brand/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulta los renglones y envíos de las marcas autorizadas
+         * @description La pertenencia se resuelve en Backend mediante brand_members.
+         */
+        get: operations["listBrandOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/fulfillments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Avanza el envío de una marca autorizada */
+        patch: operations["updateBrandFulfillment"];
+        trace?: never;
+    };
     "/api/v1/brand/certifications": {
         parameters: {
             query?: never;
@@ -1116,6 +1153,40 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BrandFulfillment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brand_id: string;
+            brand_name: string;
+            /** @enum {string} */
+            status: "PENDING" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+            tracking_code?: string | null;
+        };
+        BrandFulfillmentUpdate: {
+            /** @enum {string} */
+            status: "PROCESSING" | "SHIPPED" | "DELIVERED";
+            /** @description Opcional al pasar a SHIPPED. */
+            tracking_code?: string | null;
+        };
+        BrandOrder: {
+            /** Format: uuid */
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "PENDING_PAYMENT" | "PAID" | "CANCELLED" | "EXPIRED" | "REFUNDED";
+            items: {
+                /** Format: uuid */
+                sku_id: string;
+                /** Format: uuid */
+                product_id: string;
+                /** Format: uuid */
+                brand_id: string;
+                name: string;
+                quantity: number;
+            }[];
+            fulfillment: components["schemas"]["BrandFulfillment"];
+        };
         SupportSubmission: {
             /** @description Se recorta antes de persistir. */
             name: string;
@@ -2018,6 +2089,71 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listBrandOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedidos limitados a los renglones de cada marca autorizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOrder"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateBrandFulfillment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandFulfillmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Envío actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandFulfillment"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Envío inexistente o ajeno */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_FULFILLMENT_TRANSITION */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listBrandCertifications: {
         parameters: {
             query?: never;
