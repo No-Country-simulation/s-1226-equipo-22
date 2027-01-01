@@ -37,3 +37,31 @@ Comprueba también la ausencia de cabecera y un valor distinto: ambos deben resp
 ## Validación local
 
 Desde `backend/` con JDK 25, ejecutar `.\mvnw.cmd "-Dtest=CatalogServiceTest,CatalogControllerTest,CatalogRepositoryIntegrationTest" test` en PowerShell. La integración utiliza PostgreSQL mediante Testcontainers y requiere Docker.
+
+## Catálogo administrativo (issue #45)
+
+Las operaciones de gestión viven bajo `/api/v1/brand` (marca del usuario) y `/api/v1/admin` (plataforma). Ambas requieren JWT de Auth0; la autorización fina se resuelve en el servicio:
+
+| Área | Rutas |
+| --- | --- |
+| Registro y perfil de marca | `POST /brand/registrations`, `GET/PUT /brand` |
+| Tarifas de envío | `GET/PUT /brand/shipping-rates` |
+| Miembros e invitaciones | `GET /brand/members`, `POST /brand/members/invitations`, `POST /invitations/{token}/accept` |
+| Productos de la marca | `GET/POST /brand/products`, `GET/PATCH/DELETE /brand/products/{id}` |
+| Insumos e imágenes | `PUT /brand/products/{id}/impact-inputs`, `PUT /brand/products/{id}/images` |
+| Ciclo de vida | `POST /brand/products/{id}/{publish,archive,reopen}` |
+| Variantes y precios | `POST /brand/products/{id}/skus`, `PATCH/DELETE /brand/skus/{id}`, `PUT /brand/skus/{id}/prices` |
+| Plataforma (marcas) | `POST/GET /admin/brands`, `GET/PATCH /admin/brands/{id}`, `GET/POST /admin/brands/{id}/products` |
+| Plataforma (productos) | `GET/PATCH/DELETE /admin/products/{id}`, `PUT /admin/products/{id}/{impact-inputs,images}`, `POST /admin/products/{id}/{publish,archive,reopen}`, `POST /admin/products/{id}/skus`, `PATCH/DELETE /admin/skus/{id}`, `PUT /admin/skus/{id}/prices` |
+
+Reglas clave:
+
+- Una empresa recién registrada queda en `PENDING_APPROVAL`; el `PLATFORM_ADMIN` la aprueba con `PATCH /admin/brands/{id}` (`status: ACTIVE`). Publicar un producto de una marca no aprobada devuelve `400 PRODUCT_VALIDATION_FAILED` con `field: brand_status` en `details`.
+- El slug de marca es único global, se deriva del nombre si se omite y es inmutable tras la creación.
+- El `BRAND_ADMIN` opera solo su marca (resuelta por `brand_members`); el `PLATFORM_ADMIN` puede operar cualquier marca.
+- Las invitaciones solo persisten `token_hash`. El token en claro se devuelve una única vez (demo sin correo transaccional) y solo acepta la cuenta cuyo correo coincide (`403 INVITATION_EMAIL_MISMATCH`); una invitación ya aceptada o expirada responde `409 INVALID_BRAND_STATE`.
+- `PUT /brand/products/{id}/impact-inputs` escribe solo los campos de entrada de ARCHITECTURE §9.1. El impacto (`product_impact`) se recalcula únicamente al publicar, vía `ImpactService`, que sigue siendo el único escritor del resultado.
+- Borrado: solo se eliminan productos en `DRAFT` sin pedidos asociados (si no, `409 INVALID_PRODUCT_STATE`); un SKU con pedidos o reservas tampoco se elimina (`409`).
+
+Validación local: desde `backend/` con JDK 25 y Docker, ejecutar `.\mvnw.cmd "-Dtest=BrandCatalogControllerTest,BrandAdminCatalogIntegrationTest,FlywayMigrationTest" test`. El slice verifica los contratos HTTP; la integración levanta PostgreSQL con Testcontainers y carga `test-data/load-and-verify-2026.1.sql` para categorías, materiales y factores.
+

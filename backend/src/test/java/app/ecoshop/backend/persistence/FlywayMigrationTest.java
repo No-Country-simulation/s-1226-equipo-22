@@ -83,9 +83,9 @@ class FlywayMigrationTest {
     }
 
     @Test
-    void flywayAppliesSupportEmailMigrationAndRegistersVersionTen() {
+    void flywayAppliesSupportEmailMigrationAndRegistersLatestVersion() {
         Integer version = jdbcTemplate.queryForObject("SELECT max(version::integer) FROM flyway_schema_history", Integer.class);
-        assertThat(version).isEqualTo(10);
+        assertThat(version).isEqualTo(11);
         Integer supportFields = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='support_requests' AND column_name IN ('closed_at','closure_key','closure_hash')",
                 Integer.class);
@@ -94,6 +94,24 @@ class FlywayMigrationTest {
                 Integer.class);
         assertThat(supportFields).isEqualTo(3);
         assertThat(indexes).isEqualTo(2);
+    }
+
+    @Test
+    void brandApprovalStateMachineAndInvitationTokenHashIndexAreApplied() {
+        Integer statusConstraint = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM pg_constraint c
+                  JOIN pg_class t ON t.oid = c.conrelid
+                  JOIN pg_namespace n ON n.oid = t.relnamespace
+                 WHERE n.nspname = 'public' AND t.relname = 'brands'
+                   AND c.conname = 'chk_brands_status' AND c.contype = 'c'
+                """, Integer.class);
+        assertThat(statusConstraint).isEqualTo(1);
+
+        Integer tokenHashIndex = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM pg_indexes
+                 WHERE schemaname = 'public' AND indexname = 'idx_brand_invitations_token_hash'
+                """, Integer.class);
+        assertThat(tokenHashIndex).isEqualTo(1);
     }
 
     @Test
