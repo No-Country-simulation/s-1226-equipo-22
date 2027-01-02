@@ -195,7 +195,7 @@ Las tablas describen los contratos del sistema. La demo implementa las rutas nec
 
 | Método y ruta | Descripción |
 | --- | --- |
-| `POST /admin/brands` | Crea una marca e invita a su propietario. |
+| `POST /admin/brands` | Crea una marca; requiere el correo de su propietario e invita esa cuenta como `OWNER`. |
 | Gestión administrativa de catálogo | Plataforma aprueba empresas registradas y puede gestionar marcas y productos de cualquier empresa. Los contratos se concretan en #45. |
 | `GET /admin/certifications?status=PENDING_REVIEW`, `GET /admin/certifications/{id}` | Cola de verificación. |
 | `GET /admin/certifications/{id}/document` | URL firmada temporal del documento. |
@@ -655,6 +655,8 @@ Cada estado es un enum único y compartido por todos los squads (sin variantes c
 
 **Invariantes para pasar a `ACTIVE`:** al menos 1 imagen con texto alternativo; al menos 1 SKU con precio en al menos 1 país **habilitado**; tarifa de envío de la marca para ese país; categoría; `impact-inputs` completos y un impacto calculable para ese país (el origen debe tener distancia definida, sección 9). Si falla, `400 PRODUCT_VALIDATION_FAILED` con la lista de incumplimientos en `details`.
 
+**Alcance de la edición:** el contenido editorial (nombre, descripción, categoría) y los `impact-inputs` solo se modifican con el producto en `DRAFT` o `ARCHIVED`; un producto `ACTIVE` se archiva primero. Las variantes (`SKU`), sus precios y las imágenes se gestionan también con el producto `ACTIVE`, y el stock se ajusta sin cambiar el estado (sección 11). Estas ediciones del producto `ACTIVE` se revalidan contra las invariantes de publicación: no se admite dejarlo sin al menos un SKU activo con precio en un país habilitado ni sin imágenes; la operación devuelve `400 PRODUCT_VALIDATION_FAILED` y se revierte. La sustitución de tarifas también debe conservar la tarifa del país habilitado mientras haya productos `ACTIVE`; de lo contrario responde con el mismo error y revierte el reemplazo.
+
 ### 7.2 Pedido (`OrderStatus`)
 
 `OrderStatus` describe el ciclo de **cobro**. La entrega se describe aparte, por marca.
@@ -943,14 +945,18 @@ Auth0. El Frontend usa el SDK SPA con Authorization Code + PKCE y mantiene los t
 Auth0 solo identifica a la persona. Los roles viven en la base de datos:
 
 - Toda persona autenticada es `CUSTOMER`.
-- `BRAND_ADMIN`: existe una fila en `brand_members` (`OWNER` o `MANAGER`). Solo opera sobre **su** marca; el identificador de marca nunca se acepta del cliente, se resuelve por la pertenencia.
+- `BRAND_ADMIN`: existe una fila en `brand_members` (`OWNER` o `MANAGER`), a lo sumo una por cuenta (`UNIQUE (user_id)`). Solo opera sobre **su** marca; el identificador de marca nunca se acepta del cliente, se resuelve por la pertenencia.
 - `PLATFORM_ADMIN`: `users.is_platform_admin = true`. El primer administrador se crea con la variable `BOOTSTRAP_PLATFORM_ADMIN_EMAILS` en el primer inicio de sesión con correo **verificado**; los demás los promueve otro PLATFORM_ADMIN.
 
 Los paneles se separan por función. La empresa registra su marca y espera la aprobación de plataforma antes de publicar productos. Sus miembros gestionan únicamente su propia marca. Plataforma administra el sitio, aprueba empresas y puede gestionar productos de cualquier marca. El cliente gestiona su cuenta y compras, con sesión obligatoria para comprar, sin funciones administrativas. El recorrido se entrega en #25, #45 y #15.
 
+Al aplicar V12, se prioriza una membresía `OWNER` y después la más antigua (`created_at`, con `id` como desempate) para cada cuenta con varias marcas. La migración se detiene sin eliminar membresías si esta política deja sin propietario a una marca que actualmente tiene alguno; el equipo debe resolver el conflicto de propiedad y volver a desplegar. Las marcas y sus demás datos no se eliminan.
+
 ### 13.3 Invitaciones de marca
 
-La gestión de miembros e invitaciones para el recorrido de catálogo se entrega en #45 y #25. La demo requiere una cuenta de marca habilitada.
+La gestión de miembros e invitaciones para el recorrido de catálogo se entrega en #45 y #25. La demo requiere una cuenta de marca habilitada. El token se guarda como hash único y cada token identifica una única invitación; la pertenencia resultante respeta la política de una marca por cuenta.
+
+Un propietario puede emitir una invitación `OWNER` para una persona que ya es `MANAGER` de esa marca. Al aceptarla, se promueve a `OWNER`; aceptar una invitación del mismo rol conserva la membresía y una invitación `MANAGER` nunca degrada a un `OWNER`. La respuesta y la auditoría reflejan el rol persistido; la promoción registra `BRAND_MEMBER_ROLE_CHANGED`. Aceptar una invitación a otra marca sigue respondiendo `409 INVALID_BRAND_STATE`.
 
 ### 13.4 Seguridad de cuentas
 
@@ -988,8 +994,8 @@ Todas las tablas usan `id uuid` (v7), `created_at` y `updated_at` (`timestamptz`
 | `users` | `auth_subject` (único), `email`, `email_verified`, `display_name`, `is_platform_admin`, `deleted_at` | `auth_subject` es el `sub` de Auth0. |
 | `addresses` | `user_id`, `country`, `recipient_name`, `line1`, `line2`, `city`, `state_region`, `postal_code`, `phone` | Campos requeridos y longitudes comunes (17.3). |
 | `brands` | `slug` (único), `name`, `description`, `logo_file_id`, `logo_path`, `status` | |
-| `brand_members` | `brand_id`, `user_id`, `role` (`OWNER`, `MANAGER`) | Único por `(brand_id, user_id)`. |
-| `brand_invitations` | `brand_id`, `email`, `role`, `token_hash`, `expires_at`, `accepted_at` | Solo se guarda el hash. |
+| `brand_members` | `brand_id`, `user_id`, `role` (`OWNER`, `MANAGER`) | Único por `user_id` (una sola marca por cuenta) y por `(brand_id, user_id)`. |
+| `brand_invitations` | `brand_id`, `email`, `role`, `token_hash`, `expires_at`, `accepted_at` | Solo se guarda el hash; `token_hash` es único. |
 
 ### 15.2 Catálogo
 

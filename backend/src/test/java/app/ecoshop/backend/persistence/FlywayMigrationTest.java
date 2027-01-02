@@ -1,6 +1,7 @@
 package app.ecoshop.backend.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
@@ -83,9 +84,9 @@ class FlywayMigrationTest {
     }
 
     @Test
-    void flywayAppliesSupportEmailMigrationAndRegistersVersionTen() {
+    void flywayAppliesSupportEmailMigrationAndRegistersLatestVersion() {
         Integer version = jdbcTemplate.queryForObject("SELECT max(version::integer) FROM flyway_schema_history", Integer.class);
-        assertThat(version).isEqualTo(10);
+        assertThat(version).isEqualTo(12);
         Integer supportFields = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='support_requests' AND column_name IN ('closed_at','closure_key','closure_hash')",
                 Integer.class);
@@ -94,6 +95,96 @@ class FlywayMigrationTest {
                 Integer.class);
         assertThat(supportFields).isEqualTo(3);
         assertThat(indexes).isEqualTo(2);
+    }
+
+    @Test
+    void brandApprovalStateMachineAndInvitationTokenHashIndexAreApplied() {
+        Integer statusConstraint = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM pg_constraint c
+                  JOIN pg_class t ON t.oid = c.conrelid
+                  JOIN pg_namespace n ON n.oid = t.relnamespace
+                 WHERE n.nspname = 'public' AND t.relname = 'brands'
+                   AND c.conname = 'chk_brands_status' AND c.contype = 'c'
+                """, Integer.class);
+        assertThat(statusConstraint).isEqualTo(1);
+
+        Integer tokenHashIndex = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM pg_indexes
+                 WHERE schemaname = 'public' AND indexname = 'idx_brand_invitations_token_hash'
+                   AND indexdef LIKE '%UNIQUE%'
+                """, Integer.class);
+        assertThat(tokenHashIndex).isEqualTo(1);
+
+        // Una sola marca por cuenta: la unicidad por user_id protege la política frente a
+        // registros y aceptaciones de invitación concurrentes (V12, ARCHITECTURE §13.2).
+        Integer memberUserIndex = jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM pg_indexes
+                 WHERE schemaname = 'public' AND tablename = 'brand_members'
+                   AND indexdef LIKE '%UNIQUE%' AND indexdef LIKE '%(user_id)%'
+                """, Integer.class);
+        assertThat(memberUserIndex).isEqualTo(1);
+    }
+
+    @Test
+    void adminCatalogMigrationKeepsOwnerWhenManagerMembershipIsOlder() {
+        String schema = "brand_membership_upgrade_test";
+        try {
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("11").load().migrate();
+            jdbcTemplate.execute("""
+                    insert into brand_membership_upgrade_test.users(id, auth_subject, email) values
+                    ('00000000-0000-7000-8000-000000000001', 'membership-upgrade-user', 'member@example.invalid'),
+                    ('00000000-0000-7000-8000-000000000006', 'membership-upgrade-owner-a', 'owner-a@example.invalid');
+                    insert into brand_membership_upgrade_test.brands(id, slug, name, status) values
+                    ('00000000-0000-7000-8000-000000000002', 'old-brand', 'Old brand', 'ACTIVE'),
+                    ('00000000-0000-7000-8000-000000000003', 'new-brand', 'New brand', 'ACTIVE');
+                    insert into brand_membership_upgrade_test.brand_members(id, brand_id, user_id, role, created_at) values
+                    ('00000000-0000-7000-8000-000000000004', '00000000-0000-7000-8000-000000000002',
+                     '00000000-0000-7000-8000-000000000001', 'MANAGER', '2026-01-01T00:00:00Z'),
+                    ('00000000-0000-7000-8000-000000000005', '00000000-0000-7000-8000-000000000003',
+                     '00000000-0000-7000-8000-000000000001', 'OWNER', '2026-02-01T00:00:00Z'),
+                    ('00000000-0000-7000-8000-000000000007', '00000000-0000-7000-8000-000000000002',
+                     '00000000-0000-7000-8000-000000000006', 'OWNER', '2026-01-15T00:00:00Z');
+                    """);
+
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
+
+            assertThat(jdbcTemplate.queryForObject("""
+                    select id::text from brand_membership_upgrade_test.brand_members
+                    where user_id = '00000000-0000-7000-8000-000000000001'
+                    """, String.class)).isEqualTo("00000000-0000-7000-8000-000000000005");
+            assertThat(jdbcTemplate.queryForObject("select count(*) from brand_membership_upgrade_test.brand_members",
+                    Integer.class)).isEqualTo(2);
+        } finally {
+            jdbcTemplate.execute("drop schema if exists brand_membership_upgrade_test cascade");
+        }
+    }
+
+    @Test
+    void adminCatalogMigrationStopsWithoutDeletingWhenOneAccountOwnsMultipleBrands() {
+        String schema = "brand_owner_conflict_upgrade_test";
+        try {
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("11").load().migrate();
+            jdbcTemplate.execute("""
+                    insert into brand_owner_conflict_upgrade_test.users(id, auth_subject, email) values
+                    ('00000000-0000-7000-8000-000000000011', 'multi-owner-upgrade-user', 'owner@example.invalid');
+                    insert into brand_owner_conflict_upgrade_test.brands(id, slug, name, status) values
+                    ('00000000-0000-7000-8000-000000000012', 'owner-brand-a', 'Owner brand A', 'ACTIVE'),
+                    ('00000000-0000-7000-8000-000000000013', 'owner-brand-b', 'Owner brand B', 'ACTIVE');
+                    insert into brand_owner_conflict_upgrade_test.brand_members(id, brand_id, user_id, role) values
+                    ('00000000-0000-7000-8000-000000000014', '00000000-0000-7000-8000-000000000012',
+                     '00000000-0000-7000-8000-000000000011', 'OWNER'),
+                    ('00000000-0000-7000-8000-000000000015', '00000000-0000-7000-8000-000000000013',
+                     '00000000-0000-7000-8000-000000000011', 'OWNER');
+                    """);
+
+            assertThatThrownBy(() -> Flyway.configure().dataSource(dataSource).schemas(schema)
+                    .defaultSchema(schema).load().migrate())
+                    .hasStackTraceContaining("V12 would remove the last OWNER");
+            assertThat(jdbcTemplate.queryForObject("select count(*) from brand_owner_conflict_upgrade_test.brand_members",
+                    Integer.class)).isEqualTo(2);
+        } finally {
+            jdbcTemplate.execute("drop schema if exists brand_owner_conflict_upgrade_test cascade");
+        }
     }
 
     @Test

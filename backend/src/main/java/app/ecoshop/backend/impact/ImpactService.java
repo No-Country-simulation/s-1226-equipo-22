@@ -64,6 +64,12 @@ public class ImpactService {
         if (!Boolean.TRUE.equals(current)) persist(calculate(productId, country, version), signature);
     }
 
+    /** Remove a product's calculated results inside the caller's product-deletion transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteForProduct(UUID productId) {
+        db.update("delete from product_impact where product_id = ?", productId);
+    }
+
     @Transactional
     public int activateAndRecalculate(String version) {
         // Serialize activation with other activations before changing the unique active set.

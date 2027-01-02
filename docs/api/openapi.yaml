@@ -1,14 +1,16 @@
 openapi: 3.1.0
 info:
   title: EcoShop API
-  version: 1.5.0
+  version: 1.6.0
   description: >
     Contrato del backend. Incluye health y sobre de error común (issue #4), identidad
     CUSTOMER con JWT de Auth0: perfil y direcciones propias (issue #7), cotización previa
     de checkout de solo lectura (issue #31), creación del pedido PENDING_PAYMENT con pago
     seguro mediante Mercado Pago (issue #18), verificación bajo demanda del pago con
     protección de pagos tardíos sin stock (issue #18) y revisión administrativa de
-    certificaciones y documentos privados (issue #14), y contacto persistido con correo transaccional (issue #21).
+    certificaciones y documentos privados (issue #14), contacto persistido con correo transaccional (issue #21)
+    y el catálogo administrativo: registro y aprobación de empresas, y CRUD de marcas,
+    productos, variantes, precios e insumos de impacto (issue #45).
 servers:
   - url: http://localhost:8080
     description: Local
@@ -30,6 +32,15 @@ tags:
     description: Certificaciones de marcas, revisión administrativa y acceso temporal a documentos privados (issue #14).
   - name: support
     description: Contacto humano persistido y cierre administrativo con correo transaccional (issue #21).
+  - name: brand-catalog
+    description: >
+      Catálogo administrativo de la marca: registro y perfil, tarifas de envío, miembros e
+      invitaciones, y CRUD de productos, variantes, precios e insumos de impacto (issue #45).
+      La marca se resuelve por pertenencia; el PLATFORM_ADMIN puede operar sobre cualquier marca.
+  - name: admin-catalog
+    description: >
+      Catálogo administrativo de la plataforma (issue #45): registro y aprobación de empresas y
+      CRUD completo sobre marcas y productos de cualquier marca. Requiere PLATFORM_ADMIN.
 paths:
   /api/v1/brand/certifications:
     get:
@@ -255,6 +266,7 @@ paths:
   /api/v1/brand/products/{id}/impact-preview:
     get:
       summary: Calcula el impacto sin persistirlo
+      description: Requiere ser miembro de la marca del producto o PLATFORM_ADMIN. Solo lectura, no persiste el resultado.
       security: [{bearerAuth: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -273,6 +285,7 @@ paths:
   /api/v1/brand/products/{id}/impact:
     post:
       summary: Calcula y publica el impacto
+      description: Requiere ser miembro de la marca del producto o PLATFORM_ADMIN. Persiste el resultado en product_impact.
       security: [{bearerAuth: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1098,6 +1111,893 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/brand/registrations:
+    post:
+      tags: [brand-catalog]
+      operationId: registerBrand
+      summary: Registra una empresa y la deja pendiente de aprobación
+      description: >
+        Crea la marca en PENDING_APPROVAL y da de alta al llamador como OWNER (ARCHITECTURE §3.3, §13.2).
+        El slug es único global; si se omite se deriva del nombre y queda inmutable tras la creación.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BrandRegistration"}
+      responses:
+        "201":
+          description: Marca registrada pendiente de aprobación
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "409": {$ref: "#/components/responses/SlugAlreadyExists"}
+  /api/v1/brand:
+    get:
+      tags: [brand-catalog]
+      operationId: getBrandProfile
+      summary: Perfil de la marca del usuario autenticado
+      description: La marca se resuelve por pertenencia (brand_members); no se acepta brand_id del cliente.
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Marca del usuario
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/BrandNotFound"}
+    put:
+      tags: [brand-catalog]
+      operationId: updateBrandProfile
+      summary: Actualiza el perfil de la marca del usuario autenticado
+      description: El slug no se modifica; el estado de la marca solo lo cambia PLATFORM_ADMIN en /admin/brands/{id}.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BrandUpdate"}
+      responses:
+        "200":
+          description: Marca actualizada
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/BrandNotFound"}
+  /api/v1/brand/shipping-rates:
+    get:
+      tags: [brand-catalog]
+      operationId: listBrandShippingRates
+      summary: Lista las tarifas de envío de la marca
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Tarifas por país
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ShippingRateView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    put:
+      tags: [brand-catalog]
+      operationId: replaceBrandShippingRates
+      summary: Reemplaza las tarifas de envío de la marca
+      description: >
+        Acepta países ISO 3166-1 alfa-2 sin duplicados y montos no negativos. Si hay productos
+        ACTIVE, la operación no puede quitar la tarifa del país habilitado; responde
+        400 PRODUCT_VALIDATION_FAILED y conserva las tarifas actuales.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RatesRequest"}
+      responses:
+        "200":
+          description: Tarifas guardadas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ShippingRateView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+  /api/v1/brand/members:
+    get:
+      tags: [brand-catalog]
+      operationId: listBrandMembers
+      summary: Lista miembros e invitaciones vigentes de la marca
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Miembros e invitaciones
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MembersView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+  /api/v1/brand/members/invitations:
+    post:
+      tags: [brand-catalog]
+      operationId: inviteBrandMember
+      summary: Invita a un miembro o promueve a un MANAGER a OWNER
+      description: >
+        Emite una invitación con token de un solo uso (TTL 7 días); solo se persiste token_hash.
+        El token en claro se devuelve una única vez en la respuesta (requisito de la demo). Si el
+        correo ya pertenece a un MANAGER de esta marca, se permite emitir una invitación OWNER
+        para promoverlo. Cualquier otra membresía existente en la marca responde 409 INVALID_BRAND_STATE.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/InvitationCreate"}
+      responses:
+        "201":
+          description: Invitación creada
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/InvitationView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/InvalidBrandState"}
+  /api/v1/invitations/{token}/accept:
+    post:
+      tags: [brand-catalog]
+      operationId: acceptBrandInvitation
+      summary: Acepta una invitación de marca
+      description: >
+        El correo de la cuenta autenticada debe coincidir con el de la invitación. Una invitación
+        ya aceptada o expirada responde 409; un token desconocido responde 404. La plataforma
+        admite una sola marca por cuenta (coherente con la resolución de la marca por pertenencia),
+        por lo que aceptar una invitación cuando la cuenta ya pertenece a otra marca responde
+        409 INVALID_BRAND_STATE sin crear la membresía. En la misma marca, aceptar el rol actual
+        conserva la membresía; una invitación OWNER promueve a un MANAGER a OWNER. Una invitación
+        MANAGER no degrada a un OWNER y responde 409 INVALID_BRAND_STATE.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Membresía concedida
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/InvitationAcceptance"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/InvitationEmailMismatch"}
+        "404": {$ref: "#/components/responses/ResourceNotFound"}
+        "409": {$ref: "#/components/responses/InvalidBrandState"}
+  /api/v1/brand/products:
+    get:
+      tags: [brand-catalog]
+      operationId: listBrandProducts
+      summary: Lista los productos de la marca del usuario autenticado
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: {type: string, enum: [DRAFT, ACTIVE, ARCHIVED]}
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Productos de la marca
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [brand-catalog]
+      operationId: createBrandProduct
+      summary: Crea un producto en borrador
+      description: El slug es único global; si se omite se deriva del nombre. El producto nace en DRAFT.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProductCreate"}
+      responses:
+        "201":
+          description: Producto creado en DRAFT
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/SlugAlreadyExists"}
+  /api/v1/brand/products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [brand-catalog]
+      operationId: getBrandProduct
+      summary: Obtiene un producto de la marca
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Producto
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+    patch:
+      tags: [brand-catalog]
+      operationId: updateBrandProduct
+      summary: Actualiza los campos de un producto en borrador o archivado
+      description: No modifica el slug ni el estado. El contenido editorial (nombre, descripción, categoría) y los insumos ambientales requieren DRAFT o ARCHIVED; las variantes (SKU), sus precios y las imágenes sí se gestionan con el producto ACTIVE.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProductUpdate"}
+      responses:
+        "200":
+          description: Producto actualizado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+    delete:
+      tags: [brand-catalog]
+      operationId: deleteBrandProduct
+      summary: Elimina un producto en borrador
+      description: Solo se permite eliminar borradores sin referencias; otro estado u órdenes asociadas responden 409.
+      security: [{bearerAuth: []}]
+      responses:
+        "204": {description: Producto eliminado}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/brand/products/{id}/impact-inputs:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      tags: [brand-catalog]
+      operationId: setBrandProductImpactInputs
+      summary: Reemplaza los insumos de impacto del producto
+      description: >
+        Escribe solo los campos de entrada de ARCHITECTURE §9.1. El resultado (product_impact) se
+        recalcula únicamente al publicar, vía ImpactService; esta ruta no escribe el impacto.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ImpactInputs"}
+      responses:
+        "200":
+          description: Producto con los insumos actualizados
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/brand/products/{id}/images:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      tags: [brand-catalog]
+      operationId: replaceBrandProductImages
+      summary: Reemplaza las imágenes del producto
+      description: Solo referencias (file_id, file_path); la subida a ImageKit corresponde al issue #46. Se permite con el producto ACTIVE o ARCHIVED; con el producto ACTIVE no se admite dejarlo sin imágenes (400 PRODUCT_VALIDATION_FAILED).
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ImagesRequest"}
+      responses:
+        "200":
+          description: Producto con las imágenes reemplazadas
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+  /api/v1/brand/products/{id}/publish:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [brand-catalog]
+      operationId: publishBrandProduct
+      summary: Publica un producto en borrador
+      description: >
+        Valida las invariantes de ARCHITECTURE §7.1, exige la marca aprobada y calcula el impacto
+        antes de pasar a ACTIVE. Si falta algún requisito responde 400 PRODUCT_VALIDATION_FAILED
+        con la lista de incumplimientos en details.
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Producto publicado (ACTIVE)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/ProductValidationFailed"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+  /api/v1/brand/products/{id}/archive:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [brand-catalog]
+      operationId: archiveBrandProduct
+      summary: Archiva un producto en borrador o activo
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Producto archivado (ARCHIVED)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/brand/products/{id}/reopen:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [brand-catalog]
+      operationId: reopenBrandProduct
+      summary: Reabre un producto archivado como borrador
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Producto en DRAFT
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/brand/products/{id}/skus:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [brand-catalog]
+      operationId: createBrandProductSku
+      summary: Crea una variante (SKU) del producto
+      description: El sku_code es único global. El stock inicial no puede ser negativo. Se permite con el producto ACTIVE o ARCHIVED.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SkuCreate"}
+      responses:
+        "201":
+          description: SKU creado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SkuView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/SkuCodeAlreadyExists"}
+  /api/v1/brand/skus/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    patch:
+      tags: [brand-catalog]
+      operationId: updateBrandSku
+      summary: Actualiza los atributos o el estado de un SKU
+      description: Se permite con el producto ACTIVE o ARCHIVED.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SkuUpdate"}
+      responses:
+        "200":
+          description: SKU actualizado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SkuView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ResourceNotFound"}
+    delete:
+      tags: [brand-catalog]
+      operationId: deleteBrandSku
+      summary: Elimina un SKU
+      description: Un SKU con pedidos o reservas asociadas no se puede eliminar (409). Se permite con el producto ACTIVE o ARCHIVED.
+      security: [{bearerAuth: []}]
+      responses:
+        "204": {description: SKU eliminado}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ResourceNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/brand/skus/{id}/prices:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      tags: [brand-catalog]
+      operationId: replaceBrandSkuPrices
+      summary: Reemplaza los precios por país de un SKU
+      description: Cada precio requiere country, currency y amount no negativo; no se admiten países duplicados. Se permite con el producto ACTIVE o ARCHIVED; dejar un producto ACTIVE sin ningún SKU con precio en el país habilitado responde 400 PRODUCT_VALIDATION_FAILED.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PricesRequest"}
+      responses:
+        "200":
+          description: SKU con los precios actualizados
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SkuView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ResourceNotFound"}
+  /api/v1/admin/brands:
+    post:
+      tags: [admin-catalog]
+      operationId: adminCreateBrand
+      summary: Crea una empresa desde la plataforma
+      description: >
+        Crea la marca en ACTIVE y emite una invitación OWNER cuyo token se devuelve una única vez.
+        owner_email es obligatorio para que la marca tenga una persona propietaria. Requiere PLATFORM_ADMIN.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BrandCreate"}
+      responses:
+        "201":
+          description: Marca creada
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandCreated"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/SlugAlreadyExists"}
+    get:
+      tags: [admin-catalog]
+      operationId: adminListBrands
+      summary: Lista las empresas de la plataforma
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: {type: string, enum: [PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED]}
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Empresas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/BrandView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+  /api/v1/admin/brands/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [admin-catalog]
+      operationId: adminGetBrand
+      summary: Obtiene una empresa por identificador
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Empresa
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/BrandNotFound"}
+    patch:
+      tags: [admin-catalog]
+      operationId: adminUpdateBrand
+      summary: Actualiza una empresa o ejecuta una transición de estado
+      description: >
+        Permite aprobar (PENDING_APPROVAL→ACTIVE), rechazar (→REJECTED) o suspender (→SUSPENDED)
+        según la máquina de estados de marca. Una transición no permitida responde 409 INVALID_BRAND_STATE.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BrandUpdate"}
+      responses:
+        "200":
+          description: Empresa actualizada
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/BrandNotFound"}
+        "409": {$ref: "#/components/responses/InvalidBrandState"}
+  /api/v1/admin/brands/{id}/products:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [admin-catalog]
+      operationId: adminListBrandProducts
+      summary: Lista los productos de una empresa
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: {type: string, enum: [DRAFT, ACTIVE, ARCHIVED]}
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Productos de la empresa
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    post:
+      tags: [admin-catalog]
+      operationId: adminCreateBrandProduct
+      summary: Crea un producto en una empresa concreta
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProductCreate"}
+      responses:
+        "201":
+          description: Producto creado en DRAFT
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/BrandNotFound"}
+        "409": {$ref: "#/components/responses/SlugAlreadyExists"}
+  /api/v1/admin/products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [admin-catalog]
+      operationId: adminGetProduct
+      summary: Obtiene un producto de cualquier marca
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Producto
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+    patch:
+      tags: [admin-catalog]
+      operationId: adminUpdateProduct
+      summary: Actualiza un producto de cualquier marca
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ProductUpdate"}
+      responses:
+        "200":
+          description: Producto actualizado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+    delete:
+      tags: [admin-catalog]
+      operationId: adminDeleteProduct
+      summary: Elimina un producto en borrador de cualquier marca
+      security: [{bearerAuth: []}]
+      responses:
+        "204": {description: Producto eliminado}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/admin/products/{id}/impact-inputs:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      tags: [admin-catalog]
+      operationId: adminSetProductImpactInputs
+      summary: Reemplaza los insumos de impacto de un producto
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ImpactInputs"}
+      responses:
+        "200":
+          description: Producto con los insumos actualizados
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/admin/products/{id}/images:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      tags: [admin-catalog]
+      operationId: adminReplaceProductImages
+      summary: Reemplaza las imágenes de un producto
+      description: Se permite con el producto ACTIVE o ARCHIVED.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ImagesRequest"}
+      responses:
+        "200":
+          description: Producto con las imágenes reemplazadas
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+  /api/v1/admin/products/{id}/publish:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [admin-catalog]
+      operationId: adminPublishProduct
+      summary: Publica un producto de cualquier marca
+      description: Aplica las mismas invariantes de ARCHITECTURE §7.1 que la ruta de marca.
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Producto publicado (ACTIVE)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "400": {$ref: "#/components/responses/ProductValidationFailed"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+  /api/v1/admin/products/{id}/archive:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [admin-catalog]
+      operationId: adminArchiveProduct
+      summary: Archiva un producto de cualquier marca
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Producto archivado (ARCHIVED)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/admin/products/{id}/reopen:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [admin-catalog]
+      operationId: adminReopenProduct
+      summary: Reabre un producto archivado como borrador
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Producto en DRAFT
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProductView"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/admin/products/{id}/skus:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [admin-catalog]
+      operationId: adminCreateProductSku
+      summary: Crea una variante (SKU) del producto
+      description: Se permite con el producto ACTIVE o ARCHIVED.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SkuCreate"}
+      responses:
+        "201":
+          description: SKU creado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SkuView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ProductNotFound"}
+        "409": {$ref: "#/components/responses/SkuCodeAlreadyExists"}
+  /api/v1/admin/skus/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    patch:
+      tags: [admin-catalog]
+      operationId: adminUpdateSku
+      summary: Actualiza los atributos o el estado de un SKU
+      description: Se permite con el producto ACTIVE o ARCHIVED; desactivar el último SKU activo de un producto ACTIVE responde 400 PRODUCT_VALIDATION_FAILED.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SkuUpdate"}
+      responses:
+        "200":
+          description: SKU actualizado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SkuView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ResourceNotFound"}
+    delete:
+      tags: [admin-catalog]
+      operationId: adminDeleteSku
+      summary: Elimina un SKU
+      description: Un SKU con pedidos o reservas asociadas no se puede eliminar (409). Se permite con el producto ACTIVE o ARCHIVED; eliminar el último SKU activo de un producto ACTIVE responde 400 PRODUCT_VALIDATION_FAILED.
+      security: [{bearerAuth: []}]
+      responses:
+        "204": {description: SKU eliminado}
+        "400": {$ref: "#/components/responses/ProductValidationFailed"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ResourceNotFound"}
+        "409": {$ref: "#/components/responses/InvalidProductState"}
+  /api/v1/admin/skus/{id}/prices:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      tags: [admin-catalog]
+      operationId: adminReplaceSkuPrices
+      summary: Reemplaza los precios por país de un SKU
+      description: Se permite con el producto ACTIVE o ARCHIVED; dejar un producto ACTIVE sin ningún SKU con precio en el país habilitado responde 400 PRODUCT_VALIDATION_FAILED.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PricesRequest"}
+      responses:
+        "200":
+          description: SKU con los precios actualizados
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SkuView"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/ResourceNotFound"}
 components:
   securitySchemes:
     buildKey:
@@ -1421,6 +2321,112 @@ components:
             error:
               code: PERSISTENCE_ERROR
               message: A persistence error occurred.
+    BrandNotFound:
+      description: La marca no existe o no es visible para el llamador
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: BRAND_NOT_FOUND
+              message: Brand not found.
+    ProductNotFound:
+      description: El producto no existe o no pertenece a una marca del llamador
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: PRODUCT_NOT_FOUND
+              message: Product not found.
+    ResourceNotFound:
+      description: El recurso solicitado (por ejemplo un SKU o una invitación) no existe
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: RESOURCE_NOT_FOUND
+              message: SKU not found.
+    ProductValidationFailed:
+      description: >
+        El producto no cumple las invariantes de publicación de ARCHITECTURE §7.1. `details`
+        enumera cada incumplimiento con su `field` y `message`.
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: PRODUCT_VALIDATION_FAILED
+              message: El producto no cumple las invariantes de publicación.
+              details:
+                - {field: brand_status, message: La marca requiere aprobación de plataforma antes de publicar.}
+                - {field: images, message: Se requiere al menos una imagen con texto alternativo.}
+                - {field: skus, message: Se requiere al menos un SKU activo con precio en el país habilitado.}
+                - {field: shipping_rates, message: Falta la tarifa de envío de la marca para el país.}
+    InvalidProductState:
+      description: La acción no es válida para el estado actual del producto o la referencia lo bloquea
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: INVALID_PRODUCT_STATE
+              message: Solo los borradores se pueden eliminar.
+    InvalidBrandState:
+      description: La transición de estado de la marca o de la invitación no es válida
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: INVALID_BRAND_STATE
+              message: La invitación ya fue aceptada.
+    SlugAlreadyExists:
+      description: El slug de marca o de producto ya está en uso
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: SLUG_ALREADY_EXISTS
+              message: Slug already exists.
+    SkuCodeAlreadyExists:
+      description: El sku_code ya está en uso
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: SKU_CODE_ALREADY_EXISTS
+              message: SKU code already exists.
+    InvitationEmailMismatch:
+      description: El correo de la cuenta autenticada no coincide con el de la invitación
+      headers:
+        X-Request-Id: {schema: {type: string}}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            error:
+              code: INVITATION_EMAIL_MISMATCH
+              message: The invitation does not belong to this account.
   schemas:
     SupportSubmission:
       type: object
@@ -2118,3 +3124,298 @@ components:
         updated_at:
           type: string
           format: date-time
+    BrandRegistration:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          maxLength: 120
+        slug:
+          type: [string, 'null']
+          description: Opcional; si se omite se deriva del nombre y queda inmutable tras la creación.
+        description: {type: [string, 'null']}
+        logo_file_id: {type: [string, 'null']}
+        logo_path: {type: [string, 'null']}
+    BrandCreate:
+      type: object
+      required: [name, owner_email]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          maxLength: 120
+        slug: {type: [string, 'null']}
+        description: {type: [string, 'null']}
+        logo_file_id: {type: [string, 'null']}
+        logo_path: {type: [string, 'null']}
+        owner_email:
+          type: string
+          format: email
+          minLength: 3
+          description: Correo de la persona invitada como OWNER; la invitación se devuelve una única vez.
+    BrandUpdate:
+      type: object
+      properties:
+        name: {type: [string, 'null']}
+        description: {type: [string, 'null']}
+        logo_file_id: {type: [string, 'null']}
+        logo_path: {type: [string, 'null']}
+        status:
+          type: [string, 'null']
+          enum: [PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED, null]
+          description: Solo PLATFORM_ADMIN; debe ser una transición de estado válida.
+    BrandView:
+      type: object
+      required: [id, slug, name, status, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        description: {type: [string, 'null']}
+        logo_file_id: {type: [string, 'null']}
+        logo_path: {type: [string, 'null']}
+        status: {type: string, enum: [PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    BrandCreated:
+      type: object
+      required: [brand]
+      properties:
+        brand: {$ref: "#/components/schemas/BrandView"}
+        owner_invitation:
+          description: Presente solo si la creación incluyó owner_email.
+          $ref: "#/components/schemas/InvitationView"
+    ShippingRateView:
+      type: object
+      required: [id, country, amount]
+      properties:
+        id: {type: string, format: uuid}
+        country: {type: string, description: ISO 3166-1 alfa-2.}
+        amount: {type: string, description: Importe decimal como cadena.}
+        free_over: {type: [string, 'null'], description: Umbral de envío gratis o null.}
+    RateInput:
+      type: object
+      required: [country, amount]
+      properties:
+        country: {type: string, pattern: '^[A-Za-z]{2}$'}
+        amount: {type: number, minimum: 0}
+        free_over: {type: [number, 'null'], minimum: 0}
+    RatesRequest:
+      type: object
+      required: [rates]
+      properties:
+        rates:
+          type: array
+          items: {$ref: "#/components/schemas/RateInput"}
+    MemberView:
+      type: object
+      required: [id, user_id, role, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        email: {type: [string, 'null'], format: email}
+        display_name: {type: [string, 'null']}
+        role: {type: string, enum: [OWNER, MANAGER]}
+        created_at: {type: string, format: date-time}
+    MembersView:
+      type: object
+      required: [members, invitations]
+      properties:
+        members:
+          type: array
+          items: {$ref: "#/components/schemas/MemberView"}
+        invitations:
+          type: array
+          items: {$ref: "#/components/schemas/InvitationView"}
+    InvitationCreate:
+      type: object
+      required: [email, role]
+      properties:
+        email: {type: string, format: email}
+        role: {type: string, enum: [OWNER, MANAGER]}
+    InvitationView:
+      type: object
+      required: [id, email, role, expires_at]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, format: email}
+        role: {type: string, enum: [OWNER, MANAGER]}
+        token:
+          type: [string, 'null']
+          description: Token en claro de un solo uso; presente solo al emitir la invitación.
+        expires_at: {type: string, format: date-time}
+    InvitationAcceptance:
+      type: object
+      required: [brand_id, role]
+      properties:
+        brand_id: {type: string, format: uuid}
+        role: {type: string, enum: [OWNER, MANAGER]}
+    ProductCreate:
+      type: object
+      required: [name, category_id]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          maxLength: 200
+        slug:
+          type: [string, 'null']
+          description: Opcional; si se omite se deriva del nombre.
+        description: {type: [string, 'null']}
+        category_id: {type: string, format: uuid}
+    ProductUpdate:
+      type: object
+      properties:
+        name: {type: [string, 'null']}
+        description: {type: [string, 'null']}
+        category_id: {type: [string, 'null'], format: uuid}
+    MaterialInput:
+      type: object
+      required: [material_code, mass_kg]
+      properties:
+        material_code: {type: string}
+        mass_kg: {type: number, exclusiveMinimum: 0, multipleOf: 0.001}
+    MaterialView:
+      type: object
+      required: [material_code, name, mass_kg, packaging]
+      properties:
+        material_code: {type: string}
+        name: {type: string}
+        mass_kg: {type: [string, 'null']}
+        packaging: {type: boolean}
+    ImpactInputs:
+      type: object
+      required: [materials, origin_country, transport_mode, no_packaging]
+      properties:
+        materials:
+          type: array
+          minItems: 1
+          items: {$ref: "#/components/schemas/MaterialInput"}
+        packaging:
+          type: array
+          items: {$ref: "#/components/schemas/MaterialInput"}
+          description: Obligatorio salvo que no_packaging sea true.
+        origin_country: {type: string, pattern: '^[A-Za-z]{2}$'}
+        transport_mode: {type: string, enum: [ROAD, SEA, AIR, RAIL]}
+        no_packaging: {type: boolean}
+        declared_footprint_kg_co2e:
+          type: [number, 'null']
+          description: Huella declarada antes del transporte; alternativa al cálculo por materiales.
+    ImageInput:
+      type: object
+      required: [file_id, file_path, alt]
+      properties:
+        file_id: {type: string}
+        file_path: {type: string}
+        width: {type: [integer, 'null']}
+        height: {type: [integer, 'null']}
+        alt: {type: string, description: Texto alternativo; obligatorio para publicar.}
+        position: {type: [integer, 'null']}
+    ImagesRequest:
+      type: object
+      required: [images]
+      properties:
+        images:
+          type: array
+          items: {$ref: "#/components/schemas/ImageInput"}
+    ImageView:
+      type: object
+      required: [id, file_id, file_path, alt, position]
+      properties:
+        id: {type: string, format: uuid}
+        file_id: {type: string}
+        file_path: {type: string}
+        width: {type: [integer, 'null']}
+        height: {type: [integer, 'null']}
+        alt: {type: string}
+        position: {type: integer}
+    PriceInput:
+      type: object
+      required: [country, currency, amount]
+      properties:
+        country: {type: string, pattern: '^[A-Za-z]{2}$'}
+        currency: {type: string}
+        amount: {type: number, minimum: 0}
+    PricesRequest:
+      type: object
+      required: [prices]
+      properties:
+        prices:
+          type: array
+          items: {$ref: "#/components/schemas/PriceInput"}
+    PriceView:
+      type: object
+      required: [country, currency, amount]
+      properties:
+        country: {type: string}
+        currency: {type: string}
+        amount: {type: string, description: Importe decimal como cadena.}
+    SkuCreate:
+      type: object
+      required: [sku_code]
+      properties:
+        sku_code: {type: string, description: Único global.}
+        attributes:
+          type: object
+          additionalProperties: true
+        stock_on_hand: {type: integer, minimum: 0}
+        active: {type: boolean}
+        prices:
+          type: array
+          items: {$ref: "#/components/schemas/PriceInput"}
+    SkuUpdate:
+      type: object
+      properties:
+        attributes:
+          type: [object, 'null']
+          additionalProperties: true
+        active: {type: [boolean, 'null']}
+    SkuView:
+      type: object
+      required: [id, sku_code, active, stock_on_hand, stock_reserved, available_quantity, prices]
+      properties:
+        id: {type: string, format: uuid}
+        sku_code: {type: string}
+        attributes:
+          type: object
+          additionalProperties: true
+        active: {type: boolean}
+        stock_on_hand: {type: integer}
+        stock_reserved: {type: integer}
+        available_quantity:
+          type: integer
+          description: stock_on_hand menos stock_reserved.
+        prices:
+          type: array
+          items: {$ref: "#/components/schemas/PriceView"}
+    ProductView:
+      type: object
+      required: [id, brand_id, slug, name, status, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        brand_id: {type: string, format: uuid}
+        category_id: {type: [string, 'null'], format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        description: {type: [string, 'null']}
+        status: {type: string, enum: [DRAFT, ACTIVE, ARCHIVED]}
+        origin_country: {type: [string, 'null']}
+        transport_mode: {type: [string, 'null'], enum: [ROAD, SEA, AIR, RAIL, null]}
+        no_packaging: {type: boolean}
+        declared_footprint_kg_co2e: {type: [string, 'null']}
+        materials:
+          type: array
+          items: {$ref: "#/components/schemas/MaterialView"}
+        images:
+          type: array
+          items: {$ref: "#/components/schemas/ImageView"}
+        skus:
+          type: array
+          items: {$ref: "#/components/schemas/SkuView"}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}

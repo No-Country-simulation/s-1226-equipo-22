@@ -2,6 +2,7 @@ package app.ecoshop.backend.impact;
 
 import app.ecoshop.backend.error.ApiException;
 import app.ecoshop.backend.error.ErrorCode;
+import app.ecoshop.backend.identity.User;
 import app.ecoshop.backend.identity.UserService;
 import app.ecoshop.backend.security.CurrentUserProvider;
 import java.util.UUID;
@@ -49,12 +50,14 @@ public class ImpactController {
 
     public record Recalculation(int products) {}
 
+    /** El PLATFORM_ADMIN gestiona los productos de cualquier marca (ARCHITECTURE §13.2). */
     private void requireBrandProduct(UUID product) {
-        UUID user = users.getProfile(current.requireCurrentUser()).id();
+        User user = users.getProfile(current.requireCurrentUser());
         Integer count = db.queryForObject("""
-                select count(*) from products p join brand_members m on m.brand_id = p.brand_id
-                where p.id = ? and m.user_id = ?
-                """, Integer.class, product, user);
+                select count(*) from products p
+                where p.id = ? and (? or exists (
+                select 1 from brand_members m where m.brand_id = p.brand_id and m.user_id = ?))
+                """, Integer.class, product, user.platformAdmin(), user.id());
         if (count == null || count == 0) throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND,
                 HttpStatus.NOT_FOUND, "Product not found.");
     }
