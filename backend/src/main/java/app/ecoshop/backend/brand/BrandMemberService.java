@@ -112,8 +112,11 @@ public class BrandMemberService {
     public InvitationAcceptance accept(CurrentUser current, String token) {
         User user = users.ensureProfile(current);
         if (blank(token)) throw BrandAccess.invitationNotFound();
+        // Lock the single-use invitation until its membership insert and accepted_at update commit;
+        // another account presenting the same token then observes the accepted state.
         List<InvitationRow> rows = db.query("""
-                select id, brand_id, email, role, expires_at, accepted_at from brand_invitations where token_hash = ?
+                select id, brand_id, email, role, expires_at, accepted_at
+                from brand_invitations where token_hash = ? for update
                 """, (rs, n) -> new InvitationRow(rs.getObject("id", UUID.class),
                 rs.getObject("brand_id", UUID.class), rs.getString("email"), rs.getString("role"),
                 rs.getObject("expires_at", OffsetDateTime.class), rs.getTimestamp("accepted_at")),

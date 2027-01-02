@@ -263,6 +263,42 @@ class BrandAdminCatalogIntegrationTest {
     }
 
     @Test
+    void concurrentAcceptanceOfOneInvitationGrantsOnlyOneMembership() throws Exception {
+        String owner = tokenFor("auth0|brand-owner-concurrent-invite", "owner-invite@ecoshop.test");
+        registerProfile(owner);
+        mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Marca Invitación Única\"}"))
+                .andExpect(status().isCreated());
+        UUID brandId = query("select id from brands where slug = 'marca-invitacion-unica'", UUID.class);
+
+        String invitedEmail = "shared-invitee@ecoshop.test";
+        MvcResult invitation = mockMvc.perform(post("/api/v1/brand/members/invitations")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + invitedEmail + "\",\"role\":\"MANAGER\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        String invitationToken = field(invitation.getResponse().getContentAsString(), "token");
+
+        String firstAccount = tokenFor("auth0|invitee-first-account", invitedEmail);
+        String secondAccount = tokenFor("auth0|invitee-second-account", invitedEmail);
+        registerProfile(firstAccount);
+        registerProfile(secondAccount);
+
+        List<Integer> statuses = runConcurrently(
+                () -> mockMvc.perform(post("/api/v1/invitations/{token}/accept", invitationToken)
+                                .header(HttpHeaders.AUTHORIZATION, bearer(firstAccount)))
+                        .andReturn().getResponse().getStatus(),
+                () -> mockMvc.perform(post("/api/v1/invitations/{token}/accept", invitationToken)
+                                .header(HttpHeaders.AUTHORIZATION, bearer(secondAccount)))
+                        .andReturn().getResponse().getStatus());
+
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        assertThat(query("select count(*) from brand_members where brand_id = ?", Integer.class, brandId)).isEqualTo(1);
+        assertThat(query("select count(*) from brand_invitations where brand_id = ? and accepted_at is not null",
+                Integer.class, brandId)).isEqualTo(1);
+    }
+
+    @Test
     void acceptingInvitationWhenAlreadyInAnotherBrandIsRejected() throws Exception {
         // La cuenta ya es propietaria de su propia marca.
         String member = tokenFor("auth0|brand-member-h", "member-h@ecoshop.test");
@@ -464,9 +500,19 @@ class BrandAdminCatalogIntegrationTest {
                 .andExpect(status().isCreated());
         UUID draftId = query("select id from products where slug = 'borrador-efimero'", UUID.class);
 
+        mockMvc.perform(put("/api/v1/brand/products/{id}/impact-inputs", draftId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(impactInputsBody()))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/brand/products/{id}/impact", draftId)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)).param("country", "MX"))
+                .andExpect(status().isOk());
+        assertThat(query("select count(*) from product_impact where product_id = ?", Integer.class, draftId)).isEqualTo(1);
+
         mockMvc.perform(delete("/api/v1/brand/products/{id}", draftId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isNoContent());
+        assertThat(query("select count(*) from product_impact where product_id = ?", Integer.class, draftId)).isZero();
         mockMvc.perform(get("/api/v1/brand/products/{id}", draftId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isNotFound())

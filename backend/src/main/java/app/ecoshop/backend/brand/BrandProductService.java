@@ -164,7 +164,7 @@ public class BrandProductService {
                     List.of(detail("orders", references)));
         }
         db.update("delete from product_certifications where product_id = ?", productId);
-        db.update("delete from product_impact where product_id = ?", productId);
+        impact.deleteForProduct(productId);
         db.update("delete from product_images where product_id = ?", productId);
         db.update("delete from product_materials where product_id = ?", productId);
         db.update("delete from product_prices where sku_id in (select id from product_skus where product_id = ?)",
