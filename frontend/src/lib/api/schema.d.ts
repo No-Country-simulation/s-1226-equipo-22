@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/uploads/auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Firma una subida directa de imagen de producto a ImageKit
+         * @description Requiere una cuenta miembro de marca o PLATFORM_ADMIN. Si se indica product_id, comprueba acceso a ese producto. La clave privada nunca se devuelve.
+         */
+        post: operations["createImageKitUploadAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brand/orders": {
         parameters: {
             query?: never;
@@ -2210,6 +2230,33 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        ImageKitUploadAuthRequest: {
+            /** @constant */
+            purpose: "PRODUCT_IMAGE";
+            /**
+             * Format: uuid
+             * @description Opcional; si se envía
+             */
+            product_id?: string | null;
+        };
+        ImageKitUploadAuth: {
+            /** Format: uuid */
+            token: string;
+            /**
+             * Format: int64
+             * @description Expiración Unix UTC; por defecto 300 segundos.
+             */
+            expire: number;
+            signature: string;
+            publicKey: string;
+            /** @constant */
+            folder: "products";
+            /** @constant */
+            max_bytes: 5242880;
+            allowed_mime_types: ("image/jpeg" | "image/png" | "image/webp" | "image/avif")[];
+            /** @description Regla fija que también valida el tipo MIME y tamaño en ImageKit. */
+            checks: string;
+        };
         BrandRegistration: {
             name: string;
             /** @description Opcional; si se omite se deriva del nombre y queda inmutable tras la creación. */
@@ -3111,6 +3158,47 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    createImageKitUploadAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageKitUploadAuthRequest"];
+            };
+        };
+        responses: {
+            /** @description Parámetros temporales para una única subida de cliente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageKitUploadAuth"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Producto inexistente o ajeno */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Configuración de ImageKit incompleta */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listBrandOrders: {
         parameters: {
             query?: never;

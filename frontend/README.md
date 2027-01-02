@@ -16,7 +16,7 @@ Abrí http://localhost:3000. La portada sigue la referencia visual de EcoShop. L
 
 `/workspace` separa el registro de marcas, la gestión de la empresa propia y la administración de plataforma según los permisos que devuelve el Backend. Permite crear y publicar productos, editar el impacto, organizar la galería, administrar variantes, precios e inventario y revisar errores de validación. La publicación sigue requiriendo aprobación de la marca. Los clientes conservan su experiencia de cuenta y compra.
 
-Las imágenes existentes pueden registrarse con `file_id` y ruta/URL pública. Solo se guardan referencias y metadatos.
+Las imágenes pueden subirse directamente desde el navegador a ImageKit con credenciales de un solo uso firmadas por el Backend, o registrarse con `file_id` y ruta/URL pública existente. Solo se guardan referencias y metadatos. Cada archivo se valida como JPEG, PNG, WebP o AVIF y tiene un máximo de 5 MiB.
 
 ### Panel de operaciones (#26)
 
@@ -43,6 +43,7 @@ Copiá .env.example a .env.local antes de iniciar o compilar. Los valores NEXT_P
 - NEXT_PUBLIC_API_URL apunta a la raíz del backend y usa http://localhost:8080 por defecto.
 - `ECOSHOP_CATALOG_BUILD_KEY` es obligatorio durante `pnpm build`; debe coincidir con el secreto del Backend. Es una variable privada del entorno de compilación, nunca debe usar el prefijo `NEXT_PUBLIC_` ni formar parte del hosting estático.
 - NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT es el endpoint HTTPS público de ImageKit. Sin configuración, ProductImage muestra un marcador.
+- El Backend firma `POST /api/v1/uploads/auth`; configura allí `IMAGEKIT_PUBLIC_KEY` y `IMAGEKIT_PRIVATE_KEY`. La clave privada nunca debe llegar al navegador. `IMAGEKIT_UPLOAD_AUTH_TTL_SECONDS` usa 300 segundos por defecto y debe ser menor a 3600.
 - NEXT_PUBLIC_AUTH0_DOMAIN, NEXT_PUBLIC_AUTH0_CLIENT_ID y NEXT_PUBLIC_AUTH0_AUDIENCE son identificadores públicos del cliente SPA de Auth0; no son secretos y nunca deben contener credenciales. Sin ellos la aplicación compila y /account muestra «Cuenta no habilitada». El audience debe coincidir con el identificador de la API en Auth0. El despliegue se detalla en ../docs/runbooks/despliegue-identidad.md.
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` es la **site key pública** del widget Turnstile de Cloudflare y se incorpora al frontend durante el build. Créala en Cloudflare Turnstile y registra los hosts donde se publicará la tienda. No es la secret key: configura la secret key únicamente en Backend como `ECOSHOP_AGENT_TURNSTILE_SECRET`. Mientras falte la site key, la tienda y su navegación siguen disponibles y el widget explica que el chat todavía no está habilitado.
 - `NEXT_PUBLIC_AGENT_CONTACT_EMAIL` define el correo que se presenta cuando Backend ofrece contacto humano. El valor por defecto `ecoshop.marketplace@gmail.com` es el canal elegido para esta demo y también está registrado en `ARCHITECTURE.md` §12.2. El enlace abre el cliente de correo de la persona; EcoShop no envía ni confirma solicitudes.

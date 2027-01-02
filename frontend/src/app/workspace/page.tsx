@@ -412,6 +412,47 @@ function ImageGalleryEditor({ product, editable, api, onSaved, onError, onNotice
 }) {
   const [images, setImages] = useState<ImageInput[]>(() => (product.images ?? []).map(item => ({ file_id: item.file_id, file_path: item.file_path, width: item.width ?? undefined, height: item.height ?? undefined, alt: item.alt, position: item.position })));
   const [busy, setBusy] = useState(false);
+  async function uploadFiles(files: FileList | null) {
+    if (!files?.length) return;
+    const selected = [...files];
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+    const invalid = selected.find(file => !allowed.includes(file.type) || file.size > 5_242_880);
+    if (invalid) {
+      onError(`${invalid.name}: se admite JPEG, PNG, WebP o AVIF de hasta 5 MiB.`);
+      return;
+    }
+    setBusy(true); onError("");
+    try {
+      const uploaded: ImageInput[] = [];
+      for (const file of selected) {
+        const credentials = await api.imageUploadAuth(product.id);
+        if (!credentials.ok) throw new Error(credentials.error);
+        const payload = new FormData();
+        payload.set("file", file);
+        payload.set("fileName", file.name);
+        payload.set("token", credentials.data.token);
+        payload.set("expire", String(credentials.data.expire));
+        payload.set("signature", credentials.data.signature);
+        payload.set("publicKey", credentials.data.publicKey);
+        payload.set("folder", credentials.data.folder);
+        payload.set("checks", credentials.data.checks);
+        payload.set("useUniqueFileName", "true");
+        const response = await fetch("https://upload.imagekit.io/api/v1/files/upload", { method: "POST", body: payload });
+        const body = await response.json() as { fileId?: string; filePath?: string; width?: number; height?: number; message?: string };
+        if (!response.ok || !body.fileId || !body.filePath) {
+          throw new Error(body.message || `ImageKit no pudo subir ${file.name}.`);
+        }
+        uploaded.push({ file_id: body.fileId, file_path: body.filePath, width: body.width, height: body.height,
+          alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "), position: images.length + uploaded.length + 1 });
+      }
+      setImages(current => [...current, ...uploaded]);
+      onNotice(`${uploaded.length} imagen${uploaded.length === 1 ? "" : "es"} subida${uploaded.length === 1 ? "" : "s"} a ImageKit. Guarda la galería para asociarla al producto.`);
+    } catch (failure) {
+      onError(failure instanceof Error ? failure.message : "No se pudo subir la imagen a ImageKit.");
+    } finally {
+      setBusy(false);
+    }
+  }
   function setImage(index: number, key: keyof ImageInput, value: string | number | null) {
     setImages(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item));
   }
@@ -458,7 +499,12 @@ function ImageGalleryEditor({ product, editable, api, onSaved, onError, onNotice
           <div className={styles.imageFields}><strong>{index === 0 ? "Imagen principal" : `Imagen ${index + 1}`}</strong><code>{image.file_path}</code><label>Texto alternativo<input value={image.alt} onChange={event => setImage(index, "alt", event.target.value)} required disabled={!editable} /></label><div className={styles.actions}><button type="button" disabled={!editable || index === 0} onClick={() => move(index, -1)} aria-label={`Mover imagen ${index + 1} hacia arriba`}>Subir</button><button type="button" disabled={!editable || index === images.length - 1} onClick={() => move(index, 1)} aria-label={`Mover imagen ${index + 1} hacia abajo`}>Bajar</button><button type="button" className={styles.danger} disabled={!editable} onClick={() => setImages(current => current.filter((_, itemIndex) => itemIndex !== index))}>Quitar</button></div></div>
         </li>)}
       </ol>}
-      {editable && <form className={styles.addImageForm} onSubmit={event => void addExisting(event)}><h5>Registrar una imagen de ImageKit</h5><div className={styles.row}><label>file_id<input name="file_id" required /></label><label>Ruta o URL pública de ImageKit<input name="file_path" placeholder="/products/.../imagen.webp" required /></label></div><p className={styles.inlineHint}>Al guardar, EcoShop conserva el identificador y la ruta; no almacena la URL completa ni el archivo.</p><label>Texto alternativo<input name="alt" required maxLength={500} /></label><button type="submit">Agregar a la galería</button></form>}
+      {editable && <div className={styles.addImageForm}>
+        <h5>Subir imagen desde el dispositivo</h5>
+        <p className={styles.inlineHint}>JPEG, PNG, WebP o AVIF · máximo 5 MiB por archivo. La subida se realiza directamente a ImageKit.</p>
+        <label>Selecciona una o varias imágenes<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={busy} onChange={event => { void uploadFiles(event.currentTarget.files); event.currentTarget.value = ""; }} /></label>
+        <form onSubmit={event => void addExisting(event)}><h5>Registrar una imagen existente de ImageKit</h5><div className={styles.row}><label>file_id<input name="file_id" required /></label><label>Ruta o URL pública de ImageKit<input name="file_path" placeholder="/products/.../imagen.webp" required /></label></div><p className={styles.inlineHint}>Al guardar, EcoShop conserva solo el identificador y la ruta; no almacena la URL completa ni el archivo.</p><label>Texto alternativo<input name="alt" required maxLength={500} /></label><button type="submit">Agregar a la galería</button></form>
+      </div>}
       <button className={styles.primary} disabled={!editable || busy} onClick={() => void save()}>{busy ? "Procesando…" : "Guardar galería"}</button>
     </>}
   </section>;

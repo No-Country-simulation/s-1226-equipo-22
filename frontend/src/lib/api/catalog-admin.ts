@@ -11,6 +11,7 @@ export type MaterialInput = Schemas["MaterialInput"];
 export type ImageInput = Schemas["ImageInput"];
 export type SkuView = Schemas["SkuView"];
 export type ImpactResult = Schemas["ImpactResult"];
+export type ImageKitUploadAuth = Schemas["ImageKitUploadAuth"];
 
 export function createCatalogAdminApi(getToken: () => Promise<string>) {
   const client = createAuthedClient(getToken);
@@ -102,5 +103,8 @@ export function createCatalogAdminApi(getToken: () => Promise<string>) {
         params: { path: { id } }, body: { stock_on_hand: stockOnHand },
       })),
     categories: () => safe(() => client.GET("/api/v1/catalog/filters", { cache: "no-store" })),
+    imageUploadAuth: (productId?: string) => safe(() => client.POST("/api/v1/uploads/auth", {
+      body: { purpose: "PRODUCT_IMAGE", product_id: productId ?? null },
+    })),
   };
 }
