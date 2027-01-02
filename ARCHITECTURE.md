@@ -950,6 +950,8 @@ Auth0 solo identifica a la persona. Los roles viven en la base de datos:
 
 Los paneles se separan por función. La empresa registra su marca y espera la aprobación de plataforma antes de publicar productos. Sus miembros gestionan únicamente su propia marca. Plataforma administra el sitio, aprueba empresas y puede gestionar productos de cualquier marca. El cliente gestiona su cuenta y compras, con sesión obligatoria para comprar, sin funciones administrativas. El recorrido se entrega en #25, #45 y #15.
 
+Al aplicar V12, si una cuenta ya tiene membresías en varias marcas, se conserva la más antigua (`created_at`, con `id` como desempate) y se eliminan las demás filas de membresía antes de crear la unicidad por cuenta. Las marcas y sus demás datos no se eliminan.
+
 ### 13.3 Invitaciones de marca
 
 La gestión de miembros e invitaciones para el recorrido de catálogo se entrega en #45 y #25. La demo requiere una cuenta de marca habilitada. El token se guarda como hash único y cada token identifica una única invitación; la pertenencia resultante respeta la política de una marca por cuenta.
