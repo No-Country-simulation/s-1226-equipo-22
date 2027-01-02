@@ -130,24 +130,41 @@ public class BrandMemberService {
             throw BrandAccess.invalidBrandState("La invitación expiró.");
         if (user.email() == null || !user.email().equalsIgnoreCase(invitation.email()))
             throw BrandAccess.invitationEmailMismatch();
-        // La única marca por cuenta se garantiza con el índice único de brand_members(user_id):
-        // la inserción es atómica y, ante aceptaciones concurrentes de marcas distintas, solo una
-        // transacción confirma la membresía; la otra detecta el conflicto y se rechaza.
+        // La única marca por cuenta se garantiza con el índice único de brand_members(user_id).
         int inserted = db.update("""
                 insert into brand_members (id, brand_id, user_id, role) values (?, ?, ?, ?)
                 on conflict do nothing
                 """, UuidV7.generate(), invitation.brandId(), user.id(), invitation.role());
-        if (inserted == 0 && !Boolean.TRUE.equals(db.queryForObject(
-                "select exists (select 1 from brand_members where user_id = ? and brand_id = ?)",
-                Boolean.class, user.id(), invitation.brandId())))
-            throw BrandAccess.invalidBrandState("La cuenta ya pertenece a otra marca.");
+        String effectiveRole = invitation.role();
+        if (inserted == 0) {
+            List<MemberRow> memberships = db.query("""
+                    select brand_id, role from brand_members where user_id = ? for update
+                    """, (rs, n) -> new MemberRow(rs.getObject("brand_id", UUID.class), rs.getString("role")),
+                    user.id());
+            if (memberships.isEmpty() || !memberships.getFirst().brandId().equals(invitation.brandId()))
+                throw BrandAccess.invalidBrandState("La cuenta ya pertenece a otra marca.");
+
+            String currentRole = memberships.getFirst().role();
+            if ("OWNER".equals(currentRole) && "MANAGER".equals(invitation.role()))
+                throw BrandAccess.invalidBrandState("Una invitación MANAGER no puede degradar a un OWNER.");
+            if ("MANAGER".equals(currentRole) && "OWNER".equals(invitation.role())) {
+                db.update("update brand_members set role = 'OWNER' where user_id = ? and brand_id = ?",
+                        user.id(), invitation.brandId());
+                audit.record(user.id(), "BRAND_MEMBER_ROLE_CHANGED", "BRAND", invitation.brandId(),
+                        Map.of("from", currentRole, "to", "OWNER"));
+                effectiveRole = "OWNER";
+            } else {
+                effectiveRole = currentRole;
+            }
+        }
         db.update("update brand_invitations set accepted_at = now() where id = ?", invitation.id());
-        audit.record(user.id(), "INVITATION_ACCEPTED", "BRAND", invitation.brandId(), Map.of("role", invitation.role()));
-        return new InvitationAcceptance(invitation.brandId(), invitation.role());
+        audit.record(user.id(), "INVITATION_ACCEPTED", "BRAND", invitation.brandId(), Map.of("role", effectiveRole));
+        return new InvitationAcceptance(invitation.brandId(), effectiveRole);
     }
 
     private record InvitationRow(UUID id, UUID brandId, String email, String role, OffsetDateTime expiresAt,
             Timestamp acceptedAt) {}
+    private record MemberRow(UUID brandId, String role) {}
 
     private static String newToken() {
         byte[] bytes = new byte[32];

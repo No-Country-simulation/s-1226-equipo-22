@@ -1256,7 +1256,9 @@ paths:
         ya aceptada o expirada responde 409; un token desconocido responde 404. La plataforma
         admite una sola marca por cuenta (coherente con la resolución de la marca por pertenencia),
         por lo que aceptar una invitación cuando la cuenta ya pertenece a otra marca responde
-        409 INVALID_BRAND_STATE sin crear la membresía.
+        409 INVALID_BRAND_STATE sin crear la membresía. En la misma marca, aceptar el rol actual
+        conserva la membresía; una invitación OWNER promueve a un MANAGER a OWNER. Una invitación
+        MANAGER no degrada a un OWNER y responde 409 INVALID_BRAND_STATE.
       security: [{bearerAuth: []}]
       parameters:
         - name: token

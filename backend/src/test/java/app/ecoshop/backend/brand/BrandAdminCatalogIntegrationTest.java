@@ -299,6 +299,55 @@ class BrandAdminCatalogIntegrationTest {
     }
 
     @Test
+    void acceptingOwnerInvitationPromotesManagerAndManagerInvitationCannotDemoteOwner() throws Exception {
+        String owner = tokenFor("auth0|brand-owner-role-transition", "owner-role-transition@ecoshop.test");
+        registerProfile(owner);
+        mockMvc.perform(post("/api/v1/brand/registrations").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Marca Cambio de Rol\"}"))
+                .andExpect(status().isCreated());
+        UUID brandId = query("select id from brands where slug = 'marca-cambio-de-rol'", UUID.class);
+
+        String invitedEmail = "role-transition-member@ecoshop.test";
+        String managerToken = createInvitation(owner, invitedEmail, "MANAGER");
+        String sameManagerToken = createInvitation(owner, invitedEmail, "MANAGER");
+        String ownerToken = createInvitation(owner, invitedEmail, "OWNER");
+        String staleManagerToken = createInvitation(owner, invitedEmail, "MANAGER");
+
+        String member = tokenFor("auth0|member-role-transition", invitedEmail);
+        registerProfile(member);
+        mockMvc.perform(post("/api/v1/invitations/{token}/accept", managerToken)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(member)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("MANAGER"));
+        mockMvc.perform(post("/api/v1/invitations/{token}/accept", sameManagerToken)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(member)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("MANAGER"));
+
+        mockMvc.perform(post("/api/v1/invitations/{token}/accept", ownerToken)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(member)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("OWNER"));
+        UUID memberId = query("select id from users where auth_subject = 'auth0|member-role-transition'", UUID.class);
+        assertThat(query("select role from brand_members where brand_id = ? and user_id = ?",
+                String.class, brandId, memberId)).isEqualTo("OWNER");
+        assertThat(query("select metadata->>'role' from audit_log where actor_id = ? and action = 'INVITATION_ACCEPTED' "
+                        + "order by occurred_at desc limit 1", String.class, memberId)).isEqualTo("OWNER");
+        assertThat(query("select metadata->>'to' from audit_log where actor_id = ? "
+                        + "and action = 'BRAND_MEMBER_ROLE_CHANGED' order by occurred_at desc limit 1",
+                String.class, memberId)).isEqualTo("OWNER");
+        assertThat(query("select metadata->>'from' from audit_log where actor_id = ? "
+                        + "and action = 'BRAND_MEMBER_ROLE_CHANGED' order by occurred_at desc limit 1",
+                String.class, memberId)).isEqualTo("MANAGER");
+
+        mockMvc.perform(post("/api/v1/invitations/{token}/accept", staleManagerToken)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(member)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_BRAND_STATE"));
+        assertThat(query("select role from brand_members where brand_id = ? and user_id = ?",
+                String.class, brandId, memberId)).isEqualTo("OWNER");
+        assertThat(query("select count(*) from brand_invitations where brand_id = ? and email = ? "
+                        + "and role = 'MANAGER' and accepted_at is null", Integer.class, brandId, invitedEmail)).isEqualTo(1);
+    }
+
+    @Test
     void acceptingInvitationWhenAlreadyInAnotherBrandIsRejected() throws Exception {
         // La cuenta ya es propietaria de su propia marca.
         String member = tokenFor("auth0|brand-member-h", "member-h@ecoshop.test");
@@ -852,6 +901,15 @@ class BrandAdminCatalogIntegrationTest {
                         .content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    private String createInvitation(String owner, String email, String role) throws Exception {
+        MvcResult invitation = mockMvc.perform(post("/api/v1/brand/members/invitations")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"role\":\"" + role + "\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        return field(invitation.getResponse().getContentAsString(), "token");
     }
 
     /** El sku_code es único global; se deriva de la parte aleatoria del UUID v7 para no repetirlo entre pruebas. */

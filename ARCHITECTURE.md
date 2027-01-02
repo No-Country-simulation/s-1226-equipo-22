@@ -956,6 +956,8 @@ Al aplicar V12, se prioriza una membresía `OWNER` y después la más antigua (`
 
 La gestión de miembros e invitaciones para el recorrido de catálogo se entrega en #45 y #25. La demo requiere una cuenta de marca habilitada. El token se guarda como hash único y cada token identifica una única invitación; la pertenencia resultante respeta la política de una marca por cuenta.
 
+Si una cuenta ya pertenece a la marca al aceptar otra invitación, el mismo rol se conserva; `MANAGER` puede promoverse a `OWNER` con una invitación `OWNER`, pero nunca se degrada a un `OWNER` con una invitación `MANAGER`. La respuesta y la auditoría reflejan el rol persistido; la promoción registra `BRAND_MEMBER_ROLE_CHANGED`. Aceptar una invitación a otra marca sigue respondiendo `409 INVALID_BRAND_STATE`.
+
 ### 13.4 Seguridad de cuentas
 
 - Las cuentas CUSTOMER usan tokens de acceso de corta duración; el Backend valida la identidad y autoriza cada solicitud sobre datos propios.
