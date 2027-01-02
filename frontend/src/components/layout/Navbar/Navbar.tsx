@@ -22,6 +22,9 @@ export default function Navbar() {
   const menu = useRef<HTMLDialogElement>(null);
   const cart = useDemoCart();
   const { configured, authenticated, login, logout } = useAuth();
+  const visibleLinks = authenticated
+    ? [...links, { href: "/workspace", label: "Gestión" }]
+    : links;
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
@@ -35,7 +38,7 @@ export default function Navbar() {
           />
         </Link>
         <nav className={styles.desktop} aria-label="Navegación principal">
-          {links.map(({ href, label }) => (
+          {visibleLinks.map(({ href, label }) => (
             <Link
               key={href}
               href={href}
@@ -103,7 +106,7 @@ export default function Navbar() {
             Cerrar menú
           </button>
           <nav aria-label="Navegación móvil">
-            {links.map(({ href, label }) => (
+            {visibleLinks.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
