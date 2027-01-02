@@ -1191,7 +1191,10 @@ paths:
       tags: [brand-catalog]
       operationId: replaceBrandShippingRates
       summary: Reemplaza las tarifas de envío de la marca
-      description: Acepta países ISO 3166-1 alfa-2 sin duplicados y montos no negativos.
+      description: >
+        Acepta países ISO 3166-1 alfa-2 sin duplicados y montos no negativos. Si hay productos
+        ACTIVE, la operación no puede quitar la tarifa del país habilitado; responde
+        400 PRODUCT_VALIDATION_FAILED y conserva las tarifas actuales.
       security: [{bearerAuth: []}]
       requestBody:
         required: true

@@ -3,14 +3,19 @@ package app.ecoshop.backend.brand;
 import app.ecoshop.backend.brand.BrandModels.RateInput;
 import app.ecoshop.backend.brand.BrandModels.ShippingRateView;
 import app.ecoshop.backend.common.UuidV7;
+import app.ecoshop.backend.config.DemoProperties;
+import app.ecoshop.backend.error.ApiException;
+import app.ecoshop.backend.error.ErrorCode;
 import app.ecoshop.backend.security.CurrentUser;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,10 +29,12 @@ public class BrandShippingRateService {
 
     private final JdbcTemplate db;
     private final BrandAccess access;
+    private final DemoProperties demo;
 
-    public BrandShippingRateService(JdbcTemplate db, BrandAccess access) {
+    public BrandShippingRateService(JdbcTemplate db, BrandAccess access, DemoProperties demo) {
         this.db = db;
         this.access = access;
+        this.demo = demo;
     }
 
     @Transactional(readOnly = true)
@@ -40,6 +47,24 @@ public class BrandShippingRateService {
     public List<ShippingRateView> replace(CurrentUser current, List<RateInput> rates) {
         UUID brandId = access.ownBrand(access.user(current));
         List<RateInput> valid = validate(rates);
+        // Same order as publication: brand before any product-row access. Publication takes the
+        // factor lock first, then this brand row, so it waits and rechecks rates after this commit.
+        List<UUID> brands = db.query("select id from brands where id = ? for update",
+                (rs, n) -> rs.getObject("id", UUID.class), brandId);
+        if (brands.isEmpty()) throw BrandAccess.brandNotFound();
+
+        boolean keepsDemoCountry = valid.stream().anyMatch(rate -> rate.country().equalsIgnoreCase(demo.country()));
+        if (!keepsDemoCountry) {
+            List<UUID> activeProducts = db.query("""
+                    select id from products where brand_id = ? and status = 'ACTIVE' order by id
+                    """, (rs, n) -> rs.getObject("id", UUID.class), brandId);
+            if (!activeProducts.isEmpty())
+                throw new ApiException(ErrorCode.PRODUCT_VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
+                        "No se puede quitar la tarifa del país habilitado mientras haya productos activos.",
+                        List.of(Map.of("field", "shipping_rates", "country", demo.country(),
+                                "product_ids", activeProducts.stream().map(UUID::toString).toList())));
+        }
+
         db.update("delete from shipping_rates where brand_id = ?", brandId);
         for (RateInput rate : valid) {
             db.update("""

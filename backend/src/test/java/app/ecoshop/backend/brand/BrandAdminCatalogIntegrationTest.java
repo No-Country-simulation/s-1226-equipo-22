@@ -178,6 +178,16 @@ class BrandAdminCatalogIntegrationTest {
 
         assertThat(query("select count(*) from product_impact where product_id = ? and country = 'MX'",
                 Integer.class, productId)).isEqualTo(1);
+
+        mockMvc.perform(put("/api/v1/brand/shipping-rates").header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rates\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("PRODUCT_VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.details[*].field", hasItem("shipping_rates")));
+        assertThat(query("select count(*) from products where id = ? and status = 'ACTIVE'",
+                Integer.class, productId)).isEqualTo(1);
+        assertThat(query("select count(*) from shipping_rates where brand_id = ? and country = 'MX'",
+                Integer.class, brandId)).isEqualTo(1);
     }
 
     @Test
