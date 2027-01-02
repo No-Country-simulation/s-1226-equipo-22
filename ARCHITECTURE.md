@@ -195,7 +195,7 @@ Las tablas describen los contratos del sistema. La demo implementa las rutas nec
 
 | Método y ruta | Descripción |
 | --- | --- |
-| `POST /admin/brands` | Crea una marca e invita a su propietario. |
+| `POST /admin/brands` | Crea una marca; requiere el correo de su propietario e invita esa cuenta como `OWNER`. |
 | Gestión administrativa de catálogo | Plataforma aprueba empresas registradas y puede gestionar marcas y productos de cualquier empresa. Los contratos se concretan en #45. |
 | `GET /admin/certifications?status=PENDING_REVIEW`, `GET /admin/certifications/{id}` | Cola de verificación. |
 | `GET /admin/certifications/{id}/document` | URL firmada temporal del documento. |
@@ -950,7 +950,7 @@ Auth0 solo identifica a la persona. Los roles viven en la base de datos:
 
 Los paneles se separan por función. La empresa registra su marca y espera la aprobación de plataforma antes de publicar productos. Sus miembros gestionan únicamente su propia marca. Plataforma administra el sitio, aprueba empresas y puede gestionar productos de cualquier marca. El cliente gestiona su cuenta y compras, con sesión obligatoria para comprar, sin funciones administrativas. El recorrido se entrega en #25, #45 y #15.
 
-Al aplicar V12, si una cuenta ya tiene membresías en varias marcas, se conserva la más antigua (`created_at`, con `id` como desempate) y se eliminan las demás filas de membresía antes de crear la unicidad por cuenta. Las marcas y sus demás datos no se eliminan.
+Al aplicar V12, se prioriza una membresía `OWNER` y después la más antigua (`created_at`, con `id` como desempate) para cada cuenta con varias marcas. La migración se detiene sin eliminar membresías si esta política deja sin propietario a una marca que actualmente tiene alguno; el equipo debe resolver el conflicto de propiedad y volver a desplegar. Las marcas y sus demás datos no se eliminan.
 
 ### 13.3 Invitaciones de marca
 

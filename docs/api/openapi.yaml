@@ -1594,8 +1594,8 @@ paths:
       operationId: adminCreateBrand
       summary: Crea una empresa desde la plataforma
       description: >
-        Crea la marca en ACTIVE y, si se envía owner_email, emite una invitación OWNER cuyo token
-        se devuelve una única vez. Requiere PLATFORM_ADMIN.
+        Crea la marca en ACTIVE y emite una invitación OWNER cuyo token se devuelve una única vez.
+        owner_email es obligatorio para que la marca tenga una persona propietaria. Requiere PLATFORM_ADMIN.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -3133,7 +3133,7 @@ components:
         logo_path: {type: [string, 'null']}
     BrandCreate:
       type: object
-      required: [name]
+      required: [name, owner_email]
       properties:
         name:
           type: string
@@ -3145,9 +3145,10 @@ components:
         logo_file_id: {type: [string, 'null']}
         logo_path: {type: [string, 'null']}
         owner_email:
-          type: [string, 'null']
+          type: string
           format: email
-          description: Si se envía, emite una invitación OWNER cuyo token se devuelve una única vez.
+          minLength: 3
+          description: Correo de la persona invitada como OWNER; la invitación se devuelve una única vez.
     BrandUpdate:
       type: object
       properties:

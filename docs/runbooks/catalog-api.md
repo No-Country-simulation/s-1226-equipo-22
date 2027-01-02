@@ -57,6 +57,7 @@ Las operaciones de gestión viven bajo `/api/v1/brand` (marca del usuario) y `/a
 Reglas clave:
 
 - Una empresa recién registrada queda en `PENDING_APPROVAL`; el `PLATFORM_ADMIN` la aprueba con `PATCH /admin/brands/{id}` (`status: ACTIVE`). Publicar un producto de una marca no aprobada devuelve `400 PRODUCT_VALIDATION_FAILED` con `field: brand_status` en `details`.
+- `POST /admin/brands` requiere `owner_email` e invita a esa cuenta como `OWNER`, de acuerdo con ARCHITECTURE §3.4. La creación de una marca sin propietario se rechaza.
 - El slug de marca es único global, se deriva del nombre si se omite y es inmutable tras la creación.
 - El `BRAND_ADMIN` opera solo su marca (resuelta por `brand_members`); el `PLATFORM_ADMIN` puede operar cualquier marca.
 - Las invitaciones solo persisten `token_hash`. El token en claro se devuelve una única vez (demo sin correo transaccional) y solo acepta la cuenta cuyo correo coincide (`403 INVITATION_EMAIL_MISMATCH`); una invitación ya aceptada o expirada responde `409 INVALID_BRAND_STATE`.
@@ -66,6 +67,6 @@ Reglas clave:
 - Variantes (`SKU`), precios e imágenes se gestionan también con el producto `ACTIVE`; el contenido editorial (nombre, descripción, categoría) y los `impact-inputs` exigen `DRAFT` o `ARCHIVED` (si no, `409 INVALID_PRODUCT_STATE`). El stock se ajusta por `PATCH /brand/skus/{id}/stock` sin cambiar el estado.
 - Toda edición de SKU, precios o imágenes de un producto `ACTIVE` revalida las invariantes de publicación (§7.1): no se admite dejar el producto sin imágenes ni sin un SKU activo con precio para el país habilitado. La operación responde `400 PRODUCT_VALIDATION_FAILED` y se revierte, de modo que un producto activo no desaparece del catálogo público sin archivarse.
 - Una sola marca por cuenta: la pertenencia se protege con un índice único por `user_id` en `brand_members`, por lo que el registro y la aceptación de invitaciones concurrentes no pueden dejar a una cuenta en dos marcas (la operación perdedora responde `409 INVALID_BRAND_STATE`). Las transiciones administrativas de marca y la publicación bloquean la fila de la marca (`FOR UPDATE`) para evitar carreras.
-- Al migrar una base con membresías históricas en varias marcas, V12 conserva la fila más antigua por cuenta (`created_at`, desempate por `id`) y elimina las demás filas de `brand_members` antes de crear el índice único. Las marcas y el resto de sus datos permanecen intactos.
+- Al migrar una base con membresías históricas en varias marcas, V12 prioriza `OWNER` y luego la fila más antigua por cuenta (`created_at`, desempate por `id`). Si alguna marca que tiene propietario quedaría sin `OWNER`, V12 se detiene sin eliminar membresías; resuelve la propiedad de esa marca y vuelve a desplegar.
 
 Validación local: desde `backend/` con JDK 25 y Docker, ejecutar `.\mvnw.cmd "-Dtest=BrandCatalogControllerTest,BrandAdminCatalogIntegrationTest,FlywayMigrationTest" test`. El slice verifica los contratos HTTP; la integración levanta PostgreSQL con Testcontainers y carga `test-data/load-and-verify-2026.1.sql` para categorías, materiales y factores.

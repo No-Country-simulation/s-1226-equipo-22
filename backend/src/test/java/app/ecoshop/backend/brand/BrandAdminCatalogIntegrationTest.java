@@ -884,6 +884,22 @@ class BrandAdminCatalogIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void platformAdminCannotCreateBrandWithoutOwnerEmail() throws Exception {
+        String admin = tokenFor("auth0|platform-admin-owner-required", "admin-owner-required@ecoshop.test");
+        registerProfile(admin);
+        UUID adminId = query("select id from users where auth_subject = 'auth0|platform-admin-owner-required'", UUID.class);
+        db.update("update users set is_platform_admin = true where id = ?", adminId);
+
+        mockMvc.perform(post("/api/v1/admin/brands").header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Marca sin propietario\",\"slug\":\"marca-sin-propietario\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+
+        assertThat(query("select count(*) from brands where slug = 'marca-sin-propietario'", Integer.class)).isZero();
+    }
+
     private static String productBody(String name) {
         return "{\"name\":\"" + name + "\",\"category_id\":\"" + CATEGORY + "\"}";
     }

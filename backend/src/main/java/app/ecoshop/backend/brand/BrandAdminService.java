@@ -54,11 +54,11 @@ public class BrandAdminService {
     public BrandCreated create(BrandCreate request, CurrentUser current) {
         User admin = access.admin(access.user(current));
         if (request == null) throw BrandAccess.invalid("La solicitud es obligatoria.");
+        if (request.ownerEmail() == null || request.ownerEmail().isBlank())
+            throw BrandAccess.invalid("El correo del propietario es obligatorio al crear una marca desde plataforma.");
         BrandView brand = profiles.create(request.name(), request.slug(), request.description(),
                 request.logoFileId(), request.logoPath(), "ACTIVE");
-        BrandModels.InvitationView invitation = request.ownerEmail() == null || request.ownerEmail().isBlank()
-                ? null
-                : members.issue(brand.id(), request.ownerEmail(), "OWNER");
+        BrandModels.InvitationView invitation = members.issue(brand.id(), request.ownerEmail(), "OWNER");
         audit.record(admin.id(), "BRAND_CREATED", "BRAND", brand.id(), Map.of("slug", brand.slug()));
         return new BrandCreated(brand, invitation);
     }
