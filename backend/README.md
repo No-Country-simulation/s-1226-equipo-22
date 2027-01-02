@@ -5,7 +5,7 @@ Base del servicio Java (issue #4): Spring Boot 4.1.3, Java 25, imagen nativa, Fl
 ## Requisitos
 
 - JDK 25 (para ejecutar pruebas y el perfil JVM de desarrollo)
-- GraalVM Community 25 (solo para `./mvnw -Pnative native:compile`)
+- Docker (incluye GraalVM Community 25 en su etapa de build)
 - Docker (PostgreSQL local) o una base Neon de desarrollo
 - Maven Wrapper (`./mvnw`)
 
@@ -55,6 +55,18 @@ Configura las variables en `.env` (ver `.env.example`):
 Con `AUTH0_ISSUER_URI` vacío, ningún token es válido y el arranque no depende de la red; el resto de
 endpoints públicos (health, catálogo, contenido y webhooks) siguen disponibles.
 
+Para permitir cargas de imágenes de catálogo a ImageKit (#46), configura `IMAGEKIT_PUBLIC_KEY` y
+`IMAGEKIT_PRIVATE_KEY` en el entorno del Backend. La clave privada firma `POST /api/v1/uploads/auth`
+y nunca se devuelve al navegador. `IMAGEKIT_UPLOAD_AUTH_TTL_SECONDS` es opcional, por defecto 300
+segundos y debe ser menor de 3600. El endpoint rechaza la subida si faltan las claves o el TTL no es
+válido. Configura `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` en el build del Frontend para mostrar las imágenes.
+
+Para permitir cargas de imágenes de catálogo a ImageKit (#46), configura `IMAGEKIT_PUBLIC_KEY` y
+`IMAGEKIT_PRIVATE_KEY` en el entorno del Backend. La clave privada firma `POST /api/v1/uploads/auth`
+y nunca se devuelve al navegador. `IMAGEKIT_UPLOAD_AUTH_TTL_SECONDS` es opcional, por defecto 300
+segundos y debe ser menor de 3600. El endpoint rechaza la subida si faltan las claves o el TTL no es
+válido. Configura `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` en el build del Frontend para mostrar las imágenes.
+
 Los claims de correo (`https://ecoshop.app/email` y `https://ecoshop.app/email_verified`) los añade una
 Action de Auth0; si faltan, el servicio recurre a los claims estándar `email` / `email_verified`.
 
@@ -82,7 +94,7 @@ Flyway aplica `src/main/resources/db/migration/*.sql`. No hay generación ORM ni
 ## Imagen nativa
 
 ```bash
-./mvnw -Pnative native:compile
+docker build -t ecoshop-backend .
 ```
 
-La misma imagen se usa en todos los entornos. El `Dockerfile` espera el binario Linux en `target/backend` y pasa `-Xmx320m` en el comando de arranque.
+El `Dockerfile` compila el ejecutable Linux con GraalVM Community 25 en una etapa multi-stage y lo copia a una imagen Debian pequeña. La misma imagen se usa en todos los entornos y pasa `-Xmx320m` en el comando de arranque. Render usa esta receta mediante `render.yaml`; las claves y credenciales se configuran como variables de ejecución.

@@ -94,6 +94,12 @@ despliega con normalidad: `/account` muestra «Cuenta no habilitada» en lugar d
 - `AUTH0_JWK_SET_URI` — (recomendado) `https://<tenant>.us.auth0.com/.well-known/jwks.json`. Si
   se define, el arranque no depende del descubrimiento OIDC en línea.
 - `ECOSHOP_CORS_ALLOWED_ORIGINS` — debe incluir el origen del frontend.
+- `IMAGEKIT_PUBLIC_KEY` y `IMAGEKIT_PRIVATE_KEY` — credenciales de ImageKit para firmar subidas
+  directas; la privada se guarda solo como variable secreta del Backend en Render.
+- `IMAGEKIT_UPLOAD_AUTH_TTL_SECONDS` — opcional; 300 por defecto, menor a 3600.
+
+En el build de Frontend define `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` con el endpoint público de
+ImageKit para presentar imágenes. No agregues la clave privada al entorno de build del Frontend.
 
 Con `AUTH0_ISSUER_URI` vacío ningún token es válido y el arranque no depende de la red; los
 endpoints públicos (health, catálogo, contenido, webhooks) siguen disponibles.

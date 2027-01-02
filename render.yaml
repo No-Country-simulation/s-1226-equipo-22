@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: ecoshop-backend
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: feature/46-imagekit-product-images
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health/live
+    autoDeploy: false
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: ECOSHOP_DEMO_COUNTRY
+        value: MX
+      - key: ECOSHOP_DEMO_CURRENCY
+        value: MXN
+      - key: IMAGEKIT_UPLOAD_AUTH_TTL_SECONDS
+        value: "300"
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH0_ISSUER_URI
+        sync: false
+      - key: AUTH0_AUDIENCE
+        sync: false
+      - key: AUTH0_JWK_SET_URI
+        sync: false
+      - key: ECOSHOP_CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: ECOSHOP_CATALOG_BUILD_KEY
+        sync: false
+      - key: IMAGEKIT_URL_ENDPOINT
+        sync: false
+      - key: IMAGEKIT_PUBLIC_KEY
+        sync: false
+      - key: IMAGEKIT_PRIVATE_KEY
+        sync: false

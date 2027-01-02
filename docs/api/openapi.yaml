@@ -10,7 +10,8 @@ info:
     protección de pagos tardíos sin stock (issue #18) y revisión administrativa de
     certificaciones y documentos privados (issue #14), contacto persistido con correo transaccional (issue #21)
     y el catálogo administrativo: registro y aprobación de empresas, y CRUD de marcas,
-    productos, variantes, precios e insumos de impacto (issue #45).
+    productos, variantes, precios e insumos de impacto (issue #45), y subida autenticada
+    de imágenes de producto a ImageKit (issue #46).
 servers:
   - url: http://localhost:8080
     description: Local
@@ -43,7 +44,34 @@ tags:
     description: >
       Catálogo administrativo de la plataforma (issue #45): registro y aprobación de empresas y
       CRUD completo sobre marcas y productos de cualquier marca. Requiere PLATFORM_ADMIN.
+  - name: uploads
+    description: Credenciales breves para subida directa autenticada de imágenes públicas a ImageKit.
 paths:
+  /api/v1/uploads/auth:
+    post:
+      tags: [uploads]
+      operationId: createImageKitUploadAuth
+      summary: Firma una subida directa de imagen de producto a ImageKit
+      description: Requiere una cuenta miembro de marca o PLATFORM_ADMIN. Si se indica product_id, comprueba acceso a ese producto. La clave privada nunca se devuelve.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ImageKitUploadAuthRequest"}
+      responses:
+        "200":
+          description: Parámetros temporales para una única subida de cliente
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ImageKitUploadAuth"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404":
+          description: Producto inexistente o ajeno
+        "503":
+          description: Configuración de ImageKit incompleta
   /api/v1/brand/orders:
     get:
       tags: [brand-operations]
@@ -3208,6 +3236,26 @@ components:
         updated_at:
           type: string
           format: date-time
+    ImageKitUploadAuthRequest:
+      type: object
+      required: [purpose]
+      properties:
+        purpose: {type: string, const: PRODUCT_IMAGE}
+        product_id: {type: [string, 'null'], format: uuid, description: Opcional; si se envía, comprueba autorización sobre el producto.}
+    ImageKitUploadAuth:
+      type: object
+      required: [token, expire, signature, publicKey, folder, max_bytes, allowed_mime_types, checks]
+      properties:
+        token: {type: string, format: uuid}
+        expire: {type: integer, format: int64, description: Expiración Unix UTC; por defecto 300 segundos.}
+        signature: {type: string, pattern: '^[a-f0-9]{40}$'}
+        publicKey: {type: string}
+        folder: {type: string, const: products}
+        max_bytes: {type: integer, const: 5242880}
+        allowed_mime_types:
+          type: array
+          items: {type: string, enum: [image/jpeg, image/png, image/webp, image/avif]}
+        checks: {type: string, description: Regla fija que también valida el tipo MIME y tamaño en ImageKit.}
     BrandRegistration:
       type: object
       required: [name]

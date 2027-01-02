@@ -974,6 +974,8 @@ La eliminación durable de cuenta se define en #7 y se implementa como capacidad
 
 La demo permite gestionar imágenes públicas de producto desde el panel, mediante subida a ImageKit o registro de imágenes existentes de ImageKit. Se admiten inicialmente JPEG, PNG, WebP y AVIF, con un límite configurable de 5 MiB por archivo (#46). La base de datos solo guarda referencias (`file_id`, `file_path`), dimensiones, texto alternativo y posición, nunca binarios ni URLs completas. La gestión de documentos privados continúa en #14.
 
+`POST /api/v1/uploads/auth` exige una persona miembro de marca o `PLATFORM_ADMIN`; si recibe `product_id`, verifica acceso al producto. Backend firma con HMAC-SHA1 el token aleatorio de un solo uso concatenado con la expiración Unix usando `IMAGEKIT_PRIVATE_KEY`. `IMAGEKIT_PUBLIC_KEY` acompaña la firma al navegador. El TTL por defecto es 300 segundos y debe ser menor a una hora. La autorización no concede a clientes acceso a cargas. La solicitud firma un folder fijo `products` y el proveedor aplica checks de MIME y tamaño además de la validación inmediata del navegador. Las claves se configuran solo en Backend; `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` es la URL pública de entrega que configura Frontend.
+
 ### 14.2 Entrega
 
 El Frontend arma `IMAGEKIT_URL_ENDPOINT + file_path` y aplica un marcador de posición si la imagen no carga. Todo `<img>` lleva texto alternativo. Las URLs firmadas de documentos privados no forman parte de la demo.
@@ -1186,7 +1188,7 @@ Los valores de infraestructura se verificaron el 9 de diciembre de 2026; las cuo
 
 ### 19.2 Imagen y despliegue
 
-- **Backend:** Maven con perfil `native`; antes de desplegar, el equipo compila con GraalVM Community 25, ejecuta las pruebas sobre el ejecutable nativo y verifica que la imagen arranque. La publicación y el despliegue se realizan manualmente desde la plataforma elegida.
+- **Backend:** la imagen multi-stage compila con Maven y GraalVM Community 25, empaqueta el ejecutable nativo en Debian slim y arranca con `-Xmx320m`. El mismo `Dockerfile` se usa localmente y en Render; la publicación y el despliegue continúan manuales desde la plataforma elegida. Ejecuta las pruebas Java antes de desplegar.
 - **IA Core:** su imagen Docker de Python se construye y despliega manualmente.
 - **Arranque:** `-Xmx` explícito en el comando (valor inicial 320 m); objetivos en la sección 20.
 - **Frontend:** Cloudflare Pages aloja el frontend. El equipo publica manualmente las versiones de demo desde la plataforma.
