@@ -75,10 +75,14 @@ public class BrandMemberService {
         if (blank(role) || !ROLES.contains(role.toUpperCase()))
             throw BrandAccess.invalid("El rol debe ser OWNER o MANAGER.");
         String normalizedEmail = email.trim().toLowerCase();
-        if (Boolean.TRUE.equals(db.queryForObject("""
-                select exists (select 1 from brand_members m join users u on u.id = m.user_id
-                where m.brand_id = ? and lower(u.email) = ?)
-                """, Boolean.class, brandId, normalizedEmail)))
+        String requestedRole = role.toUpperCase();
+        List<String> existingRoles = db.query("""
+                select m.role from brand_members m join users u on u.id = m.user_id
+                where m.brand_id = ? and lower(u.email) = ? order by m.created_at, m.id
+                """, (rs, n) -> rs.getString("role"), brandId, normalizedEmail);
+        boolean isManagerPromotion = existingRoles.size() == 1
+                && "MANAGER".equals(existingRoles.getFirst()) && "OWNER".equals(requestedRole);
+        if (!existingRoles.isEmpty() && !isManagerPromotion)
             throw BrandAccess.invalidBrandState("Esa persona ya es miembro de la marca.");
         String token = newToken();
         UUID id = UuidV7.generate();
@@ -86,8 +90,8 @@ public class BrandMemberService {
         db.update("""
                 insert into brand_invitations (id, brand_id, email, role, token_hash, expires_at)
                 values (?, ?, ?, ?, ?, ?)
-                """, id, brandId, normalizedEmail, role.toUpperCase(), sha256(token), Timestamp.from(expiresAt));
-        return new InvitationView(id, normalizedEmail, role.toUpperCase(), token, expiresAt);
+                """, id, brandId, normalizedEmail, requestedRole, sha256(token), Timestamp.from(expiresAt));
+        return new InvitationView(id, normalizedEmail, requestedRole, token, expiresAt);
     }
 
     @Transactional(readOnly = true)

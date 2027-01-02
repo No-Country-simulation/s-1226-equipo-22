@@ -320,7 +320,6 @@ class BrandAdminCatalogIntegrationTest {
         String invitedEmail = "role-transition-member@ecoshop.test";
         String managerToken = createInvitation(owner, invitedEmail, "MANAGER");
         String sameManagerToken = createInvitation(owner, invitedEmail, "MANAGER");
-        String ownerToken = createInvitation(owner, invitedEmail, "OWNER");
         String staleManagerToken = createInvitation(owner, invitedEmail, "MANAGER");
 
         String member = tokenFor("auth0|member-role-transition", invitedEmail);
@@ -332,6 +331,8 @@ class BrandAdminCatalogIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(member)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("MANAGER"));
 
+        // La invitación OWNER se crea después de que la cuenta ya tiene la membresía MANAGER.
+        String ownerToken = createInvitation(owner, invitedEmail, "OWNER");
         mockMvc.perform(post("/api/v1/invitations/{token}/accept", ownerToken)
                         .header(HttpHeaders.AUTHORIZATION, bearer(member)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("OWNER"));
@@ -346,6 +347,13 @@ class BrandAdminCatalogIntegrationTest {
         assertThat(query("select metadata->>'from' from audit_log where actor_id = ? "
                         + "and action = 'BRAND_MEMBER_ROLE_CHANGED' order by occurred_at desc limit 1",
                 String.class, memberId)).isEqualTo("MANAGER");
+
+        mockMvc.perform(post("/api/v1/brand/members/invitations")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + invitedEmail + "\",\"role\":\"MANAGER\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_BRAND_STATE"));
 
         mockMvc.perform(post("/api/v1/invitations/{token}/accept", staleManagerToken)
                         .header(HttpHeaders.AUTHORIZATION, bearer(member)))

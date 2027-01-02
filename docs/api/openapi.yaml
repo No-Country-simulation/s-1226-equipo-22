@@ -1230,10 +1230,12 @@ paths:
     post:
       tags: [brand-catalog]
       operationId: inviteBrandMember
-      summary: Invita a un nuevo miembro a la marca
+      summary: Invita a un miembro o promueve a un MANAGER a OWNER
       description: >
         Emite una invitación con token de un solo uso (TTL 7 días); solo se persiste token_hash.
-        El token en claro se devuelve una única vez en la respuesta (requisito de la demo).
+        El token en claro se devuelve una única vez en la respuesta (requisito de la demo). Si el
+        correo ya pertenece a un MANAGER de esta marca, se permite emitir una invitación OWNER
+        para promoverlo. Cualquier otra membresía existente en la marca responde 409 INVALID_BRAND_STATE.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1249,6 +1251,7 @@ paths:
         "400": {$ref: "#/components/responses/InvalidRequest"}
         "401": {$ref: "#/components/responses/Unauthenticated"}
         "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/InvalidBrandState"}
   /api/v1/invitations/{token}/accept:
     post:
       tags: [brand-catalog]
