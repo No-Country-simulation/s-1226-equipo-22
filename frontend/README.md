@@ -12,6 +12,12 @@ Abrí http://localhost:3000. La portada sigue la referencia visual de EcoShop. L
 
 ## Datos y alcance
 
+### Catálogo de marca y plataforma (#25)
+
+`/workspace` separa el registro de marcas, la gestión de la empresa propia y la administración de plataforma según los permisos que devuelve el Backend. Permite crear y publicar productos, editar el impacto, organizar la galería, administrar variantes, precios e inventario y revisar errores de validación. La publicación sigue requiriendo aprobación de la marca. Los clientes conservan su experiencia de cuenta y compra.
+
+Las imágenes existentes pueden registrarse con `file_id` y ruta/URL pública. Solo se guardan referencias y metadatos.
+
 ### Panel de operaciones (#26)
 
 `/operations` reúne los envíos por marca, la revisión de certificaciones y el cierre de solicitudes de contacto. Es una funcionalidad posterior a la demo. Reutiliza `WorkspaceLayout` y el cliente autenticado existente.
@@ -24,7 +30,7 @@ Las rutas de envío por marca y sus esquemas se documentan en `docs/api/openapi.
 
 - El build obtiene `GET /api/v1/catalog/export` con el secreto de servidor `ECOSHOP_CATALOG_BUILD_KEY` y pre-genera la portada, el catálogo y una ficha `/product/<slug>` por producto publicado. La información ambiental y editorial se sirve desde ese HTML; precio y stock se consultan después con `GET /api/v1/catalog/prices` y nunca se presentan como vigentes desde la instantánea del build. Las búsquedas, filtros y páginas no iniciales consultan el contrato `../docs/api/catalog.yaml`.
 - `/catalog` implementa búsqueda, filtros por categoría, material, origen, marca e impacto, ordenamiento, paginación y estado vacío. `/product/<slug>` presenta datos ambientales, calidad, materiales, origen, transporte, metodología, certificaciones autorizadas y hasta tres alternativas que devuelve el Backend.
-- src/components/workspace/WorkspaceLayout.tsx ofrece una estructura adaptable para futuros paneles de empresa y plataforma. src/lib/api/brand-metrics.ts usa el contrato existente de métricas de marca. La identidad y las operaciones de panel corresponden a sus tickets. El cliente configurado por el flujo de identidad podrá proporcionarse al adaptador.
+- `src/components/workspace/WorkspaceLayout.tsx` ofrece la estructura compartida para los paneles de catálogo y operaciones.
 - El carrito `/cart` conserva SKU, cantidad y datos de presentación en `localStorage` para sobrevivir a la autenticación y al retorno del proveedor de pago. Los precios, importes y el impacto que muestra el carrito proceden de `POST /api/v1/checkout/quote`; el carrito no calcula importes.
 - `/checkout` requiere una sesión CUSTOMER y una dirección propia de México. Permite elegir una dirección guardada o crear otra, vuelve a cotizar los cambios y envía los importes confirmados con una `Idempotency-Key`. Ante `PRICE_CHANGED`, presenta la nueva cotización y exige confirmación explícita antes de volver a enviar.
 - `/checkout/result?order=<id>` consulta el pedido y solicita al Backend sincronizar el pago pendiente. `/account/orders` y `/account/orders/detail?order=<id>` consumen el historial y detalle de pedidos propios.

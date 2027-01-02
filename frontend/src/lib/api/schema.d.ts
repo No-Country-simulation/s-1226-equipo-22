@@ -576,7 +576,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Calcula el impacto sin persistirlo */
+        /**
+         * Calcula el impacto sin persistirlo
+         * @description Requiere ser miembro de la marca del producto o PLATFORM_ADMIN. Solo lectura, no persiste el resultado.
+         */
         get: {
             parameters: {
                 query: {
@@ -627,7 +630,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Calcula y publica el impacto */
+        /**
+         * Calcula y publica el impacto
+         * @description Requiere ser miembro de la marca del producto o PLATFORM_ADMIN. Persiste el resultado en product_impact.
+         */
         post: {
             parameters: {
                 query: {
@@ -1149,6 +1155,606 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brand/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra una empresa y la deja pendiente de aprobación
+         * @description Crea la marca en PENDING_APPROVAL y da de alta al llamador como OWNER (ARCHITECTURE §3.3, §13.2). El slug es único global; si se omite se deriva del nombre y queda inmutable tras la creación.
+         */
+        post: operations["registerBrand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Perfil de la marca del usuario autenticado
+         * @description La marca se resuelve por pertenencia (brand_members); no se acepta brand_id del cliente.
+         */
+        get: operations["getBrandProfile"];
+        /**
+         * Actualiza el perfil de la marca del usuario autenticado
+         * @description El slug no se modifica; el estado de la marca solo lo cambia PLATFORM_ADMIN en /admin/brands/{id}.
+         */
+        put: operations["updateBrandProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/shipping-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista las tarifas de envío de la marca */
+        get: operations["listBrandShippingRates"];
+        /**
+         * Reemplaza las tarifas de envío de la marca
+         * @description Acepta países ISO 3166-1 alfa-2 sin duplicados y montos no negativos. Si hay productos ACTIVE, la operación no puede quitar la tarifa del país habilitado; responde 400 PRODUCT_VALIDATION_FAILED y conserva las tarifas actuales.
+         */
+        put: operations["replaceBrandShippingRates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista miembros e invitaciones vigentes de la marca */
+        get: operations["listBrandMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/members/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invita a un miembro o promueve a un MANAGER a OWNER
+         * @description Emite una invitación con token de un solo uso (TTL 7 días); solo se persiste token_hash. El token en claro se devuelve una única vez en la respuesta (requisito de la demo). Si el correo ya pertenece a un MANAGER de esta marca, se permite emitir una invitación OWNER para promoverlo. Cualquier otra membresía existente en la marca responde 409 INVALID_BRAND_STATE.
+         */
+        post: operations["inviteBrandMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acepta una invitación de marca
+         * @description El correo de la cuenta autenticada debe coincidir con el de la invitación. Una invitación ya aceptada o expirada responde 409; un token desconocido responde 404. La plataforma admite una sola marca por cuenta (coherente con la resolución de la marca por pertenencia), por lo que aceptar una invitación cuando la cuenta ya pertenece a otra marca responde 409 INVALID_BRAND_STATE sin crear la membresía. En la misma marca, aceptar el rol actual conserva la membresía; una invitación OWNER promueve a un MANAGER a OWNER. Una invitación MANAGER no degrada a un OWNER y responde 409 INVALID_BRAND_STATE.
+         */
+        post: operations["acceptBrandInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista los productos de la marca del usuario autenticado */
+        get: operations["listBrandProducts"];
+        put?: never;
+        /**
+         * Crea un producto en borrador
+         * @description El slug es único global; si se omite se deriva del nombre. El producto nace en DRAFT.
+         */
+        post: operations["createBrandProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Obtiene un producto de la marca */
+        get: operations["getBrandProduct"];
+        put?: never;
+        post?: never;
+        /**
+         * Elimina un producto en borrador
+         * @description Solo se permite eliminar borradores sin referencias; otro estado u órdenes asociadas responden 409.
+         */
+        delete: operations["deleteBrandProduct"];
+        options?: never;
+        head?: never;
+        /**
+         * Actualiza los campos de un producto en borrador o archivado
+         * @description No modifica el slug ni el estado. El contenido editorial (nombre, descripción, categoría) y los insumos ambientales requieren DRAFT o ARCHIVED; las variantes (SKU), sus precios y las imágenes sí se gestionan con el producto ACTIVE.
+         */
+        patch: operations["updateBrandProduct"];
+        trace?: never;
+    };
+    "/api/v1/brand/products/{id}/impact-inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplaza los insumos de impacto del producto
+         * @description Escribe solo los campos de entrada de ARCHITECTURE §9.1. El resultado (product_impact) se recalcula únicamente al publicar, vía ImpactService; esta ruta no escribe el impacto.
+         */
+        put: operations["setBrandProductImpactInputs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/products/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplaza las imágenes del producto
+         * @description Solo referencias (file_id, file_path); la subida a ImageKit corresponde al issue
+         */
+        put: operations["replaceBrandProductImages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/products/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publica un producto en borrador
+         * @description Valida las invariantes de ARCHITECTURE §7.1, exige la marca aprobada y calcula el impacto antes de pasar a ACTIVE. Si falta algún requisito responde 400 PRODUCT_VALIDATION_FAILED con la lista de incumplimientos en details.
+         */
+        post: operations["publishBrandProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/products/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archiva un producto en borrador o activo */
+        post: operations["archiveBrandProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/products/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reabre un producto archivado como borrador */
+        post: operations["reopenBrandProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/products/{id}/skus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crea una variante (SKU) del producto
+         * @description El sku_code es único global. El stock inicial no puede ser negativo. Se permite con el producto ACTIVE o ARCHIVED.
+         */
+        post: operations["createBrandProductSku"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand/skus/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Elimina un SKU
+         * @description Un SKU con pedidos o reservas asociadas no se puede eliminar (409). Se permite con el producto ACTIVE o ARCHIVED.
+         */
+        delete: operations["deleteBrandSku"];
+        options?: never;
+        head?: never;
+        /**
+         * Actualiza los atributos o el estado de un SKU
+         * @description Se permite con el producto ACTIVE o ARCHIVED.
+         */
+        patch: operations["updateBrandSku"];
+        trace?: never;
+    };
+    "/api/v1/brand/skus/{id}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplaza los precios por país de un SKU
+         * @description Cada precio requiere country, currency y amount no negativo; no se admiten países duplicados. Se permite con el producto ACTIVE o ARCHIVED; dejar un producto ACTIVE sin ningún SKU con precio en el país habilitado responde 400 PRODUCT_VALIDATION_FAILED.
+         */
+        put: operations["replaceBrandSkuPrices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista las empresas de la plataforma */
+        get: operations["adminListBrands"];
+        put?: never;
+        /**
+         * Crea una empresa desde la plataforma
+         * @description Crea la marca en ACTIVE y emite una invitación OWNER cuyo token se devuelve una única vez. owner_email es obligatorio para que la marca tenga una persona propietaria. Requiere PLATFORM_ADMIN.
+         */
+        post: operations["adminCreateBrand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/brands/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Obtiene una empresa por identificador */
+        get: operations["adminGetBrand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Actualiza una empresa o ejecuta una transición de estado
+         * @description Permite aprobar (PENDING_APPROVAL→ACTIVE), rechazar (→REJECTED) o suspender (→SUSPENDED) según la máquina de estados de marca. Una transición no permitida responde 409 INVALID_BRAND_STATE.
+         */
+        patch: operations["adminUpdateBrand"];
+        trace?: never;
+    };
+    "/api/v1/admin/brands/{id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Lista los productos de una empresa */
+        get: operations["adminListBrandProducts"];
+        put?: never;
+        /** Crea un producto en una empresa concreta */
+        post: operations["adminCreateBrandProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Obtiene un producto de cualquier marca */
+        get: operations["adminGetProduct"];
+        put?: never;
+        post?: never;
+        /** Elimina un producto en borrador de cualquier marca */
+        delete: operations["adminDeleteProduct"];
+        options?: never;
+        head?: never;
+        /** Actualiza un producto de cualquier marca */
+        patch: operations["adminUpdateProduct"];
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/impact-inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Reemplaza los insumos de impacto de un producto */
+        put: operations["adminSetProductImpactInputs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplaza las imágenes de un producto
+         * @description Se permite con el producto ACTIVE o ARCHIVED.
+         */
+        put: operations["adminReplaceProductImages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publica un producto de cualquier marca
+         * @description Aplica las mismas invariantes de ARCHITECTURE §7.1 que la ruta de marca.
+         */
+        post: operations["adminPublishProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archiva un producto de cualquier marca */
+        post: operations["adminArchiveProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reabre un producto archivado como borrador */
+        post: operations["adminReopenProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{id}/skus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Crea una variante (SKU) del producto
+         * @description Se permite con el producto ACTIVE o ARCHIVED.
+         */
+        post: operations["adminCreateProductSku"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/skus/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Elimina un SKU
+         * @description Un SKU con pedidos o reservas asociadas no se puede eliminar (409). Se permite con el producto ACTIVE o ARCHIVED; eliminar el último SKU activo de un producto ACTIVE responde 400 PRODUCT_VALIDATION_FAILED.
+         */
+        delete: operations["adminDeleteSku"];
+        options?: never;
+        head?: never;
+        /**
+         * Actualiza los atributos o el estado de un SKU
+         * @description Se permite con el producto ACTIVE o ARCHIVED; desactivar el último SKU activo de un producto ACTIVE responde 400 PRODUCT_VALIDATION_FAILED.
+         */
+        patch: operations["adminUpdateSku"];
+        trace?: never;
+    };
+    "/api/v1/admin/skus/{id}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplaza los precios por país de un SKU
+         * @description Se permite con el producto ACTIVE o ARCHIVED; dejar un producto ACTIVE sin ningún SKU con precio en el país habilitado responde 400 PRODUCT_VALIDATION_FAILED.
+         */
+        put: operations["adminReplaceSkuPrices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1599,6 +2205,242 @@ export interface components {
              * @description null cuando no hay una reserva viva.
              */
             reservation_expires_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BrandRegistration: {
+            name: string;
+            /** @description Opcional; si se omite se deriva del nombre y queda inmutable tras la creación. */
+            slug?: string | null;
+            description?: string | null;
+            logo_file_id?: string | null;
+            logo_path?: string | null;
+        };
+        BrandCreate: {
+            name: string;
+            slug?: string | null;
+            description?: string | null;
+            logo_file_id?: string | null;
+            logo_path?: string | null;
+            /**
+             * Format: email
+             * @description Correo de la persona invitada como OWNER; la invitación se devuelve una única vez.
+             */
+            owner_email: string;
+        };
+        BrandUpdate: {
+            name?: string | null;
+            description?: string | null;
+            logo_file_id?: string | null;
+            logo_path?: string | null;
+            /**
+             * @description Solo PLATFORM_ADMIN; debe ser una transición de estado válida.
+             * @enum {string|null}
+             */
+            status?: "PENDING_APPROVAL" | "ACTIVE" | "REJECTED" | "SUSPENDED" | null;
+        };
+        BrandView: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            description?: string | null;
+            logo_file_id?: string | null;
+            logo_path?: string | null;
+            /** @enum {string} */
+            status: "PENDING_APPROVAL" | "ACTIVE" | "REJECTED" | "SUSPENDED";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BrandCreated: {
+            brand: components["schemas"]["BrandView"];
+            /** @description Presente solo si la creación incluyó owner_email. */
+            owner_invitation?: components["schemas"]["InvitationView"];
+        };
+        ShippingRateView: {
+            /** Format: uuid */
+            id: string;
+            /** @description ISO 3166-1 alfa-2. */
+            country: string;
+            /** @description Importe decimal como cadena. */
+            amount: string;
+            /** @description Umbral de envío gratis o null. */
+            free_over?: string | null;
+        };
+        RateInput: {
+            country: string;
+            amount: number;
+            free_over?: number | null;
+        };
+        RatesRequest: {
+            rates: components["schemas"]["RateInput"][];
+        };
+        MemberView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: email */
+            email?: string | null;
+            display_name?: string | null;
+            /** @enum {string} */
+            role: "OWNER" | "MANAGER";
+            /** Format: date-time */
+            created_at: string;
+        };
+        MembersView: {
+            members: components["schemas"]["MemberView"][];
+            invitations: components["schemas"]["InvitationView"][];
+        };
+        InvitationCreate: {
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            role: "OWNER" | "MANAGER";
+        };
+        InvitationView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            role: "OWNER" | "MANAGER";
+            /** @description Token en claro de un solo uso; presente solo al emitir la invitación. */
+            token?: string | null;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        InvitationAcceptance: {
+            /** Format: uuid */
+            brand_id: string;
+            /** @enum {string} */
+            role: "OWNER" | "MANAGER";
+        };
+        ProductCreate: {
+            name: string;
+            /** @description Opcional; si se omite se deriva del nombre. */
+            slug?: string | null;
+            description?: string | null;
+            /** Format: uuid */
+            category_id: string;
+        };
+        ProductUpdate: {
+            name?: string | null;
+            description?: string | null;
+            /** Format: uuid */
+            category_id?: string | null;
+        };
+        MaterialInput: {
+            material_code: string;
+            mass_kg: number;
+        };
+        MaterialView: {
+            material_code: string;
+            name: string;
+            mass_kg: string | null;
+            packaging: boolean;
+        };
+        ImpactInputs: {
+            materials: components["schemas"]["MaterialInput"][];
+            /** @description Obligatorio salvo que no_packaging sea true. */
+            packaging?: components["schemas"]["MaterialInput"][];
+            origin_country: string;
+            /** @enum {string} */
+            transport_mode: "ROAD" | "SEA" | "AIR" | "RAIL";
+            no_packaging: boolean;
+            /** @description Huella declarada antes del transporte; alternativa al cálculo por materiales. */
+            declared_footprint_kg_co2e?: number | null;
+        };
+        ImageInput: {
+            file_id: string;
+            file_path: string;
+            width?: number | null;
+            height?: number | null;
+            /** @description Texto alternativo; obligatorio para publicar. */
+            alt: string;
+            position?: number | null;
+        };
+        ImagesRequest: {
+            images: components["schemas"]["ImageInput"][];
+        };
+        ImageView: {
+            /** Format: uuid */
+            id: string;
+            file_id: string;
+            file_path: string;
+            width?: number | null;
+            height?: number | null;
+            alt: string;
+            position: number;
+        };
+        PriceInput: {
+            country: string;
+            currency: string;
+            amount: number;
+        };
+        PricesRequest: {
+            prices: components["schemas"]["PriceInput"][];
+        };
+        PriceView: {
+            country: string;
+            currency: string;
+            /** @description Importe decimal como cadena. */
+            amount: string;
+        };
+        SkuCreate: {
+            /** @description Único global. */
+            sku_code: string;
+            attributes?: {
+                [key: string]: unknown;
+            };
+            stock_on_hand?: number;
+            active?: boolean;
+            prices?: components["schemas"]["PriceInput"][];
+        };
+        SkuUpdate: {
+            attributes?: {
+                [key: string]: unknown;
+            } | null;
+            active?: boolean | null;
+        };
+        SkuView: {
+            /** Format: uuid */
+            id: string;
+            sku_code: string;
+            attributes?: {
+                [key: string]: unknown;
+            };
+            active: boolean;
+            stock_on_hand: number;
+            stock_reserved: number;
+            /** @description stock_on_hand menos stock_reserved. */
+            available_quantity: number;
+            prices: components["schemas"]["PriceView"][];
+        };
+        ProductView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brand_id: string;
+            /** Format: uuid */
+            category_id?: string | null;
+            slug: string;
+            name: string;
+            description?: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+            origin_country?: string | null;
+            /** @enum {string|null} */
+            transport_mode?: "ROAD" | "SEA" | "AIR" | "RAIL" | null;
+            no_packaging?: boolean;
+            declared_footprint_kg_co2e?: string | null;
+            materials?: components["schemas"]["MaterialView"][];
+            images?: components["schemas"]["ImageView"][];
+            skus?: components["schemas"]["SkuView"][];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -2063,6 +2905,186 @@ export interface components {
                  *       "error": {
                  *         "code": "PERSISTENCE_ERROR",
                  *         "message": "A persistence error occurred."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description La marca no existe o no es visible para el llamador */
+        BrandNotFound: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "BRAND_NOT_FOUND",
+                 *         "message": "Brand not found."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El producto no existe o no pertenece a una marca del llamador */
+        ProductNotFound: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "PRODUCT_NOT_FOUND",
+                 *         "message": "Product not found."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El recurso solicitado (por ejemplo un SKU o una invitación) no existe */
+        ResourceNotFound: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "RESOURCE_NOT_FOUND",
+                 *         "message": "SKU not found."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El producto no cumple las invariantes de publicación de ARCHITECTURE §7.1. `details` enumera cada incumplimiento con su `field` y `message`. */
+        ProductValidationFailed: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "PRODUCT_VALIDATION_FAILED",
+                 *         "message": "El producto no cumple las invariantes de publicación.",
+                 *         "details": [
+                 *           {
+                 *             "field": "brand_status",
+                 *             "message": "La marca requiere aprobación de plataforma antes de publicar."
+                 *           },
+                 *           {
+                 *             "field": "images",
+                 *             "message": "Se requiere al menos una imagen con texto alternativo."
+                 *           },
+                 *           {
+                 *             "field": "skus",
+                 *             "message": "Se requiere al menos un SKU activo con precio en el país habilitado."
+                 *           },
+                 *           {
+                 *             "field": "shipping_rates",
+                 *             "message": "Falta la tarifa de envío de la marca para el país."
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description La acción no es válida para el estado actual del producto o la referencia lo bloquea */
+        InvalidProductState: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "INVALID_PRODUCT_STATE",
+                 *         "message": "Solo los borradores se pueden eliminar."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description La transición de estado de la marca o de la invitación no es válida */
+        InvalidBrandState: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "INVALID_BRAND_STATE",
+                 *         "message": "La invitación ya fue aceptada."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El slug de marca o de producto ya está en uso */
+        SlugAlreadyExists: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "SLUG_ALREADY_EXISTS",
+                 *         "message": "Slug already exists."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El sku_code ya está en uso */
+        SkuCodeAlreadyExists: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "SKU_CODE_ALREADY_EXISTS",
+                 *         "message": "SKU code already exists."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description El correo de la cuenta autenticada no coincide con el de la invitación */
+        InvitationEmailMismatch: {
+            headers: {
+                "X-Request-Id"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "INVITATION_EMAIL_MISMATCH",
+                 *         "message": "The invitation does not belong to this account."
                  *       }
                  *     }
                  */
@@ -2980,6 +4002,1098 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    registerBrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandRegistration"];
+            };
+        };
+        responses: {
+            /** @description Marca registrada pendiente de aprobación */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["SlugAlreadyExists"];
+        };
+    };
+    getBrandProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marca del usuario */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BrandNotFound"];
+        };
+    };
+    updateBrandProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandUpdate"];
+            };
+        };
+        responses: {
+            /** @description Marca actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BrandNotFound"];
+        };
+    };
+    listBrandShippingRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tarifas por país */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShippingRateView"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    replaceBrandShippingRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatesRequest"];
+            };
+        };
+        responses: {
+            /** @description Tarifas guardadas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShippingRateView"][];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listBrandMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Miembros e invitaciones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembersView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    inviteBrandMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCreate"];
+            };
+        };
+        responses: {
+            /** @description Invitación creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["InvalidBrandState"];
+        };
+    };
+    acceptBrandInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Membresía concedida */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationAcceptance"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["InvitationEmailMismatch"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["InvalidBrandState"];
+        };
+    };
+    listBrandProducts: {
+        parameters: {
+            query?: {
+                status?: "DRAFT" | "ACTIVE" | "ARCHIVED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Productos de la marca */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"][];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createBrandProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCreate"];
+            };
+        };
+        responses: {
+            /** @description Producto creado en DRAFT */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["SlugAlreadyExists"];
+        };
+    };
+    getBrandProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+        };
+    };
+    deleteBrandProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto eliminado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    updateBrandProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductUpdate"];
+            };
+        };
+        responses: {
+            /** @description Producto actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    setBrandProductImpactInputs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImpactInputs"];
+            };
+        };
+        responses: {
+            /** @description Producto con los insumos actualizados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    replaceBrandProductImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImagesRequest"];
+            };
+        };
+        responses: {
+            /** @description Producto con las imágenes reemplazadas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+        };
+    };
+    publishBrandProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto publicado (ACTIVE) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["ProductValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+        };
+    };
+    archiveBrandProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto archivado (ARCHIVED) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    reopenBrandProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto en DRAFT */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    createBrandProductSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkuCreate"];
+            };
+        };
+        responses: {
+            /** @description SKU creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["SkuCodeAlreadyExists"];
+        };
+    };
+    deleteBrandSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SKU eliminado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    updateBrandSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkuUpdate"];
+            };
+        };
+        responses: {
+            /** @description SKU actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ResourceNotFound"];
+        };
+    };
+    replaceBrandSkuPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricesRequest"];
+            };
+        };
+        responses: {
+            /** @description SKU con los precios actualizados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ResourceNotFound"];
+        };
+    };
+    adminListBrands: {
+        parameters: {
+            query?: {
+                status?: "PENDING_APPROVAL" | "ACTIVE" | "REJECTED" | "SUSPENDED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empresas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandView"][];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminCreateBrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandCreate"];
+            };
+        };
+        responses: {
+            /** @description Marca creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandCreated"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["SlugAlreadyExists"];
+        };
+    };
+    adminGetBrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empresa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BrandNotFound"];
+        };
+    };
+    adminUpdateBrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandUpdate"];
+            };
+        };
+        responses: {
+            /** @description Empresa actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BrandNotFound"];
+            409: components["responses"]["InvalidBrandState"];
+        };
+    };
+    adminListBrandProducts: {
+        parameters: {
+            query?: {
+                status?: "DRAFT" | "ACTIVE" | "ARCHIVED";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Productos de la empresa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"][];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminCreateBrandProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCreate"];
+            };
+        };
+        responses: {
+            /** @description Producto creado en DRAFT */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BrandNotFound"];
+            409: components["responses"]["SlugAlreadyExists"];
+        };
+    };
+    adminGetProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+        };
+    };
+    adminDeleteProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto eliminado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    adminUpdateProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductUpdate"];
+            };
+        };
+        responses: {
+            /** @description Producto actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    adminSetProductImpactInputs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImpactInputs"];
+            };
+        };
+        responses: {
+            /** @description Producto con los insumos actualizados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    adminReplaceProductImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImagesRequest"];
+            };
+        };
+        responses: {
+            /** @description Producto con las imágenes reemplazadas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+        };
+    };
+    adminPublishProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto publicado (ACTIVE) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: components["responses"]["ProductValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+        };
+    };
+    adminArchiveProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto archivado (ARCHIVED) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    adminReopenProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Producto en DRAFT */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    adminCreateProductSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkuCreate"];
+            };
+        };
+        responses: {
+            /** @description SKU creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProductNotFound"];
+            409: components["responses"]["SkuCodeAlreadyExists"];
+        };
+    };
+    adminDeleteSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SKU eliminado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ProductValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["InvalidProductState"];
+        };
+    };
+    adminUpdateSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkuUpdate"];
+            };
+        };
+        responses: {
+            /** @description SKU actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ResourceNotFound"];
+        };
+    };
+    adminReplaceSkuPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricesRequest"];
+            };
+        };
+        responses: {
+            /** @description SKU con los precios actualizados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuView"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ResourceNotFound"];
         };
     };
 }
