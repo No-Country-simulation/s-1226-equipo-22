@@ -22,6 +22,8 @@ tags:
       Cotización previa sin efectos (issue #31), creación del pedido PENDING_PAYMENT con
       preferencia de pago (issue #18) y verificación bajo demanda del pago con protección
       de pagos tardíos sin stock (issue #18).
+  - name: brand-operations
+    description: Operación de envíos y pedidos de las marcas autorizadas (issue #26).
   - name: agent
     description: >
       Puerta Backend del agente de IA (issue #16). El navegador solo llama a este endpoint;
@@ -33,7 +35,7 @@ tags:
 paths:
   /api/v1/brand/orders:
     get:
-      tags: [checkout]
+      tags: [brand-operations]
       operationId: listBrandOrders
       summary: Consulta los renglones y envíos de las marcas autorizadas
       description: La pertenencia se resuelve en Backend mediante brand_members.
@@ -50,7 +52,7 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
   /api/v1/brand/fulfillments/{id}:
     patch:
-      tags: [checkout]
+      tags: [brand-operations]
       operationId: updateBrandFulfillment
       summary: Avanza el envío de una marca autorizada
       security: [{bearerAuth: []}]
