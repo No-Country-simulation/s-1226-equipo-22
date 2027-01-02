@@ -18,11 +18,7 @@ services:
         value: MXN
       - key: IMAGEKIT_UPLOAD_AUTH_TTL_SECONDS
         value: "300"
-      - key: SPRING_DATASOURCE_URL
-        sync: false
-      - key: SPRING_DATASOURCE_USERNAME
-        sync: false
-      - key: SPRING_DATASOURCE_PASSWORD
+      - key: DATABASE_URL
         sync: false
       - key: AUTH0_ISSUER_URI
         sync: false

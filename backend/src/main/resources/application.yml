@@ -17,7 +17,7 @@ spring:
       max-file-size: ${CERTIFICATION_MAX_FILE_SIZE:${CERTIFICATION_MAX_BYTES:5MB}}
       max-request-size: ${CERTIFICATION_MAX_REQUEST_SIZE:6MB}
   datasource:
-    url: ${SPRING_DATASOURCE_URL:}
+    url: ${SPRING_DATASOURCE_URL:${DATABASE_URL:}}
     username: ${SPRING_DATASOURCE_USERNAME:}
     password: ${SPRING_DATASOURCE_PASSWORD:}
     hikari:
