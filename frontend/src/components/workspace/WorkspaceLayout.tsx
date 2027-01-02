@@ -9,11 +9,13 @@ export function WorkspaceLayout({
   title,
   links,
   currentPath,
+  onNavigate,
   children,
 }: {
   title: string;
   links: WorkspaceLink[];
   currentPath: string;
+  onNavigate?: (href: string) => void;
   children: ReactNode;
 }) {
   return (
@@ -26,6 +28,10 @@ export function WorkspaceLayout({
               key={href}
               href={href}
               aria-current={currentPath === href ? "page" : undefined}
+              onClick={onNavigate ? (event) => {
+                event.preventDefault();
+                onNavigate(href);
+              } : undefined}
             >
               {label}
             </Link>

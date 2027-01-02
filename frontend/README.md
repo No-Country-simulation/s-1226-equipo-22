@@ -12,6 +12,16 @@ Abrí http://localhost:3000. La portada sigue la referencia visual de EcoShop. L
 
 ## Datos y alcance
 
+### Panel de operaciones (#26)
+
+`/operations` reúne los envíos por marca, la revisión de certificaciones y el cierre de solicitudes de contacto. Es una funcionalidad posterior a la demo. Reutiliza `WorkspaceLayout` y el cliente autenticado existente.
+
+El panel consulta las rutas protegidas y muestra las secciones autorizadas por el Backend. La pertenencia a una marca se resuelve en la base de datos. Los pedidos incluyen únicamente sus renglones. Los cambios de envío respetan las transiciones de ARCHITECTURE §7.3 y registran auditoría.
+
+La revisión solicita una URL temporal para consultar el documento privado. El rechazo exige un motivo y una explicación cuando se elige “Otro motivo”. El cierre de contacto usa una clave de idempotencia y encola la respuesta mediante el mecanismo del #21. El estado de entrega del correo depende del worker de ese servicio.
+
+Las rutas de envío por marca y sus esquemas se documentan en `docs/api/openapi.yaml`. La interfaz utiliza la estructura visual compartida de paneles. La presentación y los contratos quedan sujetos a revisión de integración.
+
 - El build obtiene `GET /api/v1/catalog/export` con el secreto de servidor `ECOSHOP_CATALOG_BUILD_KEY` y pre-genera la portada, el catálogo y una ficha `/product/<slug>` por producto publicado. La información ambiental y editorial se sirve desde ese HTML; precio y stock se consultan después con `GET /api/v1/catalog/prices` y nunca se presentan como vigentes desde la instantánea del build. Las búsquedas, filtros y páginas no iniciales consultan el contrato `../docs/api/catalog.yaml`.
 - `/catalog` implementa búsqueda, filtros por categoría, material, origen, marca e impacto, ordenamiento, paginación y estado vacío. `/product/<slug>` presenta datos ambientales, calidad, materiales, origen, transporte, metodología, certificaciones autorizadas y hasta tres alternativas que devuelve el Backend.
 - src/components/workspace/WorkspaceLayout.tsx ofrece una estructura adaptable para futuros paneles de empresa y plataforma. src/lib/api/brand-metrics.ts usa el contrato existente de métricas de marca. La identidad y las operaciones de panel corresponden a sus tickets. El cliente configurado por el flujo de identidad podrá proporcionarse al adaptador.

@@ -24,6 +24,8 @@ tags:
       Cotización previa sin efectos (issue #31), creación del pedido PENDING_PAYMENT con
       preferencia de pago (issue #18) y verificación bajo demanda del pago con protección
       de pagos tardíos sin stock (issue #18).
+  - name: brand-operations
+    description: Operación de envíos y pedidos de las marcas autorizadas (issue #26).
   - name: agent
     description: >
       Puerta Backend del agente de IA (issue #16). El navegador solo llama a este endpoint;
@@ -42,6 +44,52 @@ tags:
       Catálogo administrativo de la plataforma (issue #45): registro y aprobación de empresas y
       CRUD completo sobre marcas y productos de cualquier marca. Requiere PLATFORM_ADMIN.
 paths:
+  /api/v1/brand/orders:
+    get:
+      tags: [brand-operations]
+      operationId: listBrandOrders
+      summary: Consulta los renglones y envíos de las marcas autorizadas
+      description: La pertenencia se resuelve en Backend mediante brand_members.
+      security: [{bearerAuth: []}]
+      responses:
+        "200":
+          description: Pedidos limitados a los renglones de cada marca autorizada
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/BrandOrder"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+  /api/v1/brand/fulfillments/{id}:
+    patch:
+      tags: [brand-operations]
+      operationId: updateBrandFulfillment
+      summary: Avanza el envío de una marca autorizada
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BrandFulfillmentUpdate"}
+      responses:
+        "200":
+          description: Envío actualizado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BrandFulfillment"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404":
+          description: Envío inexistente o ajeno
+        "409":
+          description: INVALID_FULFILLMENT_TRANSITION
   /api/v1/brand/certifications:
     get:
       tags: [certifications]
@@ -2428,6 +2476,42 @@ components:
               code: INVITATION_EMAIL_MISMATCH
               message: The invitation does not belong to this account.
   schemas:
+    BrandFulfillment:
+      type: object
+      required: [id, brand_id, brand_name, status]
+      properties:
+        id: {type: string, format: uuid}
+        brand_id: {type: string, format: uuid}
+        brand_name: {type: string}
+        status: {type: string, enum: [PENDING, PROCESSING, SHIPPED, DELIVERED, CANCELLED]}
+        tracking_code: {type: [string, "null"]}
+    BrandFulfillmentUpdate:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [PROCESSING, SHIPPED, DELIVERED]}
+        tracking_code:
+          type: [string, "null"]
+          description: Opcional al pasar a SHIPPED.
+    BrandOrder:
+      type: object
+      required: [id, order_number, status, items, fulfillment]
+      properties:
+        id: {type: string, format: uuid}
+        order_number: {type: string}
+        status: {type: string, enum: [PENDING_PAYMENT, PAID, CANCELLED, EXPIRED, REFUNDED]}
+        items:
+          type: array
+          items:
+            type: object
+            required: [sku_id, product_id, brand_id, name, quantity]
+            properties:
+              sku_id: {type: string, format: uuid}
+              product_id: {type: string, format: uuid}
+              brand_id: {type: string, format: uuid}
+              name: {type: string}
+              quantity: {type: integer}
+        fulfillment: {$ref: "#/components/schemas/BrandFulfillment"}
     SupportSubmission:
       type: object
       required: [name, email, message, turnstile_token]
